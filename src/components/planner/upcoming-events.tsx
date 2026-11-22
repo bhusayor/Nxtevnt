@@ -4,7 +4,7 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import { eventExpiryDate } from "@/lib/event-browsing";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, ClipboardCheck, MapPin, NotebookPen, Plus } from "@/components/ui/icons";
+import { ArrowRight, CalendarClock, CalendarDays, ClipboardCheck, MapPin, NotebookPen, Plus } from "@/components/ui/icons";
 import { EventCardProgress } from "@/components/planner/event-card-progress";
 import { EventRowActions } from "@/components/planner/event-row-actions";
 import { EventTierChip } from "@/components/planner/event-tier-chip";
@@ -26,6 +26,7 @@ const tones = {
 export function DashboardEventCard({ event, featured = false, adaptiveRow = false, featuredLabel = "Your next event", showStatusPill = true, eventActions }: { event: DashboardEvent; featured?: boolean; adaptiveRow?: boolean; featuredLabel?: string; showStatusPill?: boolean; eventActions?: ReactNode }) {
   const tone = tones[event.tone];
   const completed = event.status === "completed" || event.status === "past";
+  const expired = Boolean(event.expiresAt && event.expiresAt < localEventToday(event.timeZone));
   const href = `/planner/events/${event.slug}`;
   const tasksComplete = event.tasksComplete ?? event.progress === 100;
   const taskHref = `${href}?section=tasks${event.nextTaskId ? `&task=${encodeURIComponent(event.nextTaskId)}` : ""}`;
@@ -43,7 +44,7 @@ export function DashboardEventCard({ event, featured = false, adaptiveRow = fals
         {featured && <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-brand-primary">{featuredLabel}</p>}
         <h3 className={cn("min-w-0 text-base font-semibold tracking-[-0.025em] text-text-primary", completed && "text-text-secondary", featured && "text-xl")}><Link href={href} aria-label={`Open event: ${event.name}`} className="after:absolute after:inset-0 after:z-10 after:rounded-xl hover:text-brand-primary focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand-primary">{event.name}</Link></h3>
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-text-secondary"><p className="flex min-w-0 items-start gap-1.5 leading-5"><MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{event.location}</p>{event.client !== "Personal event" && <div className="flex min-w-0 items-center gap-1.5"><span className={cn("flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-semibold", tone.avatar)}>{event.initials}</span><p className="min-w-0 truncate"><span className="text-text-tertiary">Client · </span>{event.client}</p></div>}</div>
-        {event.expiresAt && <p className="mt-3 text-xs text-text-tertiary">Expires <time dateTime={event.expiresAt}>{formatEventDate(event.expiresAt, { day: "numeric", month: "short", year: "numeric" })}</time></p>}
+        <p className={cn("mt-3 flex items-center gap-1.5 text-xs", expired ? "text-error" : "text-text-tertiary")}><CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />{event.expiresAt ? <span>{expired ? "Expired" : "Expires"} <time dateTime={event.expiresAt}>{formatEventDate(event.expiresAt, { day: "numeric", month: "short", year: "numeric" })}</time></span> : "Expiry not set"}</p>
         <EventCardProgress event={event} />
         <div className="mt-auto pt-3"><Link href={event.status === "cancelled" ? href : taskHref} aria-label={event.status === "cancelled" ? `View saved event: ${event.name}` : tasksComplete ? `Task completed: review tasks for ${event.name}` : `Next task for ${event.name}: ${event.next}`} className={cn("relative z-20 flex min-h-14 items-center justify-between gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-surface-selected focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary", tone.surface)}><span className="min-w-0"><span className="block text-xs font-semibold uppercase tracking-wider text-text-tertiary">{event.status === "cancelled" ? "Event status" : tasksComplete ? "Task completed" : "Next task"}</span><span className="mt-0.5 block text-sm font-medium text-text-primary">{event.status === "cancelled" ? "View saved event details" : tasksComplete ? "All tasks are done" : event.next}</span>{event.nextTaskDueDate && !tasksComplete && event.status !== "cancelled" && <time dateTime={event.nextTaskDueDate} className={cn("mt-1 block text-xs", event.nextTaskOverdue ? "font-semibold text-error" : "text-text-secondary")}>{event.nextTaskOverdue ? "Overdue" : "Due"} {formatEventDate(event.nextTaskDueDate, { day: "numeric", month: "short", year: "numeric" })}</time>}</span><ArrowRight className="size-4 shrink-0 text-brand-primary" aria-hidden="true" /></Link></div>
         <div className="relative z-20 mt-3 flex items-center gap-2" aria-label={`Actions for ${event.name}`}>
@@ -100,7 +101,7 @@ export function asDashboardEvent(event: PlannerEvent): DashboardEvent {
 export function UpcomingEvents({ events }: { events?: readonly DashboardEvent[] }) {
   const storedEvents = usePlannerEvents();
   const liveEvents = storedEvents
-    .filter((event) => !isEventCancelled(event) && event.date >= localEventToday(event.timeZone))
+    .filter((event) => event.stage !== "prospect" && !isEventCancelled(event) && event.date >= localEventToday(event.timeZone))
     .sort((first, second) => first.date.localeCompare(second.date))
     .map(asDashboardEvent);
   const source = events ?? liveEvents;

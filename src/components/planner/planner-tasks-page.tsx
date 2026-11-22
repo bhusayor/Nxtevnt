@@ -155,7 +155,7 @@ export function PlannerTasksPage() {
   const [eventFilter, setEventFilter] = useState("all");
   const [progressFilter, setProgressFilter] = useState<ProgressFilter>("all");
   const today = new Date().toLocaleDateString("sv-SE");
-  const activeEvents = events.filter((event) => !isEventCancelled(event));
+  const activeEvents = events.filter((event) => event.stage !== "prospect" && !isEventCancelled(event));
   const summaries = activeEvents.map((event) => buildSummary(event, today));
   const search = query.trim().toLowerCase();
   const filtered = summaries.filter((summary) => (eventFilter === "all" || summary.event.id === eventFilter)

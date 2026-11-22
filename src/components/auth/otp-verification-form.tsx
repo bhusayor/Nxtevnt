@@ -7,6 +7,7 @@ import { AuthFlowProgress } from "@/components/auth/auth-flow-progress";
 import { AuthFormHeader } from "@/components/auth/auth-form-header";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils/cn";
+import { claimEnquiry } from "@/lib/planner-enquiry";
 
 const otpLength = 6;
 
@@ -51,7 +52,13 @@ export function OtpVerificationForm({ mode = "signup" }: { mode?: "signup" | "re
     event.preventDefault();
     if (!complete) return;
     setSubmitting(true);
-    timerRef.current = setTimeout(() => router.push(mode === "reset" ? "/reset-password" : "/account-type"), 550);
+    timerRef.current = setTimeout(() => {
+      try {
+        const enquiry = mode === "signup" ? window.sessionStorage.getItem("nxtevnt.signup.enquiry") : null;
+        if (enquiry) { claimEnquiry(enquiry); window.sessionStorage.removeItem("nxtevnt.signup.enquiry"); router.push("/client"); }
+        else router.push(mode === "reset" ? "/reset-password" : "/account-type");
+      } catch { setSubmitting(false); setAnnouncement("Your enquiry could not be opened. Please try again."); }
+    }, 550);
   }
 
   function resendCode() {

@@ -60,7 +60,7 @@ function EventBudgetRow({ event, items, currency, compact = false }: { event: Pl
 
 export function BudgetPortfolio({ initialTab = "events" }: { initialTab?: PortfolioTab } = {}) {
   const router = useRouter();
-  const events = usePlannerEvents();
+  const events = usePlannerEvents().filter(event => event.stage !== "prospect");
   const store = useBudgetStore();
   const ready = useBrowserReady();
   const [currency, setCurrency] = useState("NGN");

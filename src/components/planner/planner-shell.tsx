@@ -7,57 +7,26 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Bell,
-  BriefcaseBusiness,
-  CalendarCheck,
-  CalendarDays,
-  ClipboardCheck,
-  ContactRound,
-  FileStack,
   LayoutDashboard,
-  NotebookPen,
   Wallet,
   X,
-  Settings2,
-  UsersRound,
+  UserRound,
 } from "@/components/ui/icons";
 
+import { plannerNavGroups, plannerUtilityLinks } from "./planner-navigation";
+import { clientNavGroups } from "./client-service-navigation";
 import { PlannerDesktopSidebar } from "./planner-desktop-sidebar";
+import { BetaFeedback } from "./beta-feedback";
+import { migrateLegacyLeads } from "@/lib/planner-prospects";
 import { BrandMark } from "@/components/nextevnt/brand-logo";
 import { WorkspaceSwitcher, type WorkspaceRole } from "@/components/planner/workspace-switcher";
 import { useCreditBalance } from "@/lib/planner-credits";
 import { addGuestMilestoneToExistingEvents } from "@/lib/planner-events";
 import { cn } from "@/lib/utils/cn";
 
-const navGroups = [
-  {
-    label: "Plan",
-    items: [
-      { label: "Overview", href: "/planner", icon: LayoutDashboard },
-      { label: "Events", href: "/planner/events", icon: CalendarDays },
-      { label: "Notes", href: "/planner/notes", icon: NotebookPen },
-      { label: "Payment", href: "/planner/budget", icon: Wallet },
-      { label: "Tasks", href: "/planner/tasks", icon: ClipboardCheck },
-    ],
-  },
-  {
-    label: "Relationships",
-    items: [
-      { label: "Vendors", href: "/planner/vendors", icon: BriefcaseBusiness },
-      { label: "Clients", href: "/planner/clients", icon: ContactRound },
-    ],
-  },
-  {
-    label: "Operations",
-    items: [
-      { label: "Availability", href: "/planner/availability", icon: CalendarCheck },
-      { label: "Questionnaires", href: "/planner/settings/questionnaires", icon: FileStack },
-      { label: "Team", href: "/planner/team", icon: UsersRound },
-    ],
-  },
-] as const;
 
 function isActive(pathname: string, href: string) {
-  return href === "/planner" ? pathname === href : pathname.startsWith(href);
+  return href === "/planner" || href === "/client" ? pathname === href : pathname.startsWith(href);
 }
 
 export function PlannerShell({ children, role = "planner" }: { children: ReactNode; role?: WorkspaceRole }) {
@@ -66,17 +35,23 @@ export function PlannerShell({ children, role = "planner" }: { children: ReactNo
   const credits = useCreditBalance();
   const creditLabel = credits.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const pathname = usePathname();
+  const workspaceGroups = role === "client" ? clientNavGroups : plannerNavGroups;
   const home = role === "planner" ? "/planner" : `/${role}`;
   const roleLabel = role[0].toUpperCase() + role.slice(1);
   const sectionLabel = pathname === home ? "Overview" : pathname.startsWith("/planner/events/") ? "Event workspace" : pathname.split("/").at(-1)!.replaceAll("-", " ");
 
   useEffect(() => {
-    if (role === "planner") addGuestMilestoneToExistingEvents();
+    if (role === "planner") { addGuestMilestoneToExistingEvents(); migrateLegacyLeads(); }
   }, [role]);
+
+  useEffect(() => {
+    if (role !== "planner" || !["/planner/invoices", "/planner/vendors", "/planner/clients", "/planner/team", "/planner/bookings", "/planner/settings", "/planner/templates", "/planner/guide"].some(path => pathname === path || pathname.startsWith(`${path}/`))) return;
+    void import("@/lib/seed-business-demo").then(module => module.seedBusinessDemoContent()).catch(() => { /* A storage restriction must not block the workspace. The next visit can retry. */ });
+  }, [pathname, role]);
 
   return (
     <div className="app-canvas min-h-screen">
-      <PlannerDesktopSidebar collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(value => !value)} home={home} role={role} pathname={pathname} groups={navGroups} />
+      <PlannerDesktopSidebar collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(value => !value)} home={home} role={role} pathname={pathname} groups={workspaceGroups} />
 
       <div className={cn("motion-safe:transition-[padding-left] motion-safe:duration-200", sidebarCollapsed ? "lg:pl-20" : "lg:pl-60")}>
         <header className="flex h-16 items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6 lg:px-10">
@@ -89,7 +64,7 @@ export function PlannerShell({ children, role = "planner" }: { children: ReactNo
                   <Dialog.Title className="sr-only">Dashboard navigation</Dialog.Title><Dialog.Description id="mobile-navigation-description" className="sr-only">Navigate your NXTEVNT workspace.</Dialog.Description>
                   <div className="flex items-center justify-between gap-2 p-3"><Link href={home} onClick={() => setMobileMenuOpen(false)} className="flex h-12 flex-1 items-center gap-2 rounded-xl border border-border-subtle px-3" aria-label="NXTEVNT home"><BrandMark size="sm" /><span className="text-sm font-bold tracking-[-0.02em] text-text-primary">NXTEVNT</span></Link><Dialog.Close asChild><button type="button" aria-label="Close dashboard navigation" className="flex size-10 shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-background-subtle"><X className="size-5" weight="bold" aria-hidden="true" /></button></Dialog.Close></div>
                   <nav className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4" aria-label="Mobile workspace navigation">
-                    {role === "planner" ? navGroups.map((group) => (
+                    {role !== "vendor" ? workspaceGroups.map((group) => (
                       <div key={group.label}>
                         <p className="mb-2 px-3 text-[0.625rem] font-bold uppercase tracking-[0.12em] text-text-tertiary">{group.label}</p>
                         <div className="space-y-1">
@@ -104,7 +79,8 @@ export function PlannerShell({ children, role = "planner" }: { children: ReactNo
                   </nav>
                   <div className="space-y-1 border-t border-border-subtle px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
                     {role === "planner" && <Link href="/planner/credits" onClick={() => setMobileMenuOpen(false)} aria-current={pathname === "/planner/credits" ? "page" : undefined} className="mb-3 flex min-h-12 items-center gap-3 rounded-xl border border-[#eedec6] bg-[#fdf8ef] px-3 text-sm font-semibold text-[var(--credit-gold)] transition-colors hover:bg-[#faf0df] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"><Wallet className="size-5 shrink-0" weight="regular" aria-hidden="true" /><span className="flex-1">Credits</span><span className="rounded-full bg-white px-2.5 py-1 text-xs tabular-nums">{creditLabel} available</span></Link>}
-                    <Link href="/planner/profile" onClick={() => setMobileMenuOpen(false)} className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm text-text-secondary hover:bg-background-subtle"><Settings2 className="size-5" weight="regular" aria-hidden="true" />Settings</Link>
+                    {role === "planner" && <>{plannerUtilityLinks.map(item => <Link key={item.href} href={item.href} onClick={() => setMobileMenuOpen(false)} aria-current={isActive(pathname, item.href) ? "page" : undefined} className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm text-text-secondary hover:bg-background-subtle"><item.icon className="size-5" />{item.label}</Link>)}<BetaFeedback /></>}
+                    <Link href="/planner/profile" onClick={() => setMobileMenuOpen(false)} className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm text-text-secondary hover:bg-background-subtle"><UserRound className="size-5" weight="regular" aria-hidden="true" />Profile</Link>
                     <Link href="/login" onClick={() => setMobileMenuOpen(false)} className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm text-error hover:bg-error-soft"><X className="size-5" weight="regular" aria-hidden="true" />Back to sign in</Link>
                   </div>
                 </Dialog.Content>

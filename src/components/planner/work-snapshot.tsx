@@ -4,8 +4,9 @@ import { useState } from "react";
 import * as Select from "@radix-ui/react-select";
 import { CalendarDays, CalendarRange, Check, ChevronDown, ClipboardCheck, MessageSquareText, Wallet } from "@/components/ui/icons";
 import { OverviewMetricCard } from "@/components/planner/overview-metric-card";
-import { legacyBudgetItems, useBudgetStore } from "@/lib/planner-budget";
-import { usePlannerInquiries } from "@/lib/planner-business";
+import { formatBudgetMoney, legacyBudgetItems, useBudgetStore } from "@/lib/planner-budget";
+import { openClientInquiries, usePlannerInquiries } from "@/lib/planner-business";
+import { localEventToday } from "@/lib/event-weather";
 import { dashboardPayments, dashboardPeriod, inPeriod } from "@/lib/planner-dashboard";
 import { formatEventDate, isEventCancelled, isTaskActive, isTaskComplete, usePlannerEvents } from "@/lib/planner-events";
 
@@ -19,17 +20,24 @@ export function WorkSnapshot() {
   const [custom, setCustom] = useState(() => dashboardPeriod("month"));
   const period = preset === "custom" ? { ...custom, label: "Custom dates" } : dashboardPeriod(preset);
   const valid = !period.start || !period.end || period.start <= period.end;
-  const activeEvents = events.filter((event) => !isEventCancelled(event));
+  const activeEvents = events.filter((event) => event.stage !== "prospect" && !isEventCancelled(event));
   const openTasks = activeEvents.flatMap((event) => event.sections.tasks.filter((task) => isTaskActive(task) && !isTaskComplete(task) && (task.dueDate ? inPeriod(task.dueDate, period) : !period.start))).length;
   const payments = dashboardPayments(events, [...budgetStore.items, ...legacyBudgetItems(events, budgetStore)]);
   const vendorPaymentsDue = payments.filter((payment) => inPeriod(payment.date, period)).length;
-  const openInquiries = inquiries.filter((inquiry) => inquiry.status === "open").length;
+  const clientInquiries = openClientInquiries(inquiries, events);
+  const openInquiries = clientInquiries.length;
+  const values = clientInquiries.reduce<Record<string, number>>((totals, inquiry) => {
+    if (inquiry.estimatedValue && Number.isFinite(inquiry.estimatedValue) && inquiry.estimatedValue > 0) totals[inquiry.currency || "NGN"] = (totals[inquiry.currency || "NGN"] || 0) + inquiry.estimatedValue;
+    return totals;
+  }, {});
+  const pipeline = Object.entries(values).map(([currency, amount]) => formatBudgetMoney(amount, currency)).join(" + ");
+  const followUps = clientInquiries.filter(inquiry => inquiry.followUpDate && inquiry.followUpDate <= localEventToday()).length;
   const range = period.start && period.end ? `${formatEventDate(period.start, { day: "numeric", month: "short" })} – ${formatEventDate(period.end, { day: "numeric", month: "short", year: "numeric" })}` : "Your whole workspace";
   const items = [
     { label: "Events", value: activeEvents.filter((event) => inPeriod(event.date, period)).length, detail: "Scheduled in this period", icon: CalendarRange, tone: "sage" as const, href: "/planner/events" },
     { label: "Open tasks", value: openTasks, detail: "Due in this period", icon: ClipboardCheck, tone: "lilac" as const, href: "/planner/tasks" },
     { label: "Vendor payments due", value: vendorPaymentsDue, detail: "Due in this period", icon: Wallet, tone: "amber" as const, href: "/planner/budget/payments" },
-    { label: "Open inquiries", value: openInquiries, detail: "Active client and vendor inquiries", icon: MessageSquareText, tone: "blue" as const, href: "/planner/inquiries", badge: "All open", className: "border-[#d4e2eb] bg-[#fbfdff]", independent: true },
+    { label: "Client inquiries", value: openInquiries, detail: "Client inquiries", detailClassName: "whitespace-nowrap", supportingText: `${pipeline ? `${pipeline} potential fees · ` : ""}${followUps} follow-up${followUps === 1 ? "" : "s"} due`, icon: MessageSquareText, tone: "blue" as const, href: "/planner/inquiries", badge: "All open", className: "border-[#d4e2eb] bg-[#fbfdff] [&>div:first-child>span:first-child]:whitespace-nowrap [&>div:first-child>span:last-child]:hidden sm:[&>div:first-child>span:last-child]:flex", independent: true },
   ];
   return <section className="space-y-4" aria-label="Work snapshot">
     <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold tracking-tight">Workspace overview</h2>

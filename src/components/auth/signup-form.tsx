@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
+import { getEnquiryReceipt } from "@/lib/planner-enquiry";
 
 import { AuthDivider } from "@/components/auth/auth-divider";
 import { AuthFormHeader } from "@/components/auth/auth-form-header";
@@ -28,6 +29,16 @@ export function SignupForm() {
   const [notificationsAccepted, setNotificationsAccepted] = useState(false);
   const [errors, setErrors] = useState<SignupErrors>({});
   const [submitting, setSubmitting] = useState(false);
+  const [enquiryToken, setEnquiryToken] = useState("");
+  useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get("enquiry");
+    const receipt = token ? getEnquiryReceipt(token) : undefined;
+    if (receipt) {
+      // Restore the details explicitly supplied in the enquiry before signup.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setName(receipt.name); setEmail(receipt.email); setEnquiryToken(receipt.token);
+    }
+  }, []);
   const submitDisabled = submitting || !name.trim() || !email.trim() || !password || !termsAccepted || !notificationsAccepted;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -47,12 +58,14 @@ export function SignupForm() {
 
     setSubmitting(true);
     window.sessionStorage.setItem("nxtevnt-signup-name", name.trim());
+    if (enquiryToken) window.sessionStorage.setItem("nxtevnt.signup.enquiry", enquiryToken);
+    else window.sessionStorage.removeItem("nxtevnt.signup.enquiry");
     router.push("/verify-otp");
   }
 
   return (
     <div className="space-y-5 md:space-y-3">
-      <AuthFormHeader title="Create your account" description="Start planning and managing events in one place." />
+      <AuthFormHeader title={enquiryToken ? "Your enquiry is waiting for you" : "Create your account"} description={enquiryToken ? "Your name and email are already here. Choose a password to save your details and continue to your client workspace." : "Start planning and managing events in one place."} />
 
       <form className="space-y-4 md:space-y-3" noValidate onSubmit={handleSubmit}>
         <Input

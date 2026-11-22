@@ -22,7 +22,7 @@ const modules = {
   '@/lib/planner-budget': { useBudgetStore: () => ({ items: [] }) },
   '@/components/ui/delete-confirmation': { DeleteConfirmation: noop, matchesDeleteConfirmation: (text, name) => text === name || text === 'DELETE' },
   'next/link': { __esModule: true, default: ({ children, ...props }) => React.createElement('a', props, children) },
-  'next/image': { __esModule: true, default: ({ fill, unoptimized, ...props }) => React.createElement('img', props) },
+  'next/image': { __esModule: true, default: ({ fill, unoptimized, preload, ...props }) => React.createElement('img', props) },
 };
 const cache = new Map();
 function load(file) {
@@ -69,6 +69,16 @@ async function run() {
   assert(table.includes('2027-03-01'));
   assert(table.includes('Not set'));
   assert(table.includes('Completed') && !table.includes('>Past<'));
+
+  const { asDashboardEvent, DashboardEventCard } = load('src/components/planner/upcoming-events.tsx');
+  const savedExpiry = events.getPlannerEventById(owner.id);
+  const card = renderToStaticMarkup(React.createElement(DashboardEventCard, { event: asDashboardEvent(savedExpiry) }));
+  assert(card.includes('dateTime="2027-03-01"'), 'Card uses the same saved expiry as the table');
+  assert(card.includes('Expires'));
+  const noExpiryCard = renderToStaticMarkup(React.createElement(DashboardEventCard, { event: asDashboardEvent(owner) }));
+  assert(noExpiryCard.includes('Expiry not set'), 'Missing expiry stays visible without inventing a date');
+  const expiredCard = renderToStaticMarkup(React.createElement(DashboardEventCard, { event: { ...asDashboardEvent(savedExpiry), expiresAt: '2000-01-01' } }));
+  assert(expiredCard.includes('Expired') && expiredCard.includes('text-error'));
 
   const { EventRowActions } = load('src/components/planner/event-row-actions.tsx');
   function menu(event) { cursor = 0; slots.length = 0; return EventRowActions({ event }).props.children[0].props.items; }

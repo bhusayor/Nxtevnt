@@ -12,7 +12,7 @@ import { EventCoverEditor } from "@/components/planner/event-cover-editor";
 import { EventTierChip } from "@/components/planner/event-tier-chip";
 import { EventLinkedEvents } from "@/components/planner/event-linked-events";
 import { EventUpcomingPayments } from "@/components/planner/event-upcoming-payments";
-import { EventOverviewDecisions } from "@/components/planner/event-overview-decisions";
+import { EventPlanningFee } from "@/components/planner/event-planning-fee";
 import { EventMoodboardPreview } from "@/components/planner/event-moodboard";
 import { EventPhotoViewer } from "@/components/planner/event-photo-viewer";
 import { OverviewMetricCard } from "@/components/planner/overview-metric-card";
@@ -34,7 +34,7 @@ type Props = {
   onRemoveEvent: () => void;
 };
 
-export function EventOverviewPanel({ event, onOpenTasks, onOpenMoodboard, onOpenDecisions, onCancelEvent, onReopenEvent, onRemoveEvent }: Props) {
+export function EventOverviewPanel({ event, onOpenTasks, onOpenMoodboard, onCancelEvent, onReopenEvent, onRemoveEvent }: Props) {
   const [showCover, setShowCover] = useState(false);
   const [taskError, setTaskError] = useState("");
   const [now, setNow] = useState<Date | null>(null);
@@ -103,7 +103,7 @@ export function EventOverviewPanel({ event, onOpenTasks, onOpenMoodboard, onOpen
               {detail && <dd className="mt-0.5 break-words text-xs leading-4 text-text-secondary">{detail}</dd>}</div>
             </div>)}
           </dl>
-          <EventClientDetails client={client} name={event.clientName} lead={event.assignedTeamMember} premium={event.tier === "premium"} />
+          <div className="mt-auto grid items-start gap-4 border-t border-border-subtle pt-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]"><div className="[&>section]:mt-0 [&>section]:border-0 [&>section]:pt-0"><EventClientDetails client={client} name={event.clientName} lead={event.assignedTeamMember} premium={event.tier === "premium"} /></div><EventPlanningFee event={event} /></div>
         </div>
       </section>
       <EventPhotoViewer photo={showCover ? { src: event.image, title: event.name } : null} onClose={() => setShowCover(false)} />
@@ -118,7 +118,7 @@ export function EventOverviewPanel({ event, onOpenTasks, onOpenMoodboard, onOpen
         </div>
       </section>
 
-      <div data-overview-row="tasks-mood-board" className="grid auto-rows-fr items-stretch gap-6 lg:min-h-[440px] lg:grid-cols-2">
+      <div data-overview-row="tasks-payments" className="grid auto-rows-fr items-stretch gap-6 lg:grid-cols-2">
         <section className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border-subtle bg-white">
           <div className="flex items-center justify-between gap-3 border-b border-border-subtle px-5 py-5 sm:px-6"><div><h2 className="text-base font-semibold tracking-tight">Next 3 tasks</h2><p className="mt-1 text-xs text-text-secondary">{nextTasks.length ? "Your nearest deadlines and tasks needing attention." : "Give each next step a place."}</p></div><button type="button" onClick={() => onOpenTasks()} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 text-xs font-semibold text-brand-primary hover:underline focus-visible:outline-2 focus-visible:outline-brand-primary">View tasks<ArrowRight className="size-3.5" aria-hidden="true" /></button></div>
           {nextTasks.length ? <ul className="flex flex-1 flex-col divide-y divide-border-subtle">{nextTasks.map((task) => {
@@ -129,12 +129,9 @@ export function EventOverviewPanel({ event, onOpenTasks, onOpenMoodboard, onOpen
           })}</ul> : <div className="flex min-h-64 flex-1 flex-col items-center justify-center px-6 py-8 text-center"><span className="flex size-12 items-center justify-center rounded-2xl bg-[#edf5ef] text-brand-primary"><Check className="size-5" aria-hidden="true" /></span><p className="mt-4 text-sm font-semibold">{tasks.length ? "You’re all caught up" : "Start with your first milestone"}</p><p className="mt-2 max-w-xs text-xs leading-6 text-text-secondary">{tasks.length ? "All your current tasks are complete. Add the next steps when you’re ready." : "Group the work into milestones, then add tasks and dates to build your plan."}</p></div>}
           {taskError && <p role="alert" className="border-t border-border-subtle px-5 py-3 text-sm text-error">{taskError}</p>}
         </section>
-        <EventMoodboardPreview event={event} onOpen={onOpenMoodboard} />
-      </div>
-      <div data-overview-row="decisions-payments" className="grid auto-rows-fr items-stretch gap-6 lg:min-h-80 lg:grid-cols-2">
-        <EventOverviewDecisions event={event} onOpenAll={onOpenDecisions} />
         <EventUpcomingPayments event={event} today={today} />
       </div>
+      <EventMoodboardPreview event={event} onOpen={onOpenMoodboard} />
       <EventLinkedEvents event={event} />
     </div>
   );

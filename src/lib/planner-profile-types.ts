@@ -14,7 +14,7 @@ export function normalizePortfolioFolders(value: unknown, legacyPhotos?: unknown
 export type ProfilePackage = { id: string; title: string; description: string; currency: ProfileCurrency; price: string; startingFrom: boolean };
 export type RateCardLine = { id: string; title: string; description: string; price: string; unit: string };
 export type ProfileDocument = { id: string; name: string; type: string; size: number };
-export type PlannerBankAccount = { id: string; currency: ProfileCurrency; bank: string; number: string; name: string; verification: "preview" | "manual" };
+export type PlannerBankAccount = { id: string; currency: ProfileCurrency; bank: string; number: string; name: string; verification: "preview" | "manual" | "pending" | "verified"; isDefault?: boolean };
 export type ConsultationSettings = { enabled: boolean; duration: 30 | 60; location: "video" | "phone" | "in-person"; address: string; paid: boolean; currency: ProfileCurrency; price: string; bankAccountId: string };
 export type BookingSettings = { requestToBook: boolean; instantBook: boolean; deposit: 25 | 50 | 100; cancellation: string; terms: string; showAvailability: boolean; blockedDates: string[] };
 export type ProfileReview = { id: string; author: string; rating: number; body: string; createdAt: string };

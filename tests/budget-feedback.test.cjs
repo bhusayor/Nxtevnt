@@ -37,8 +37,10 @@ const submit = nodes => nodes.find(n => n.type === 'form').props.onSubmit({ prev
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const budget = require('../src/lib/planner-budget.ts'), schedule = require('../src/lib/budget-schedule.ts'), guest = require('../src/lib/event-guest-pricing.ts');
 const attachments = require('../src/lib/budget-attachments.ts');
-const { BudgetedCard, BudgetProgress, BudgetSummary } = require('../src/components/planner/budget/budget-sections.tsx');
+const { BudgetedCard, BudgetProgress, BudgetSummary, BookingsTable } = require('../src/components/planner/budget/budget-sections.tsx');
 const { UpcomingPayments, PaymentProgress } = require('../src/components/planner/budget/upcoming-payments.tsx');
+const { BudgetCurrencyDialog } = require('../src/components/planner/budget/budget-currency-dialog.tsx');
+const { vendorContactLinks } = require('../src/lib/budget-vendor-contact.ts');
 const { BudgetWorkspace } = require('../src/components/planner/budget/budget-workspace.tsx');
 const { EventBudgetProposals } = require('../src/components/planner/budget/event-budget-proposals.tsx');
 const paymentRows = require('../src/lib/budget-payment-rows.ts');
@@ -72,6 +74,87 @@ const paymentProps = () => ({ item: getItem(), onSaved: () => saved++, onClose: 
 (async () => {
   try {
     assert.deepEqual(budget.budgetStatuses.map(s => s.label), ['Unpaid', 'Payment due', 'Partially paid', 'Paid', 'Overdue']);
+    // Currency changes never silently relabel or hide amounts. Snapshots and rollback use memory only.
+    for (const mode of ['convert', 'clear', 'fresh']) {
+      reset();
+      const originalItem = makeItem({ vendorStatus: 'booked', attachments: [{ id: 'contract', name: 'Contract.pdf', size: 100, type: 'application/pdf' }], installments: [{ id: 'due', percentage: 100, dueDate: '2026-12-01' }], payments: [{ id: 'pay', amount: 50, date: '2026-01-01', method: 'cash', reference: '', note: '', createdAt: '2026-01-01' }] });
+      const originalEvent = { ...event, budget: '500', targetBudget: '1000', prospect: { fee: 250, feePayments: [{ amount: 20 }] } };
+      seed([originalItem], originalEvent);
+      budget.addBudgetGroups([{ ...group, id: 'other-group', eventId: 'other', currency: 'EUR' }]);
+      budget.upsertBudgetItem(makeItem({ id: 'other-item', groupId: 'other-group', eventId: 'other', currency: 'EUR' }));
+      const before = structuredClone(budget.useBudgetStore());
+      budget.changeEventBudgetCurrency('e', 'NGN', 'USD', mode, 0.5);
+      const changed = budget.useBudgetStore(), changedEvent = getEvent();
+      assert.equal(changedEvent.currency, 'USD'); assert.equal(changedEvent.planningFeeCurrency, 'NGN');
+      assert.deepEqual(changedEvent.prospect, originalEvent.prospect, 'Agreed fees and received fee payments are never relabelled');
+      assert.deepEqual(changed.items.find(item => item.id === 'other-item'), before.items.find(item => item.id === 'other-item'));
+      const snapshot = changed.currencyHistory.at(-1);
+      assert.deepEqual(snapshot.items[0], before.items[0]); assert.equal(snapshot.event.currency, 'NGN');
+      if (mode === 'fresh') {
+        assert.equal(changed.groups.filter(group => group.eventId === 'e').length, 0);
+        assert.equal(changed.items.filter(item => item.eventId === 'e').length, 0);
+      } else {
+        const item = changed.items.find(item => item.id === 'i');
+        assert.equal(item.currency, 'USD'); assert.equal(item.vendor, originalItem.vendor);
+        assert.deepEqual(item.attachments, originalItem.attachments);
+        assert.equal(item.budgeted, mode === 'convert' ? 100 : 0);
+        assert.equal(item.invoiced, mode === 'convert' ? 75 : 0);
+        assert.equal(item.paid, mode === 'convert' ? 25 : 0);
+        assert.equal(item.unitPrice, mode === 'convert' ? 1 : 0);
+        assert.equal(item.payments.length, mode === 'convert' ? 1 : 0);
+        if (mode === 'convert') assert.equal(item.payments[0].amount, 25);
+        assert.equal(item.installments.length, mode === 'convert' ? 1 : 0);
+      }
+      assert.equal(changedEvent.targetBudget, mode === 'convert' ? '500' : '');
+      assert.equal(changedEvent.budget, mode === 'convert' ? '250' : '');
+    }
+    for (const failure of ['rate', 'stale', 'budget-write', 'event-write']) {
+      reset(); seed(); const beforeBudget = JSON.parse(storage.get(budgetKey)), beforeEvent = storage.get(eventKey);
+      failKey = failure === 'budget-write' ? budgetKey : failure === 'event-write' ? eventKey : '';
+      assert.throws(() => budget.changeEventBudgetCurrency('e', failure === 'stale' ? 'GBP' : 'NGN', 'USD', 'convert', failure === 'rate' ? 0 : 2));
+      failKey = ''; assert.deepEqual(JSON.parse(storage.get(budgetKey)), beforeBudget); assert.equal(storage.get(eventKey), beforeEvent);
+    }
+    reset(); seed([makeItem()], { ...event, sections: { ...event.sections, expenses: [{ id: 'legacy-cost', title: 'Legacy cost', amount: 500 }] } });
+    budget.changeEventBudgetCurrency('e', 'NGN', 'USD', 'convert', 2);
+    assert.equal(getEvent().sections.expenses.length, 0, 'Legacy amounts are materialised once, not revived in the old currency');
+    assert.equal(budget.budgetContext([getEvent()], budget.useBudgetStore(), 'e', 'USD').items.length, 2);
+    budget.changeEventBudgetCurrency('e', 'USD', 'GBP', 'convert', 0.5);
+    assert.equal(budget.budgetContext([getEvent()], budget.useBudgetStore(), 'e', 'GBP').items.length, 2);
+    assert.equal(budget.useBudgetStore().items.find(item => item.id.includes('legacy-cost')).budgeted, 500);
+    reset(); seed(); budget.addBudgetGroups([{ ...group, id: 'mixed', currency: 'EUR' }]);
+    assert.throws(() => budget.changeEventBudgetCurrency('e', 'NGN', 'USD', 'convert', 2), /more than one currency/);
+    budget.changeEventBudgetCurrency('e', 'NGN', 'USD', 'clear');
+    assert(budget.useBudgetStore().groups.every(group => group.currency === 'USD'));
+    reset(); seed();
+    const snapshotBeforePrompt = storage.get(budgetKey), eventBeforePrompt = storage.get(eventKey);
+    const currencyProps = { eventId: 'e', eventName: event.name, from: 'NGN', to: 'USD', items: [getItem()], groupCount: 1, clientBudget: 1000, onClose: () => closed++, onSaved: () => saved++ };
+    let currencyNodes = render(BudgetCurrencyDialog, currencyProps);
+    for (const label of ['Convert the amounts', 'Keep the items, clear the amounts', 'Start fresh']) assert(text(currencyNodes).includes(label));
+    currencyNodes.find(n => n.type === 'input' && n.props.type === 'radio' && n.props.value === 'clear').props.onChange();
+    assert(render(BudgetCurrencyDialog, currencyProps).find(n => n.type === stubs.Button && n.props.type === 'submit').props.disabled);
+    assert.equal(storage.get(budgetKey), snapshotBeforePrompt); assert.equal(storage.get(eventKey), eventBeforePrompt);
+    click(render(BudgetCurrencyDialog, currencyProps), 'Keep NGN'); assert.equal(closed, 1); assert.equal(saved, 0);
+    for (const initialTab of ['overview', 'bookings', 'payments']) {
+      reset(); seed(); const props = { fixedEventId: 'e', initialTab };
+      render(BudgetWorkspace, props).find(n => n.props['aria-label'] === 'Currency').props.onChange({ target: { value: 'USD' } });
+      const dialog = render(BudgetWorkspace, props).find(n => n.type === BudgetCurrencyDialog);
+      assert(dialog); assert.equal(dialog.props.to, 'USD'); assert.equal(getEvent().currency, 'NGN');
+      assert.equal(render(BudgetWorkspace, props).find(n => n.props['aria-label'] === 'Currency').props.value, 'NGN');
+      dialog.props.onClose(); assert(!render(BudgetWorkspace, props).some(n => n.type === BudgetCurrencyDialog));
+    }
+    reset(); seed();
+    const totals = render(BudgetSummary, { clientBudget: 10000000, currency: 'NGN', items: [makeItem({ budgeted: 12403200, invoiced: 3000000, paid: 2662500 })] });
+    assert.equal(totals.find(n => n.props.label === 'Remaining').props.value, '₦337,500');
+    const contactItem = makeItem({ vendorStatus: 'booked', budgeted: 1000, invoiced: 1000, paid: 250, vendorContact: { name: 'Ada', phone: '+234 801 234 5678', whatsapp: '', email: 'ada@example.test' }, installments: [{ id: 'first', percentage: 25, dueDate: '2026-11-01' }, { id: 'next', percentage: 75, dueDate: '2026-12-01' }] });
+    let bookingViewed = false;
+    const bookingNodes = render(BookingsTable, { items: [contactItem], groups: [group], currency: 'NGN', onView() {}, onEditContact() { bookingViewed = true; } });
+    assert(!text(bookingNodes).includes('Booked amount')); assert(!bookingNodes.some(n => n.type === 'th' && text(n) === 'Paid'));
+    assert(bookingNodes.some(n => n.type === 'a' && n.props.href === 'tel:+2348012345678'));
+    assert(bookingNodes.some(n => n.type === 'a' && n.props.href === 'https://wa.me/2348012345678'));
+    assert(text(bookingNodes).includes('Ada')); assert(text(bookingNodes).includes('₦750')); assert(text(bookingNodes).includes('1 Dec 2026'));
+    click(bookingNodes, 'Edit contact'); assert(bookingViewed);
+    assert.deepEqual(vendorContactLinks({ name: '', phone: 'invalid', whatsapp: '', email: '' }), { call: null, whatsapp: null });
+
     for (const [date, paid, expected] of [['2026-10-21', 0, 'overdue'], ['2026-10-22', 0, 'upcoming'], ['2026-10-29', 0, 'upcoming'], ['2026-10-30', 0, 'unpaid'], ['2026-10-30', 50, 'partially-paid'], ['2026-10-21', 200, 'paid']]) {
       assert.equal(budget.paymentStatus(makeItem({ paymentDate: date, paid }), '2026-10-22'), expected);
     }
@@ -151,6 +234,12 @@ const paymentProps = () => ({ item: getItem(), onSaved: () => saved++, onClose: 
     assert.equal(nodes.filter(n => n.props?.compact).length, 3); assert(nodes[0].props.className.includes('xl:grid-cols-4'));
     assert(nodes.some(n => n.type === BudgetedCard));
     assert.deepEqual(nodes.filter(n => n.props?.compact).map(n => n.props.label), ['Invoiced', 'Paid', 'Remaining']);
+    reset(); let fractionalBudget;
+    const fractionalProps = { budgeted: 100, clientBudget: 150.25, currency: 'USD', onSaveClientBudget: value => { fractionalBudget = value; return null; } };
+    let fractionalNodes = render(BudgetedCard, fractionalProps);
+    fractionalNodes.find(n => n.type === 'button' && text(n).includes('Client budget')).props.onClick();
+    assert.equal(render(BudgetedCard, fractionalProps).find(n => n.type === 'input').props.value, '150.25');
+    submit(render(BudgetedCard, fractionalProps)); assert.equal(fractionalBudget, 150.25);
     reset(); let savedClientBudget = 0;
     const budgetCardProps = { budgeted: 1200, clientBudget: 1000, currency: 'NGN', onSaveClientBudget: amount => { savedClientBudget = amount; return null; } };
     nodes = render(BudgetedCard, budgetCardProps);

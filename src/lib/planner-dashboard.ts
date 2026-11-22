@@ -1,5 +1,6 @@
-import { installmentPayments, itemBalance, type BudgetItem } from "@/lib/planner-budget";
+import { itemBalance, type BudgetItem } from "@/lib/planner-budget";
 import { isEventCancelled, type PlannerEvent } from "@/lib/planner-events";
+import { upcomingBudgetPaymentRows } from "@/lib/budget-payment-rows";
 
 export type DashboardPeriod = { label: string; start: string; end: string };
 export const dateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -23,11 +24,10 @@ export function dashboardPeriod(preset: string, today = new Date()): DashboardPe
 }
 
 export function dashboardPayments(events: readonly PlannerEvent[], items: BudgetItem[]) {
-  const active = new Map(events.filter((event) => !isEventCancelled(event)).map((event) => [event.id, event]));
+  const active = new Map(events.filter((event) => event.stage !== "prospect" && !isEventCancelled(event)).map((event) => [event.id, event]));
   return items.flatMap((item) => {
     const event = item.eventId ? active.get(item.eventId) : undefined;
-    if (!event || item.vendorStatus !== "booked" || item.status === "cancelled" || itemBalance(item) <= 0) return [];
-    const payments = item.installments.length ? installmentPayments(item).filter((payment) => payment.due > 0).map((payment) => ({ id: payment.id, date: payment.dueDate, amount: payment.due })) : item.paymentDate ? [{ id: "balance", date: item.paymentDate, amount: itemBalance(item) }] : [];
-    return payments.map((payment) => ({ ...payment, id: `${item.id}:${payment.id}`, itemId: item.id, title: item.name, vendor: item.vendor, event, currency: item.currency }));
+    if (!event || item.status === "cancelled" || itemBalance(item) <= 0) return [];
+    return upcomingBudgetPaymentRows([item]).map((payment) => ({ id: payment.key, date: payment.date, amount: payment.amount, label: payment.label, itemId: item.id, title: item.name, vendor: item.vendor, event, currency: item.currency }));
   }).sort((a, b) => a.date.localeCompare(b.date));
 }

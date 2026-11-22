@@ -47,7 +47,7 @@ React.useState = initial => {
   return [states[index], value => { states[index] = typeof value === 'function' ? value(states[index]) : value; }];
 };
 React.useEffect = callback => { effects.push(callback); };
-global.window = { setTimeout: callback => callback(), scrollTo() {}, sessionStorage: { getItem: key => draftStorage.get(key) ?? null, setItem: (key, value) => draftStorage.set(key, value), removeItem: key => draftStorage.delete(key) } };
+global.window = { location: { search: '' }, setTimeout: callback => callback(), scrollTo() {}, sessionStorage: { getItem: key => draftStorage.get(key) ?? null, setItem: (key, value) => draftStorage.set(key, value), removeItem: key => draftStorage.delete(key) } };
 global.document = { getElementById: () => ({ focus() {} }) };
 const render = () => { cursor = 0; effects = []; return walk(CreateEventForm()); };
 const field = id => render().find(n => n.props?.id === id);

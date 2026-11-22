@@ -6,6 +6,8 @@ export type EventGuest = {
   email: string;
   phone: string;
   group: string;
+  groupId?: string;
+  ageGroup?: "adult" | "child";
   tags: string[];
   priority?: boolean;
   rsvp: GuestRsvp;
@@ -37,12 +39,15 @@ export type GuestCollectorResponse = {
   receivedAt: string;
   status: "new" | "added" | "skipped";
   guestId?: string;
+  formId?: string;
 };
+export type GuestCollectorSettings = { hostLine: string; closesOn: string; closed: boolean; sections: GuestCollectorSection[]; branding?: { logo: string; color: string; matchWebsite: boolean } };
+export type GuestCollectForm = { id: string; name: string; createdAt: string; updatedAt: string; questions: GuestQuestion[]; settings: GuestCollectorSettings };
 export type RsvpFormQuestion = { id: string; sectionId: string; label: string; type: "Short answer" | "Long answer" | "Yes or no" | "Number"; required: boolean };
 export type RsvpFormSection = { id: string; title: string };
 export type RsvpForm = { allowSelfAdded: boolean; sections: RsvpFormSection[]; questions: RsvpFormQuestion[] };
 export type GuestMessageChannel = "Email" | "WhatsApp" | "SMS";
-export type GuestMessageKind = "Invitation" | "Reminder" | "Save the date" | "General update";
+export type GuestMessageKind = "Invitation" | "Reminder" | "Save the date" | "General update" | "Gate codes";
 export type GuestDeliveryStatus = "read" | "opened" | "delivered" | "failed" | "pending";
 export type GuestMessageRecipient = {
   id: string;
@@ -50,6 +55,7 @@ export type GuestMessageRecipient = {
   channel: GuestMessageChannel;
   status: GuestDeliveryStatus;
   rsvp: boolean;
+  body?: string;
 };
 export type GuestMessage = {
   id: string;
@@ -63,6 +69,8 @@ export type GuestMessage = {
   recipientIds?: string[];
   channels?: GuestMessageChannel[];
   replyTo?: string;
+  scheduledFor?: string;
+  timeZone?: string;
 };
 export type GuestMessageRun = {
   id: string;
@@ -73,7 +81,10 @@ export type GuestMessageRun = {
   recipients: GuestMessageRecipient[];
   credits: number;
   author: string;
+  scheduledId?: string;
+  prototype?: boolean;
 };
+export type GuestScheduledMessage = { id: string; kind: GuestMessageKind; subject: string; body: string; channels: GuestMessageChannel[]; recipientIds: string[]; replyTo: string; scheduledFor: string; timeZone: string; createdAt: string; status: "scheduled" | "processed" | "cancelled" | "failed"; error?: string };
 export type GuestGateSettings = {
   allowWalkIns: boolean;
   automaticCodes: boolean;
@@ -115,9 +126,11 @@ export type GuestWorkspaceData = {
   seatingSeeded?: boolean;
   questions: GuestQuestion[];
   collectorResponses: GuestCollectorResponse[];
-  collector: { hostLine: string; closesOn: string; closed: boolean; sections: GuestCollectorSection[] };
+  collector: GuestCollectorSettings;
+  collectForms?: GuestCollectForm[];
   messages: GuestMessage[];
   messageRuns: GuestMessageRun[];
+  scheduledMessages?: GuestScheduledMessage[];
   rsvpForm: RsvpForm;
   clientAccessLevel?: GuestAccessLevel;
   listLocked?: boolean;
@@ -205,6 +218,8 @@ export function guestWorkspaceData(value?: GuestWorkspaceData): GuestWorkspaceDa
       sections: Array.isArray(value.collector?.sections) && value.collector.sections.length ? value.collector.sections : fallback.collector.sections,
     },
     messages: Array.isArray(value.messages) ? value.messages : [],
+    collectForms: Array.isArray(value.collectForms) ? value.collectForms : undefined,
+    scheduledMessages: Array.isArray(value.scheduledMessages) ? value.scheduledMessages : [],
     messageRuns: Array.isArray(value.messageRuns) ? value.messageRuns : [],
     rsvpForm: value.rsvpForm ?? fallback.rsvpForm,
     clientAccessLevel: value.clientAccessLevel === 1 || value.clientAccessLevel === 2 ? value.clientAccessLevel : 3,
@@ -215,3 +230,19 @@ export function guestWorkspaceData(value?: GuestWorkspaceData): GuestWorkspaceDa
 }
 
 export const rsvpLabel: Record<GuestRsvp, string> = { pending: "Pending", coming: "Coming", "not-coming": "Not coming", maybe: "Maybe" };
+
+export function guestAge(guest: Pick<EventGuest, "ageGroup" | "adults" | "children">) { return guest.ageGroup || (guest.adults === 0 && guest.children > 0 ? "child" : "adult"); }
+export function withGuestAge(guest: EventGuest, ageGroup: "adult" | "child"): EventGuest {
+  const previous = guestAge(guest);
+  return { ...guest, ageGroup, adults: previous === ageGroup ? guest.adults : Math.max(0, guest.adults - (previous === "adult" ? 1 : 0)) + (ageGroup === "adult" ? 1 : 0), children: previous === ageGroup ? guest.children : Math.max(0, guest.children - (previous === "child" ? 1 : 0)) + (ageGroup === "child" ? 1 : 0) };
+}
+export function guestGroupMembers(guests: EventGuest[], guest: EventGuest) {
+  return guest.groupId ? guests.filter(person => person.groupId === guest.groupId) : guest.group.trim() ? guests.filter(person => !person.groupId && person.group.trim().toLowerCase() === guest.group.trim().toLowerCase()) : [guest];
+}
+export function linkGuestGroup(guests: EventGuest[], name: string, id = crypto.randomUUID()) {
+  if (!guests.length || guests.some(guest => !guest.name.trim())) throw Error("Add at least one named guest to this group.");
+  const group = name.trim() || `${guests[0].name}’s group`;
+  if (group.length > 100) throw Error("Keep the group name within 100 characters.");
+  return guests.map(guest => ({ ...guest, group, groupId: id, ageGroup: guestAge(guest) }));
+}
+export function guestGatePin(guestId: string) { let hash = 0; for (const char of guestId) hash = (hash * 31 + char.charCodeAt(0)) >>> 0; return String(hash % 1000000).padStart(6, "0"); }

@@ -9,10 +9,10 @@ export const systemFileFolders = [
   { id: "system:budget-attachments", name: "Budget attachments" },
   { id: "system:invoices", name: "Invoices" },
 ] as const;
-export type EventFileFolder = { id: string; name: string; createdAt: string };
-export type EventFileRecord = { id: string; folderId: string; name: string; type: string; size: number; createdAt: string; storageId: string; sourceNoteId?: string };
-export type EventFileOverride = { name?: string; folderId?: string };
-export type EventFileView = { id: string; folderId: string; name: string; type: string; size?: number; addedAt: string; sourceLabel: string; location: { kind: "document" | "image" | "link"; value: string; sourceUrl?: string } };
+export type EventFileFolder = { id: string; name: string; createdAt: string; updatedAt?: string };
+export type EventFileRecord = { id: string; folderId: string; name: string; type: string; size: number; createdAt: string; updatedAt?: string; storageId: string; sourceNoteId?: string };
+export type EventFileOverride = { name?: string; folderId?: string; updatedAt?: string };
+export type EventFileView = { id: string; folderId: string; name: string; type: string; size?: number; addedAt: string; updatedAt?: string; sourceLabel: string; location: { kind: "document" | "image" | "link"; value: string; sourceUrl?: string } };
 export type EventFolderView = EventFileFolder & { system: boolean; legacy?: boolean; files: EventFileView[] };
 export type FolderFilter = "all" | "yours" | "system";
 export type FolderSort = "recent" | "name";
@@ -40,13 +40,14 @@ export function eventFileFolders(event: PlannerEvent, budgetItems: readonly Budg
     ...systemFileFolders.map(folder => ({ ...folder, createdAt: event.createdAt, system: true, files: [] })),
     ...(event.fileFolders ?? []).map(folder => ({ ...folder, system: false, files: [] })),
   ];
+  for (const folder of folders) folder.updatedAt = event.fileFolderUpdatedAt?.[folder.id] || folder.updatedAt;
   const byId = new Map(folders.map(folder => [folder.id, folder]));
   const seen = new Set<string>();
   const add = (file: EventFileView) => {
     if (seen.has(file.id)) return;
     const override = event.fileOverrides?.[file.id];
     const folder = byId.get(override?.folderId || file.folderId) ?? byId.get(file.folderId);
-    if (folder) { folder.files.push({ ...file, folderId: folder.id, name: override?.name || file.name }); seen.add(file.id); }
+    if (folder) { folder.files.push({ ...file, folderId: folder.id, name: override?.name || file.name, updatedAt: override?.updatedAt || file.updatedAt }); seen.add(file.id); }
   };
   for (const file of event.fileEntries ?? []) add({ ...file, sourceLabel: file.sourceNoteId ? "Notes" : "Files", addedAt: file.createdAt, location: { kind: "document", value: file.storageId } });
   for (const image of activeMoodboardPhotos({ ...event, sections: { ...event.sections, moodboard: event.sections.moodboard ?? [] } })) add({ id: `moodboard:${image.id}`, folderId: "system:moodboard-images", name: image.title, type: "image/jpeg", addedAt: image.imageAddedAt || event.createdAt, sourceLabel: "Mood board", location: { kind: "image", value: image.image! } });
@@ -64,9 +65,15 @@ export function eventFileFolders(event: PlannerEvent, budgetItems: readonly Budg
 }
 export function visibleFileFolders(folders: EventFolderView[], filter: FolderFilter, search: string, sort: FolderSort) {
   const term = search.trim().toLocaleLowerCase();
-  const modified = (folder: EventFolderView) => Math.max(Date.parse(folder.createdAt) || 0, ...folder.files.map(file => Date.parse(file.addedAt) || 0));
+  const modified = folderUpdatedTime;
   return folders.filter(folder => (filter === "all" || filter === "system" && folder.system || filter === "yours" && !folder.system) && folder.name.toLocaleLowerCase().includes(term))
     .sort((a, b) => sort === "name" ? a.name.localeCompare(b.name) : modified(b) - modified(a));
+}
+export function folderUpdatedTime(folder: EventFolderView) {
+  return Math.max(Date.parse(folder.updatedAt || folder.createdAt) || 0, ...folder.files.map(file => Date.parse(file.updatedAt || file.addedAt) || 0));
+}
+export function touchEventFileFolders(event: PlannerEvent, ids: string[], at = new Date().toISOString()): PlannerEvent {
+  return { ...event, fileFolderUpdatedAt: { ...event.fileFolderUpdatedAt, ...Object.fromEntries(ids.map(id => [id, at])) } };
 }
 function writable(event: PlannerEvent) {
   if (event.cancelledAt) throw new Error("Reopen this event before adding files or folders.");
@@ -95,8 +102,9 @@ export function renameEventFile(event: PlannerEvent, fileId: string, name: strin
   if (!nextName || nextName.length > 120) throw new Error("Use a file name of 1–120 characters.");
   const file = eventFileFolders(event, budgetItems).flatMap(folder => folder.files).find(entry => entry.id === fileId);
   if (!file && !event.fileEntries?.some(entry => entry.id === fileId)) throw new Error("This file no longer exists.");
-  if (event.fileEntries?.some(entry => entry.id === fileId)) return { ...event, fileEntries: event.fileEntries.map(entry => entry.id === fileId ? { ...entry, name: nextName } : entry) };
-  return { ...event, fileOverrides: { ...event.fileOverrides, [fileId]: { ...event.fileOverrides?.[fileId], name: nextName } } };
+  const updatedAt = new Date().toISOString();
+  if (event.fileEntries?.some(entry => entry.id === fileId)) return { ...event, fileEntries: event.fileEntries.map(entry => entry.id === fileId ? { ...entry, name: nextName, updatedAt } : entry) };
+  return { ...event, fileOverrides: { ...event.fileOverrides, [fileId]: { ...event.fileOverrides?.[fileId], name: nextName, updatedAt } } };
 }
 export function moveEventFile(event: PlannerEvent, fileId: string, folderId: string, budgetItems: readonly BudgetItem[] = []): PlannerEvent {
   writable(event);
@@ -105,8 +113,10 @@ export function moveEventFile(event: PlannerEvent, fileId: string, folderId: str
   const destination = eventFileFolders(event).find(folder => folder.id === folderId && !folder.legacy);
   if (!destination) throw new Error("Choose an available folder.");
   if (["system:moodboard-images", "system:event-pictures"].includes(folderId) && file && !fileIsImage(file)) throw new Error("Only images can go in this folder.");
-  if (event.fileEntries?.some(entry => entry.id === fileId)) return { ...event, fileEntries: event.fileEntries.map(entry => entry.id === fileId ? { ...entry, folderId } : entry) };
-  return { ...event, fileOverrides: { ...event.fileOverrides, [fileId]: { ...event.fileOverrides?.[fileId], folderId } } };
+  const updatedAt = new Date().toISOString();
+  const current = touchEventFileFolders(event, [folderId, ...(file ? [file.folderId] : [])], updatedAt);
+  if (event.fileEntries?.some(entry => entry.id === fileId)) return { ...current, fileEntries: event.fileEntries.map(entry => entry.id === fileId ? { ...entry, folderId, updatedAt } : entry) };
+  return { ...current, fileOverrides: { ...event.fileOverrides, [fileId]: { ...event.fileOverrides?.[fileId], folderId, updatedAt } } };
 }
 export function addEventFileRecords(event: PlannerEvent, records: EventFileRecord[]): PlannerEvent {
   writable(event);

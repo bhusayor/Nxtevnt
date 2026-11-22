@@ -1,0 +1,11 @@
+.story { position: relative; width: 100%; color: #254e3f; }
+.story > svg { display: block; width: 100%; height: auto; overflow: visible; font-family: var(--font-dm-sans),"DM Sans",sans-serif; }
+.story text { font-family: inherit; }
+.paperShadow { filter: drop-shadow(0 8px 6px #344c3820); }
+.replay { position: absolute; right: 12px; bottom: 6px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid #a7b59780; background: #fffdf2b3; color: #43663f; cursor: pointer; transition: background .2s,transform .2s; }
+.replay:hover { background: #fffdf2; transform: rotate(-15deg); }
+.replay svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.compact { height: 100%; }
+.compact > svg { height: 100%; object-fit: contain; }
+@media(max-width:760px) { .replay { width: 40px; height: 40px; right: 4px; bottom: 4px; } }
+@media(prefers-reduced-motion:reduce) { .replay { display: none; } }

@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { normalizePortfolioFolders, samplePlannerProfile, type PlannerProfile, type ProfileMetric } from "@/lib/planner-profile-types";
+import type { PlannerEvent } from "./planner-events";
 export type { PlannerProfile } from "@/lib/planner-profile-types";
 
 export type PlannerInquiry = {
@@ -9,6 +10,7 @@ export type PlannerInquiry = {
   eventType?: string; eventId?: string; senderType?: "client" | "vendor";
   eventDate?: string; location?: string; guestCount?: number; phone?: string;
   budgetMin?: number; budgetMax?: number; currency?: string; services?: string[]; receivedVia?: string; requestDetail?: string;
+  kind?: "inquiry" | "lead"; estimatedValue?: number; followUpDate?: string; convertedEventId?: string;
 };
 const profileKey = "nxtevnt.planner.profile.v1";
 const inquiryKey = "nxtevnt.planner.inquiries.v1";
@@ -50,6 +52,7 @@ function inquirySnapshot() {
   catch { cachedInquiries = emptyInquiries; }
   return cachedInquiries;
 }
+export function getPlannerProfile() { return profileSnapshot(); }
 export function usePlannerProfile() { return useSyncExternalStore(subscribe, profileSnapshot, () => emptyProfile); }
 export function useHasSavedPlannerProfile() { return useSyncExternalStore(subscribe, () => Boolean(read(profileKey)), () => false); }
 export function savePlannerProfile(profile: PlannerProfile) {
@@ -57,6 +60,13 @@ export function savePlannerProfile(profile: PlannerProfile) {
 }
 export function updatePlannerProfile(update: (profile: PlannerProfile) => PlannerProfile) { savePlannerProfile(update(profileSnapshot())); }
 export function usePlannerInquiries() { return useSyncExternalStore(subscribe, inquirySnapshot, () => emptyInquiries); }
+export function getPlannerInquiry(id: string) { return inquirySnapshot().find(inquiry => inquiry.id === id); }
+export function getPlannerInquiries() { return inquirySnapshot(); }
+export function openClientInquiries(inquiries: readonly PlannerInquiry[], events: readonly PlannerEvent[] = []) {
+  const saved = inquiries.filter(inquiry => inquiry.status === "open" && inquiry.senderType !== "vendor" && !inquiry.convertedEventId && !events.some(event => event.sourceInquiryId === inquiry.id));
+  const prospects: PlannerInquiry[] = events.filter(event => event.stage === "prospect" && !event.prospect?.closedAt).map(event => ({ id: event.id, eventId: event.id, kind: "lead", senderType: "client", name: event.clientName || "Client to be confirmed", subject: event.name, message: event.description, email: event.prospect?.clientEmail || "", phone: event.prospect?.clientPhone, status: "open", createdAt: event.createdAt, eventType: event.type, eventDate: event.date, location: event.location, guestCount: event.guestCount ? Number(event.guestCount) : undefined, estimatedValue: event.prospect?.fee, budgetMax: event.targetBudget ? Number(event.targetBudget) : undefined, followUpDate: event.prospect?.followUp.date, currency: event.currency, receivedVia: event.prospect?.foundVia || "Added by planner" }));
+  return [...saved, ...prospects];
+}
 export function savePlannerInquiry(inquiry: PlannerInquiry) {
   const current = inquirySnapshot();
   window.localStorage.setItem(inquiryKey, JSON.stringify(current.some((item) => item.id === inquiry.id) ? current.map((item) => item.id === inquiry.id ? inquiry : item) : [...current, inquiry]));
@@ -66,6 +76,11 @@ export function resolvePlannerInquiry(id: string) {
   const latest = inquirySnapshot().find(inquiry => inquiry.id === id);
   if (!latest) throw Error("This inquiry is no longer available.");
   savePlannerInquiry({ ...latest, status: "closed" });
+}
+export function convertPlannerInquiry(id: string, eventId: string) {
+  const latest = getPlannerInquiry(id);
+  if (!latest) throw Error("This lead is no longer available.");
+  savePlannerInquiry({ ...latest, status: "closed", convertedEventId: eventId });
 }
 function verificationSnapshot() { return read("nxtevnt-planner-verification-status") === "verified"; }
 export function usePlannerVerified() { return useSyncExternalStore(subscribe, verificationSnapshot, () => false); }

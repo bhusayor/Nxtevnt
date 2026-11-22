@@ -62,7 +62,7 @@ try {
   assert(!nodes.some(n => n.type === stubs['Dialog.Root']), 'Writing is not in a modal');
   nodes.find(n => n.props?.['aria-label'] === 'Bold').props.onClick(); assert.equal(commands[0][0], 'bold');
   nodes.find(n => n.type === 'form').props.onSubmit({ preventDefault() {} });
-  assert.deepEqual(saved, { title: 'Walkthrough', body: '**Flowers**' });
+  assert.deepEqual(saved, { title: 'Walkthrough', body: '**Flowers**', kind: 'typed' });
   assert.equal(draw(InlineNoteComposer, props).find(n => n.type === 'input').props.value, '  Walkthrough  ', 'Failed save preserves draft');
   saveResult = true; draw(InlineNoteComposer, props).find(n => n.type === 'form').props.onSubmit({ preventDefault() {} });
   assert.equal(draw(InlineNoteComposer, props).find(n => n.type === 'input').props.value, '');
@@ -80,7 +80,7 @@ try {
   nodes = draw(InlineNoteComposer, props);
   assert.equal(nodes.find(n => n.type === stubs.Button && text(n) === 'Add note').props.disabled, false, 'Body alone enables Add note');
   nodes.find(n => n.type === 'form').props.onSubmit({ preventDefault() {} });
-  assert.deepEqual(saved, { title: 'Venue walkthrough updates', body: 'Venue walkthrough updates\nBring colour samples' });
+  assert.deepEqual(saved, { title: 'Venue walkthrough updates', body: 'Venue walkthrough updates\nBring colour samples', kind: 'typed' });
   assert.equal(noteTitleFromBody('- **Flowers** and [styling](https://example.com)\nNext step'), 'Flowers and styling');
   let voiceSession;
   window.webkitSpeechRecognition = class {
@@ -105,7 +105,7 @@ try {
   nodes = draw(InlineNoteComposer, props);
   assert.equal(nodes.find(n => n.type === stubs.Button && text(n) === 'Add note').props.disabled, false);
   nodes.find(n => n.type === 'form').props.onSubmit({ preventDefault() {} });
-  assert.deepEqual(saved, { title: 'Remember the flowers', body: 'Remember the flowers' });
+  assert.deepEqual(saved, { title: 'Remember the flowers', body: 'Remember the flowers', kind: 'voice' });
   delete window.webkitSpeechRecognition;
   reset(); nodes = draw(InlineNoteComposer, props);
   nodes.find(n => n.props?.['aria-label'] === 'Start voice note').props.onClick();
@@ -179,6 +179,11 @@ try {
   assert.equal(nodes.find(n => n.type === 'input' && n.props.placeholder?.includes('Ada &')).props.value, 'Discovery brief');
   nodes.find(n => n.type === 'input' && n.props['aria-label'] === 'Question 1 in Section 1').props.onChange({ target: { value: 'What matters most?' } });
   nodes = draw(QuestionnaireBuilder, { ...builderProps, event: getEvent(), initialDraft: draft });
+  nodes.find(n => n.type === stubs.Button && text(n) === 'Save as new template').props.onClick();
+  const newTemplate = require('../src/lib/questionnaires.ts').useQuestionnaireTemplates().at(-1);
+  assert.equal(newTemplate.title, 'Discovery brief');
+  assert.equal(newTemplate.sections[0].questions[0].label, 'What matters most?');
+  assert.notEqual(newTemplate.id, draft.templateId);
   nodes.find(n => n.type === stubs.Button && text(n) === 'Save and send').props.onClick();
   nodes = draw(QuestionnaireBuilder, { ...builderProps, event: getEvent(), initialDraft: draft });
   nodes.find(n => n.type === 'form').props.onSubmit({ preventDefault() {} });
@@ -228,10 +233,16 @@ try {
   reset(); storage.set(eventKey, JSON.stringify([{ ...event, questionnaires: [request('one')] }]));
   nodes = draw(EventQuestionnairesTab, { event: getEvent() });
   nodes.find(n => n.type === 'button' && n.props['aria-label'] === 'Add questionnaire, slot 2 of 3').props.onClick();
-  assert(draw(EventQuestionnairesTab, { event: getEvent() }).some(n => n.type === stubs.QuestionnaireBuilder));
+  assert(draw(EventQuestionnairesTab, { event: getEvent() }).some(n => n.type === stubs['Dialog.Root'] && n.props.open), 'An empty slot opens the template picker');
   nodes = draw(EventQuestionnairesTab, { event: getEvent() });
   nodes.find(n => n.type === 'button' && text(n).includes(starterTemplates[0].title)).props.onClick();
-  draw(EventQuestionnairesTab, { event: getEvent() }).find(n => n.type === stubs.Button && text(n) === 'Send to client').props.onClick();
+  draw(EventQuestionnairesTab, { event: getEvent() }).find(n => n.type === stubs.Button && text(n) === 'Open & edit template').props.onClick();
+  const copied = draw(EventQuestionnairesTab, { event: getEvent() }).find(n => n.type === stubs.QuestionnaireBuilder).props.initialDraft;
+  assert.equal(getEvent().questionnaires.length, 1, 'Opening a template never saves or sends it');
+  assert.deepEqual(copied.sections, starterTemplates[0].sections);
+  copied.sections[0].questions[0].label = 'Edited copy';
+  assert.notEqual(copied.sections[0].questions[0].label, starterTemplates[0].sections[0].questions[0].label, 'Original template stays unchanged');
+  store.savePlannerQuestionnaireDraft('event', copied);
   assert.equal(getEvent().questionnaires.length, 2);
   store.sendPlannerQuestionnaire('event', request('third')); const full = storage.get(eventKey);
   assert.throws(() => store.sendPlannerQuestionnaire('event', request('fourth')), /three.*slots/); assert.throws(() => store.assertPlannerQuestionnaireSlot('event'), /three.*slots/); assert.equal(storage.get(eventKey), full);
@@ -257,5 +268,25 @@ try {
   assert.equal(getEvent().questionnaires.length, 2);
   store.updatePlannerEvent('event', e => ({ ...e, cancelledAt: '2026-10-01' })); assert.throws(() => store.sendPlannerQuestionnaire('event', request('cancelled')), /Reopen/);
   assert.throws(() => store.sendPlannerQuestionnaire('missing', request('missing')), /no longer exists/);
+  const { QuestionnaireSections } = require('../src/components/planner/questionnaire-sections.tsx');
+  const sections = [{ id: 'first', title: 'First section', questions: [] }, { id: 'second', title: 'Second section', questions: [] }];
+  const effects = [], listeners = new Map();
+  React.useEffect = effect => effects.push(effect);
+  global.requestAnimationFrame = callback => { callback(); return 1; }; global.cancelAnimationFrame = () => {};
+  window.addEventListener = (name, callback) => listeners.set(name, callback); window.removeEventListener = name => listeners.delete(name);
+  window.matchMedia = () => ({ matches: true });
+  const positions = [0, 400], scrolled = [];
+  const sectionNodes = sections.map((section, index) => ({ dataset: { questionnaireSection: section.id }, getBoundingClientRect: () => ({ top: positions[index] }), scrollIntoView: () => scrolled.push(section.id) }));
+  reset(); nodes = draw(QuestionnaireSections, { sections, renderSection: section => React.createElement('p', null, section.title + ' questions') });
+  assert.equal(nodes.filter(n => n.props?.['data-questionnaire-section']).length, 2, 'All questionnaire sections are rendered together');
+  nodes.find(n => n.props?.ref).props.ref.current = { querySelectorAll: () => sectionNodes };
+  const cleanupSpy = effects[0]();
+  positions[1] = 100; listeners.get('scroll')();
+  nodes = draw(QuestionnaireSections, { sections, renderSection: section => React.createElement('p', null, section.title + ' questions') });
+  assert(nodes.find(n => n.type === 'button' && text(n).trim() === 'Second section').props['aria-current']);
+  nodes.find(n => n.type === 'button' && text(n).trim() === 'First section').props.onClick();
+  assert.deepEqual(scrolled, ['first']);
+  assert.equal(nodes.filter(n => n.props?.['data-questionnaire-section']).length, 2, 'Navigating sections never hides content');
+  cleanupSpy(); assert.equal(listeners.size, 0, 'Scroll listeners are removed on unmount');
 } finally { Object.assign(React, originalHooks); Module._load = originalLoad; }
 console.log('PASS: optional note title, voice transcription start/stop/deduplication and unsupported fallback; questionnaire draft save/reopen/send, client privacy, slot limit and failed-save rollback; existing notes, formatting, templates and answer flows. Fixtures only.');

@@ -5,7 +5,8 @@ export const overviewEventTypes = [
   { key: "other", label: "Other", color: "#9ca3af" },
 ] as const;
 
-export function overviewEventType(value: string) {
+export function overviewEventType(value: string, category?: "wedding" | "corporate" | "party" | "other") {
+  if (category) return overviewEventTypes.find(entry => entry.key === category)!;
   const type = typeof value === "string" ? value.toLowerCase() : "";
   const matches = [
     /wedding/.test(type) ? "wedding" : "",

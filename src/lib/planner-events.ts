@@ -28,21 +28,25 @@ export type EventItem = {
   imageAddedAt?: string;
   imageFeedback?: "like" | "not-this" | "approved";
   imageLiked?: boolean;
+  imageLikes?: { author: string; createdAt: string }[];
   imagePinned?: boolean;
   imagePinOrder?: number;
   imageArchivedAt?: string;
   designApproval?: {
     mode: "client" | "on-behalf" | "recorded";
-    state: "awaiting-confirmation" | "approved-on-behalf" | "approved-by-client" | "recorded";
+    state: "awaiting-confirmation" | "awaiting-planner" | "approved-on-behalf" | "approved-by-client" | "recorded";
     by: string; at: string; decisionId: string;
     revision?: string;
     method?: "whatsapp" | "call" | "in-person" | "email";
     evidence?: string; evidenceName?: string;
     confirmedBy?: string; confirmedAt?: string;
+    acceptedBy?: string; acceptedAt?: string;
     requestedAt?: string; remindedAt?: string; reminderCount?: number;
     delivery?: "local-preview";
   };
   decisionCategory?: "Budget" | "Design" | "Vendors" | "Guests" | "Venue & dates" | "Programme";
+  decisionReviewState?: "needs-discussion" | "discussing" | "not-going-ahead";
+  decisionSource?: { kind: "proposal" | "moodboard" | "manual"; id: string };
   supersedesDecisionId?: string;
   decisionRecord?: {
     decidedBy: "client" | "someone-else" | "on-behalf";
@@ -122,21 +126,31 @@ export type SentQuestionnaire = {
   sentAt: string;
   savedAt?: string;
   updatedAt?: string;
+  prospectPrivate?: boolean;
+  responseToken?: string;
 };
 
 export type PlannerEvent = {
   id: string;
+  stage?: "prospect" | "event";
+  prospect?: import("./planner-prospects").ProspectDetails;
+  plannerInvoices?: import("./planner-invoices").PlannerInvoice[];
+  sourceInquiryId?: string;
   name: string;
   type: string;
   date: string;
+  eventTypeCategory?: "wedding" | "corporate" | "party" | "other";
   startTime: string;
   endTime: string;
   location: string;
   city?: string;
   currency?: string;
+  /** Business fees retain their agreed currency when the live event budget changes. */
+  planningFeeCurrency?: string;
   timeZone?: string;
   clientId?: string;
   linkedEventIds?: string[];
+  pinnedDecisionIds?: string[];
   clientName: string;
   guestCount: string;
   budget: string;
@@ -150,6 +164,8 @@ export type PlannerEvent = {
   visibleTabs?: import("@/lib/event-workspace-navigation").OptionalWorkspaceSection[];
   guestTabInitialized?: boolean;
   guestWorkspace?: import("@/lib/event-guests").GuestWorkspaceData;
+  guestServices?: import("./guest-services").GuestServices;
+  controlRoom?: import("./event-control-room").EventControlRoomData;
   description: string;
   image: string;
   createdAt: string;
@@ -164,6 +180,7 @@ export type PlannerEvent = {
   fileFolders?: EventFileFolder[];
   fileEntries?: EventFileRecord[];
   fileOverrides?: Record<string, EventFileOverride>;
+  fileFolderUpdatedAt?: Record<string, string>;
   questionnaires?: SentQuestionnaire[];
   taskGroups?: EventTaskGroup[];
   budgetProposals?: BudgetProposal[];
@@ -172,7 +189,7 @@ export type PlannerEvent = {
   sections: EventSections;
 };
 
-export type NewPlannerEvent = Pick<PlannerEvent, "name" | "type" | "date" | "startTime" | "endTime" | "location" | "clientName" | "guestCount" | "budget" | "description" | "image"> & Pick<PlannerEvent, "city" | "currency" | "timeZone" | "clientId" | "budgetTemplateId" | "targetBudget" | "milestoneTemplateId" | "assignedTeamMember" | "priority" | "tier">;
+export type NewPlannerEvent = Pick<PlannerEvent, "name" | "type" | "date" | "startTime" | "endTime" | "location" | "clientName" | "guestCount" | "budget" | "description" | "image"> & Pick<PlannerEvent, "city" | "currency" | "timeZone" | "clientId" | "budgetTemplateId" | "targetBudget" | "milestoneTemplateId" | "assignedTeamMember" | "priority" | "tier" | "sourceInquiryId" | "stage" | "prospect" | "eventTypeCategory">;
 
 export const eventCovers = [
   { src: "/images/auth/nigerian-wedding-party.jpg", label: "Celebration" },
@@ -235,6 +252,9 @@ export function usePlannerEvents() {
 export function getPlannerEventById(id: string) {
   return readVisibleEvents().find((event) => event.id === id);
 }
+export function getPlannerEvents() { return readVisibleEvents(); }
+
+export function isProspect(event: Pick<PlannerEvent, "stage">) { return event.stage === "prospect"; }
 
 const leftEventsKey = "nxtevnt.planner.left-events.v1";
 let visibleSource: readonly PlannerEvent[] | undefined;
@@ -278,6 +298,7 @@ export function addGuestMilestoneToExistingEvents() {
     if (window.localStorage.getItem(guestMilestoneMigrationKey)) return;
     const events = readEvents();
     const updated = events.map((event) => {
+      if (isProspect(event)) return event;
       if ((event.taskGroups ?? []).some((group) => group.title.trim().toLocaleLowerCase() === guestCommunicationsMilestone.title.toLocaleLowerCase())) return event;
       const groupId = crypto.randomUUID();
       return {
@@ -309,18 +330,20 @@ export function useBrowserReady() {
 }
 
 export function createPlannerEvent(input: NewPlannerEvent, id = crypto.randomUUID(), initialTasks: EventItem[] = [], taskGroups: EventTaskGroup[] = []): PlannerEvent {
+  const current = readEvents();
+  if (input.sourceInquiryId && current.some(event => event.sourceInquiryId === input.sourceInquiryId)) throw new Error("This inquiry has already been converted to an event.");
   const event: PlannerEvent = {
     ...input,
     id,
     createdAt: new Date().toISOString(),
     accessRole: "owner",
     notes: "",
-    noteEntries: [],
+    noteEntries: input.stage === "prospect" && input.description.trim() ? [{ id: crypto.randomUUID(), body: input.description.trim(), title: "First conversation", author: "Planner", createdAt: new Date().toISOString(), pinned: false }] : [],
     questionnaires: [],
     taskGroups,
     sections: { tasks: initialTasks, expenses: [], proposal: [], moodboard: [], agenda: [], decisions: [], files: [] },
   };
-  writeEvents([event, ...readEvents()]);
+  writeEvents([event, ...current]);
   return event;
 }
 
@@ -396,6 +419,7 @@ export function completePlannerTask(eventId: string, taskId: string) {
   let found = false;
   updatePlannerEvent(eventId, (event) => {
     found = true;
+    if (isProspect(event)) throw new Error("Convert this prospect to an event to unlock tasks.");
     if (isEventCancelled(event)) throw new Error("This event is cancelled. Reopen it before completing tasks.");
     const task = event.sections.tasks.find((item) => item.id === taskId);
     if (!task || !isTaskActive(task) || task.status === "archived" || task.status === "canceled") throw new Error("This task is no longer active. Refresh the event and try again.");
@@ -403,6 +427,8 @@ export function completePlannerTask(eventId: string, taskId: string) {
   });
   if (!found) throw new Error("This event no longer exists.");
 }
+
+export const MAX_LINKED_EVENTS = 3;
 
 export function linkedPlannerEvents(event: PlannerEvent, events: readonly PlannerEvent[]) {
   const ids = new Set(Array.isArray(event.linkedEventIds) ? event.linkedEventIds : []);
@@ -413,15 +439,22 @@ export function setPlannerEventLinks(eventId: string, linkedIds: string[]) {
   const events = readEvents();
   if (!events.some((event) => event.id === eventId)) throw new Error("This event no longer exists.");
   const ids = new Set(linkedIds);
+  if (ids.size > MAX_LINKED_EVENTS) throw new Error(`You can link a maximum of ${MAX_LINKED_EVENTS} events.`);
   if (ids.has(eventId) || [...ids].some((id) => !events.some((event) => event.id === id))) throw new Error("One of these events is no longer available. Refresh and try again.");
   // Save both sides together so either event can open the other, without sharing plans.
-  writeEvents(events.map((event) => {
+  const updated = events.map((event) => {
     if (event.id === eventId) return { ...event, linkedEventIds: [...ids] };
     const previous = Array.isArray(event.linkedEventIds) ? event.linkedEventIds : [];
     if (!ids.has(event.id) && !previous.includes(eventId)) return event;
     const next = previous.filter((id) => id !== eventId);
     return { ...event, linkedEventIds: ids.has(event.id) ? [...next, eventId] : next };
-  }));
+  });
+  for (const target of updated.filter(event => ids.has(event.id))) {
+    const count = linkedPlannerEvents(target, updated).length;
+    const previous = events.find(event => event.id === target.id)!;
+    if (count > MAX_LINKED_EVENTS && count > linkedPlannerEvents(previous, events).length) throw new Error(`${target.name} already has ${MAX_LINKED_EVENTS} linked events. Remove a link there before adding another.`);
+  }
+  writeEvents(updated);
 }
 
 export function isEventCancelled(event: PlannerEvent) {

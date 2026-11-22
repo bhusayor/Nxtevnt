@@ -17,10 +17,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils/cn";
 import { getCreditBalance, refundCreditUse, spendCreditForEvent, useCreditBalance, type CreditUsage } from "@/lib/planner-credits";
 import { currencies, formatBudgetMoney, importBudgetData, type BudgetGroup, type BudgetItem } from "@/lib/planner-budget";
-import { addPlannerClient, usePlannerClients } from "@/lib/planner-clients";
+import { addPlannerClient, updatePlannerClientContact, usePlannerClients, type PlannerClient } from "@/lib/planner-clients";
+import { businessEventPresets } from "@/lib/business-template-presets";
 import { budgetTemplates, estimateBudget, milestoneDueDate } from "@/lib/event-setup-templates";
 import { useMilestoneTemplates } from "@/lib/planner-task-templates";
 import { createPlannerEvent, eventCovers, formatEventDate, isCustomCover, useBrowserReady, type NewPlannerEvent } from "@/lib/planner-events";
+import { convertPlannerInquiry, getPlannerInquiry } from "@/lib/planner-business";
 
 const initial: NewPlannerEvent = {
   name: "", type: "", date: "", startTime: "", endTime: "", location: "", city: "", currency: "NGN", timeZone: "Africa/Lagos", clientId: "",
@@ -67,14 +69,34 @@ export function CreateEventForm() {
   const [draftReady, setDraftReady] = useState(false);
   useEffect(() => {
     const draft = readDraft();
-    if (draft) {
-      // Restoring a saved form after the credits route is a one-time browser-state sync.
+    const inquiryId = new URLSearchParams(window.location.search).get("lead");
+    const lead = inquiryId ? getPlannerInquiry(inquiryId) : undefined;
+    if (lead && lead.status === "open" && !lead.convertedEventId && draft?.values.sourceInquiryId !== lead.id) {
+      const knownType = ["Wedding", "Corporate", "Party", "Other event"].includes(lead.eventType || "");
+      // One-time restoration from the selected lead, before draft autosaving starts.
       // eslint-disable-next-line react-hooks/set-state-in-effect
+      setValues({ ...initial, sourceInquiryId: lead.id, name: lead.subject, type: knownType ? lead.eventType! : "Other event", date: lead.eventDate || "", city: lead.location || "", location: lead.location || "", clientName: lead.name, clientId: `lead-client:${lead.id}`, guestCount: lead.guestCount ? String(lead.guestCount) : "", currency: lead.currency || "NGN", description: lead.message });
+      setOtherType(knownType ? "" : lead.eventType || "");
+    } else if (inquiryId && (!lead || lead.status !== "open" || lead.convertedEventId)) {
+      setSaveError("This inquiry is already converted, closed or no longer available. Return to Client inquiries to review it.");
+    } else if (draft) {
+      // Restoring a saved form after the credits route is a one-time browser-state sync.
       setValues(draft.values);
       setOtherType(draft.otherType); setStep(draft.step); setCreatingClient(draft.creatingClient);
       setNewClientName(draft.newClientName); setNewClientEmail(draft.newClientEmail);
     }
+    const query = new URLSearchParams(window.location.search);
+    const preset = businessEventPresets.find(item => item.id === query.get("eventTemplate"));
+    const budgetId = preset?.budgetTemplateId || query.get("budgetTemplate");
+    const milestoneId = preset?.milestoneTemplateId || query.get("milestoneTemplate");
+    if (!inquiryId && (preset || budgetId || milestoneId)) setValues(current => ({ ...current,
+      type: current.type || preset?.type || "",
+      budgetTemplateId: budgetTemplates.some(item => item.id === budgetId) ? budgetId! : current.budgetTemplateId,
+      milestoneTemplateId: milestoneTemplates.some(item => item.id === milestoneId) ? milestoneId! : current.milestoneTemplateId,
+    }));
     setDraftReady(true);
+  // The library selection is applied once when this form opens, preserving restored client/date fields.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     if (!draftReady) return;
@@ -133,6 +155,10 @@ export function CreateEventForm() {
   function saveEvent() {
     if (!validateEssentials()) { setStep(1); return; }
     if (creatingClient) { setClientError("Save this client or cancel before creating the event."); return; }
+    const source = values.sourceInquiryId ? getPlannerInquiry(values.sourceInquiryId) : undefined;
+    if (values.sourceInquiryId) {
+      if (!source || source.status !== "open" || source.convertedEventId) { setSaveError("This lead is already converted or closed. Return to Client inquiries to review it."); return; }
+    }
     if (getCreditBalance() < requiredCredits) { setSaveError(`You need ${requiredCredits} ${creditWord} to create this event. Purchase credits to continue.`); return; }
     if (values.startTime && values.endTime && values.endTime <= values.startTime) {
       setSaveError("The end time should be later than the start time.");
@@ -146,6 +172,12 @@ export function CreateEventForm() {
       const eventId = crypto.randomUUID();
       usage = spendCreditForEvent(eventId, values.name, requiredCredits);
       if (!usage) { setSaveError(`You need ${requiredCredits} ${creditWord} to create this event.`); setSaving(false); return; }
+      let clientId = values.clientId;
+      if (source && clientId === `lead-client:${source.id}`) {
+        const client: PlannerClient = addPlannerClient(source.name, source.email);
+        updatePlannerClientContact(client, { email: client.email || source.email, phone: client.phone || source.phone || "" });
+        clientId = client.id;
+      }
       const milestoneTemplate = milestoneTemplates.find((template) => template.id === values.milestoneTemplateId);
       const taskGroups = milestoneTemplate?.milestones.map((milestone) => ({
         id: crypto.randomUUID(), title: milestone.title, description: milestone.description,
@@ -158,10 +190,12 @@ export function CreateEventForm() {
       }))) ?? [];
       const created = createPlannerEvent({
         ...values,
+        clientId,
         budget: estimatedBudget !== null ? String(estimatedBudget) : values.budget,
         guestCount: values.guestCount || (selectedBudgetTemplate ? String(selectedBudgetTemplate.baselineGuests) : ""),
         name: values.name.trim(),
         type: values.type === "Other event" ? otherType.trim() : values.type,
+        eventTypeCategory: values.type === "Other event" ? "other" : values.type === "Wedding" ? "wedding" : values.type === "Corporate" ? "corporate" : "party",
         location: values.location.trim(),
         city: values.city?.trim(),
         clientName: values.clientName.trim(),
@@ -169,6 +203,10 @@ export function CreateEventForm() {
         assignedTeamMember: values.assignedTeamMember?.trim(),
       }, eventId, initialTasks, taskGroups);
       eventSaved = true;
+      if (values.sourceInquiryId) {
+        // The event keeps its source id so the inquiry count stays correct even if this secondary write fails.
+        try { convertPlannerInquiry(values.sourceInquiryId, created.id); } catch { /* The saved event is the source of truth for conversion. */ }
+      }
       clearDraft();
       if (estimatedRows) {
         const groups: BudgetGroup[] = [...new Set(estimatedRows.map((row) => row.group))].map((name) => ({ id: crypto.randomUUID(), name, eventId, currency: values.currency || "NGN", createdAt: created.createdAt }));

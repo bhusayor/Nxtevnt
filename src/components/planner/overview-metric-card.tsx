@@ -117,9 +117,9 @@ export function OverviewMetricCard({ label, value, detail, icon: Icon, tone = "s
     </div>
     <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><strong className={cn("block break-words font-semibold leading-tight tracking-[-0.045em] tabular-nums text-text-primary", compact ? "text-[1.375rem] sm:text-[1.5rem]" : "text-[1.875rem] sm:text-[2.125rem]")}>{animate ? <AnimatedMetricValue value={value} animateCurrency={animateCurrency} /> : value}</strong>{badge && <span className="rounded-full border border-[#cddfea] bg-[#edf5fa] px-2.5 py-1 text-xs font-semibold text-[#446d8b]">{badge}</span>}</div>
     {progress && <div className="mt-3" role="progressbar" aria-label={progress.label} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><div className={cn("h-1.5 overflow-hidden rounded-full", palette.track)}><span className={cn("metric-card-progress block h-full origin-left rounded-full motion-safe:transition-[width] motion-safe:duration-500", palette.fill)} style={{ width: `${percent}%` }} /></div></div>}
+    {supportingText && <p className="mt-2 text-xs leading-5 text-text-secondary">{supportingText}</p>}
     <div className="mt-auto pt-4">
       <div className={cn("flex min-h-10 items-center justify-between gap-2 rounded-xl px-3 py-2.5 font-medium", readable ? "text-sm leading-5" : "text-[0.6875rem] leading-4", palette.footer, detailClassName)}><span>{detail}</span>{href && <ArrowUpRight className="size-4 shrink-0" aria-hidden="true" />}</div>
-      {supportingText && <p className="mt-2 text-xs leading-5 text-text-secondary">{supportingText}</p>}
     </div>
   </>;
   const cardClass = cn("flex min-w-0 flex-col rounded-2xl border border-border-subtle bg-white p-4 text-left shadow-[0_8px_26px_-23px_rgba(20,45,30,.35)] sm:p-5", animate && "metric-card-enter", href && "transition-[border-color,box-shadow] hover:border-brand-primary/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-primary", className);

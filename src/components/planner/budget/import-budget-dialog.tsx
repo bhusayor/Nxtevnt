@@ -8,7 +8,7 @@ import { BudgetImportUpload } from "./budget-import-upload";
 import { Button } from "@/components/ui/button";
 import { analyseImport, autoMapColumns, budgetTemplateCsv, importFields, readBudgetFile, type BudgetSheet, type ImportCandidate, type ImportField, type ImportMapping } from "@/lib/budget-import";
 import type { PlannerEvent } from "@/lib/planner-events";
-import { currencies, importBudgetData, type BudgetGroup, type BudgetItem } from "@/lib/planner-budget";
+import { importBudgetData, type BudgetGroup, type BudgetItem } from "@/lib/planner-budget";
 import { cn } from "@/lib/utils/cn";
 
 type Stage = "upload" | "sheet" | "mapping" | "preview" | "confirm" | "success";
@@ -47,12 +47,13 @@ export function ImportBudgetDialog({ open, onOpenChange, events, targetEventId, 
   const [sheetIndex, setSheetIndex] = useState(0);
   const [mapping, setMapping] = useState<ImportMapping>({});
   const [eventId, setEventId] = useState(targetEventId ?? "");
-  const [importCurrency, setImportCurrency] = useState(currency);
+  const [generalCurrency, setImportCurrency] = useState(currency);
   const [duplicateChoice, setDuplicateChoice] = useState<DuplicateChoice>("skip");
   const [error, setError] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const sheet = sheets[sheetIndex];
   const targetId = targetEventId ?? (eventId || null);
+  const importCurrency = events.find(event => event.id === targetId)?.currency || (targetId ? "NGN" : generalCurrency);
   const relevantGroups = groups.filter((group) => group.currency === importCurrency && group.eventId === targetId);
   const relevantGroupIds = new Set(relevantGroups.map((group) => group.id));
   const candidates = sheet && (stage === "preview" || stage === "confirm") ? analyseImport(sheet, mapping, targetId, relevantGroups, items.filter((item) => relevantGroupIds.has(item.groupId))) : [];

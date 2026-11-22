@@ -52,9 +52,19 @@ assert.equal(storage.get(budgetKey), before, 'The replacement can roll back if s
 
 const event = { id: 'event', tier: 'premium', currency: 'NGN', budgetProposals: [proposal, other], sections: { proposal: [] } };
 const chosen = chooseEventProposal(event, 'p1');
+const { currentEventDecisions, eventDecisionState } = require('../src/lib/event-decisions.ts');
+assert.equal(currentEventDecisions(chosen).length, 1);
+assert.equal(eventDecisionState(currentEventDecisions(chosen)[0]), 'pending-client');
+assert.equal(currentEventDecisions(chosen)[0].decisionSource.id, 'p1');
+assert.equal(chooseEventProposal(chosen, 'p1'), chosen, 'Repeated choice does not create another decision');
 assert(chosen.budgetProposals[0].chosenAt);
 assert.equal(chosen.budgetProposals[1].chosenAt, undefined);
 const changed = chooseEventProposal(chosen, 'p2');
+assert.equal(changed.sections.decisions.length, 2);
+assert.equal(changed.sections.decisions[0], chosen.sections.decisions[0], 'Previous proposal choice is preserved');
+assert.equal(currentEventDecisions(changed).length, 1);
+assert.equal(currentEventDecisions(changed)[0].supersedesDecisionId, chosen.sections.decisions[0].id);
+assert.throws(() => chooseEventProposal({ ...event, cancelledAt: '2026-11-15' }, 'p1'), /Reopen/);
 assert.equal(changed.budgetProposals[0].chosenAt, undefined);
 assert(changed.budgetProposals[1].chosenAt);
 

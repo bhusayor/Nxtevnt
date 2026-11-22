@@ -14,7 +14,7 @@ export const optionalEventSections = [
   { id: "aso-ebi", label: "Aso ebi", description: "Outfits and family attire.", icon: Shirt, premium: true },
   { id: "accommodation", label: "Accommodation", description: "Hotels and room arrangements.", icon: BedDouble, premium: true },
   { id: "visa-travel", label: "Visa & Travel", description: "Travel plans and guest journeys.", icon: Globe2, premium: true },
-  { id: "control-room", label: "Control room", description: "The final check on the event plan.", icon: SlidersHorizontal, premium: true },
+  { id: "control-room", label: "Control room", description: "Your day-of crew, area statuses and escalation contacts.", icon: SlidersHorizontal, premium: true },
 ] as const satisfies readonly { id: OptionalWorkspaceSection; label: string; description: string; icon: typeof UsersRound; premium: boolean }[];
 
 export function EventTabManager({ event, open, onOpenChange, visibleTabs, onToggle }: {

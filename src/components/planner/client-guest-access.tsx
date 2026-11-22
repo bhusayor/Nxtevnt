@@ -13,7 +13,7 @@ const levels: { level: GuestAccessLevel; name: string; detail: string; permissio
 ];
 
 export function ClientGuestAccess() {
-  const events = usePlannerEvents();
+  const events = usePlannerEvents().filter(event => event.stage !== "prospect");
   const ready = useBrowserReady();
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");

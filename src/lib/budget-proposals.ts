@@ -1,10 +1,11 @@
 import type { BudgetGroup, BudgetItem } from "@/lib/planner-budget";
 import type { PlannerEvent } from "@/lib/planner-events";
 import { itemPricing, pricingOptions, type PricedAs } from "@/lib/budget-pricing";
+import { changeEventDecision, currentEventDecisions, localDecisionDate, recordEventDecision } from "./event-decisions";
 
 export type ProposalLine = { id: string; name: string; vendor: string; description?: string; pricedAs?: PricedAs; quantity: number; unitPrice: number };
 export type ProposalGroup = { id: string; name: string; comparisonKey?: string; comparisonLabel?: string; items: ProposalLine[] };
-export type BudgetProposal = { id: string; name: string; currency: string; description: string; status: "draft" | "ready"; sharedAt?: string; chosenAt?: string; groups: ProposalGroup[]; createdAt: string; updatedAt: string };
+export type BudgetProposal = { id: string; name: string; currency: string; description: string; status: "draft" | "ready"; sharedAt?: string; shareToken?: string; chosenAt?: string; groups: ProposalGroup[]; createdAt: string; updatedAt: string };
 export type ComparisonColumn = { id: string; name: string; groups: ProposalGroup[] };
 export type ComparisonCell = { groups: ProposalGroup[]; total: number };
 export type ComparisonRow = { key: string; name: string; cells: (ComparisonCell | null)[]; different: boolean; shared: boolean };
@@ -65,11 +66,17 @@ export function deleteEventProposal(event: PlannerEvent, id: string) {
   return withProposals(event, eventProposals(event).filter((proposal) => proposal.id !== id));
 }
 
-export function chooseEventProposal(event: PlannerEvent, id: string) {
+export function chooseEventProposal(event: PlannerEvent, id: string, author = "Planner", now = new Date().toISOString()) {
+  if (event.cancelledAt) throw Error("Reopen this event before choosing a proposal.");
   const proposals = eventProposals(event);
-  if (!proposals.some((proposal) => proposal.id === id)) throw new Error("This proposal no longer exists.");
-  const now = new Date().toISOString();
-  return withProposals(event, proposals.map((proposal) => ({ ...proposal, chosenAt: proposal.id === id ? now : undefined, updatedAt: proposal.id === id ? now : proposal.updatedAt })));
+  const proposal = proposals.find(proposal => proposal.id === id);
+  if (!proposal) throw new Error("This proposal no longer exists.");
+  const previous = currentEventDecisions(event).find(item => item.decisionSource?.kind === "proposal");
+  if (proposal.chosenAt && previous?.decisionSource?.id === id) return event;
+  const input = { id: crypto.randomUUID(), title: `Proposal “${proposal.name}” chosen — ${new Intl.NumberFormat("en-NG", { style: "currency", currency: proposal.currency, maximumFractionDigits: 2 }).format(proposalTotal(proposal))}`, category: "Budget" as const, decidedBy: "client" as const, method: "in-app" as const, decidedOn: localDecisionDate(new Date(now)), expectedRevision: previous?.designApproval?.revision };
+  const recorded = previous ? changeEventDecision(event, previous.id, input, author, now) : recordEventDecision(event, input, author, now);
+  const result = { ...recorded, sections: { ...recorded.sections, decisions: recorded.sections.decisions.map(item => item.id === input.id ? { ...item, decisionSource: { kind: "proposal" as const, id } } : item) } };
+  return withProposals(result, proposals.map(entry => ({ ...entry, chosenAt: entry.id === id ? now : undefined, updatedAt: entry.id === id ? now : entry.updatedAt })));
 }
 
 export function addProposalItem(event: PlannerEvent, proposalId: string, category: { key: string; name: string }, item: ProposalLine, groupId?: string) {

@@ -6,6 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { CollectFormsWorkspace } from "@/components/planner/collect-forms-workspace";
+import { GuestAgeToggle } from "@/components/planner/guest-age-toggle";
+import { processGuestSchedules } from "@/lib/guest-message-scheduling";
 import { GuestClientAccessCard } from "@/components/planner/guest-client-access-card";
 import { EventRsvpForm } from "@/components/planner/event-rsvp-form";
 import { EventCollectForm } from "@/components/planner/event-collect-form";
@@ -17,12 +20,12 @@ import {
   Eye, Filter, LockSimple, Mail, MessageSquareText, Pencil, Phone, Plus, Search, Send, Star, Trash2, Upload, UsersRound, X,
 } from "@/components/ui/icons";
 import { cn } from "@/lib/utils/cn";
-import { formatEventDate, updatePlannerEvent, type PlannerEvent } from "@/lib/planner-events";
-import { guestAccessCapabilities, guestWorkspaceData, rsvpLabel, type EventGuest, type GuestAccessCapabilities, type GuestCollectorResponse, type GuestRsvp, type GuestWorkspaceData } from "@/lib/event-guests";
+import { formatEventDate, getPlannerEventById, updatePlannerEvent, type PlannerEvent } from "@/lib/planner-events";
+import { guestAge, withGuestAge, guestGroupMembers, linkGuestGroup, guestAccessCapabilities, guestWorkspaceData, rsvpLabel, type EventGuest, type GuestAccessCapabilities, type GuestCollectorResponse, type GuestRsvp, type GuestWorkspaceData } from "@/lib/event-guests";
 
 type Section = "list" | "rsvp" | "collect" | "seating" | "checkin" | "messages";
-type InvitationKind = "invitation" | "reminder" | "save-the-date";
-type WorkspaceProps = { event: PlannerEvent; data: GuestWorkspaceData; save: (recipe: (current: GuestWorkspaceData) => GuestWorkspaceData) => void; notice: (text: string) => void };
+type InvitationKind = "invitation" | "reminder" | "save-the-date" | "general" | "gate-codes";
+type WorkspaceProps = { event: PlannerEvent; data: GuestWorkspaceData; save: (recipe: (current: GuestWorkspaceData) => GuestWorkspaceData) => boolean; notice: (text: string) => void };
 const sections: { id: Section; label: string; icon: typeof UsersRound }[] = [
   { id: "list", label: "Guest list", icon: UsersRound }, { id: "rsvp", label: "RSVP responses", icon: CheckCircle2 },
   { id: "collect", label: "Collect", icon: FileSpreadsheet }, { id: "seating", label: "Seating", icon: UsersRound },
@@ -70,10 +73,11 @@ type GuestEntryForm = {
   rsvp: GuestRsvp;
   tableId: string;
   priority: boolean;
+  ageGroup: "adult" | "child";
 };
 
 const emptyGuestEntry = (): GuestEntryForm => ({
-  name: "", email: "", phone: "", group: "", tags: "", rsvp: "pending", tableId: "none", priority: false,
+  name: "", email: "", phone: "", group: "", tags: "", rsvp: "pending", tableId: "none", priority: false, ageGroup: "adult",
 });
 
 function guestToEntry(guest: EventGuest): GuestEntryForm {
@@ -86,6 +90,7 @@ function guestToEntry(guest: EventGuest): GuestEntryForm {
     rsvp: guest.rsvp,
     tableId: guest.tableId ?? "none",
     priority: Boolean(guest.priority),
+    ageGroup: guestAge(guest),
   };
 }
 
@@ -108,29 +113,32 @@ function entryToGuest(form: GuestEntryForm, id = crypto.randomUUID()): EventGues
     rsvp: form.rsvp,
     responseAt: form.rsvp === "pending" ? undefined : new Date().toISOString(),
     responseChannel: form.rsvp === "pending" ? undefined : "In person",
-    adults: 1,
-    children: 0,
+    ageGroup: form.ageGroup,
+    adults: form.ageGroup === "adult" ? 1 : 0,
+    children: form.ageGroup === "child" ? 1 : 0,
     dietary: "",
     tableId: form.tableId === "none" ? undefined : form.tableId,
   };
 }
 
-function validateGuestEntry(form: GuestEntryForm) {
+function validateGuestEntry(form: GuestEntryForm, contactRequired = false) {
   if (!form.name.trim()) return "Enter the guest’s name.";
-  if (!form.email.trim() && !form.phone.trim()) return "Add an email address or phone number so the guest can receive invitations and access codes.";
+  if (contactRequired && !form.email.trim() && !form.phone.trim()) return "Add an email address or phone number so the guest can receive invitations and access codes.";
   if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return "Enter a valid email address.";
+  if (form.phone.trim() && !/^\+?[\d\s().-]{5,}$/.test(form.phone.trim())) return "Enter a valid phone number.";
   return "";
 }
 
-function GuestEntryFields({ value, onChange, tables }: { value: GuestEntryForm; onChange: (value: GuestEntryForm) => void; tables: GuestWorkspaceData["tables"] }) {
+function GuestEntryFields({ value, onChange, tables, hideGroup = false, contactRequired = false }: { value: GuestEntryForm; onChange: (value: GuestEntryForm) => void; tables: GuestWorkspaceData["tables"]; hideGroup?: boolean; contactRequired?: boolean }) {
   const emailId = useId();
   const phoneId = useId();
   return <div className="grid gap-x-6 gap-y-5 md:grid-cols-2">
     <Input label="Guest name" required value={value.name} onChange={(event) => onChange({ ...value, name: event.target.value })} placeholder="Enter name" />
-    <div className="space-y-2"><label htmlFor={emailId} className="type-label text-text-primary">Email address <span className="ml-1 text-error" aria-hidden="true">*</span></label><input id={emailId} type="email" value={value.email} onChange={(event) => onChange({ ...value, email: event.target.value })} placeholder="Enter email" className={inputClass} /></div>
-    <div className="space-y-2"><label htmlFor={phoneId} className="type-label text-text-primary">Contact number <span className="ml-1 text-error" aria-hidden="true">*</span></label><div className="grid grid-cols-[92px_1fr] gap-2"><div className="flex h-10 items-center justify-center rounded-xl border border-border-default bg-background-subtle text-sm font-medium text-text-secondary">+234</div><input id={phoneId} type="tel" inputMode="tel" value={value.phone} onChange={(event) => onChange({ ...value, phone: event.target.value })} placeholder="Enter phone number" className={inputClass} /></div></div>
+    <div className="space-y-2"><label htmlFor={emailId} className="type-label text-text-primary">Email address {contactRequired && <span className="ml-1 text-error" aria-hidden="true">*</span>}</label><input id={emailId} type="email" value={value.email} onChange={(event) => onChange({ ...value, email: event.target.value })} placeholder="Enter email" className={inputClass} /></div>
+    <div className="space-y-2"><label htmlFor={phoneId} className="type-label text-text-primary">Contact number {contactRequired && <span className="ml-1 text-error" aria-hidden="true">*</span>}</label><div className="grid grid-cols-[92px_1fr] gap-2"><div className="flex h-10 items-center justify-center rounded-xl border border-border-default bg-background-subtle text-sm font-medium text-text-secondary">+234</div><input id={phoneId} type="tel" inputMode="tel" value={value.phone} onChange={(event) => onChange({ ...value, phone: event.target.value })} placeholder="Enter phone number" className={inputClass} /></div></div>
     <Select label="RSVP status" value={value.rsvp} onValueChange={(rsvp) => onChange({ ...value, rsvp: rsvp as GuestRsvp })} options={[{ value: "maybe", label: "Maybe" }, { value: "coming", label: "Confirmed" }, { value: "not-coming", label: "Declined" }, { value: "pending", label: "Pending" }]} />
-    <Input label="Guest party" value={value.group} onChange={(event) => onChange({ ...value, group: event.target.value })} placeholder="Enter guest party" />
+    {!hideGroup && <Input label="Group" value={value.group} onChange={(event) => onChange({ ...value, group: event.target.value })} placeholder="Couple, friends or a family" />}
+    <GuestAgeToggle value={value.ageGroup} onChange={(ageGroup) => onChange({ ...value, ageGroup })} />
     <Select label="Assigned table" value={value.tableId} onValueChange={(tableId) => onChange({ ...value, tableId })} options={[{ value: "none", label: "Unassigned" }, ...tables.map((table) => ({ value: table.id, label: table.name }))]} />
     <Switch label="Priority guest" description="Mark this person for quick attention." checked={value.priority} onCheckedChange={(priority) => onChange({ ...value, priority })} className="rounded-xl border border-border-subtle bg-background-subtle px-4 py-3" />
     <Input label="Tags" optional value={value.tags} onChange={(event) => onChange({ ...value, tags: event.target.value })} placeholder="VIP, Allergy: Nuts, Early Dinner" helperText="Separate tags with commas." />
@@ -146,8 +154,12 @@ function Metric({ label, value, icon: Icon, tone }: { label: string; value: numb
 export function EventGuestsWorkspace({ event }: { event: PlannerEvent }) {
   const [section, setSection] = useState<Section>("list");
   const [flash, setFlash] = useState("");
-  const [composeRequest, setComposeRequest] = useState<{ kind: InvitationKind; id: number; recipientIds?: string[] } | null>(null);
+  const [composeRequest, setComposeRequest] = useState<{ kind: InvitationKind; id: number; recipientIds?: string[]; sendLater?: boolean } | null>(null);
   const invitationMenu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const initial = window.setTimeout(() => { if (new URLSearchParams(window.location.search).get("guestTab") === "collect") setSection("collect"); }, 0);
+    return () => window.clearTimeout(initial);
+  }, []);
   useEffect(() => {
     function closeOnOutsideClick(event: PointerEvent) {
       if (invitationMenu.current?.open && !invitationMenu.current.contains(event.target as Node)) invitationMenu.current.removeAttribute("open");
@@ -166,13 +178,28 @@ export function EventGuestsWorkspace({ event }: { event: PlannerEvent }) {
   const accessLevel = data.clientAccessLevel ?? 3;
   const access = guestAccessCapabilities(accessLevel);
   function save(recipe: (current: GuestWorkspaceData) => GuestWorkspaceData) {
-    try { updatePlannerEvent(event.id, (current) => ({ ...current, guestWorkspace: recipe(guestWorkspaceData(current.guestWorkspace)) })); }
-    catch { setFlash("This change could not be saved in this browser. Please try again."); }
+    try {
+      if (!getPlannerEventById(event.id)) throw Error("Event unavailable");
+      updatePlannerEvent(event.id, (current) => ({ ...current, guestWorkspace: recipe(guestWorkspaceData(current.guestWorkspace)) }));
+      return true;
+    } catch (problem) { setFlash(problem instanceof Error ? problem.message : "This change could not be saved in this browser. Please try again."); return false; }
   }
+  useEffect(() => {
+    function processDue() {
+      const current = getPlannerEventById(event.id);
+      if (!current || current.cancelledAt) return;
+      const workspace = guestWorkspaceData(current.guestWorkspace);
+      if (!guestAccessCapabilities(workspace.clientAccessLevel ?? 3).sendMessages) return;
+      if (!(workspace.scheduledMessages || []).some(message => message.status === "scheduled" && Date.parse(message.scheduledFor) <= Date.now())) return;
+      try { updatePlannerEvent(event.id, latest => ({ ...latest, guestWorkspace: processGuestSchedules(guestWorkspaceData(latest.guestWorkspace), window.location.origin, event.id) })); } catch { /* Keep queued messages for the next attempt. */ }
+    }
+    const first = window.setTimeout(processDue, 0), timer = window.setInterval(processDue, 15000);
+    return () => { window.clearTimeout(first); window.clearInterval(timer); };
+  }, [event.id]);
   const props: WorkspaceProps = { event, data, save, notice: setFlash };
-  function prepareInvitation(kind: InvitationKind, recipientIds?: string[]) {
+  function prepareInvitation(kind: InvitationKind, recipientIds?: string[], sendLater = false) {
     invitationMenu.current?.removeAttribute("open");
-    setComposeRequest((current) => ({ kind, id: (current?.id ?? 0) + 1, recipientIds }));
+    setComposeRequest((current) => ({ kind, id: (current?.id ?? 0) + 1, recipientIds, sendLater }));
     setSection("messages");
   }
   const availableSections = sections.filter(({ id }) => id === "list"
@@ -183,11 +210,11 @@ export function EventGuestsWorkspace({ event }: { event: PlannerEvent }) {
     <nav aria-label="Guest workspace sections" className="min-w-0 overflow-x-auto rounded-xl border border-[#dce5df] bg-white p-1"><div className="flex min-w-max gap-1" role="tablist" aria-label="Guest workspace">{availableSections.map(({ id, label, icon: Icon }) => <button key={id} type="button" role="tab" aria-selected={activeSection === id} onClick={() => { setComposeRequest(null); setSection(id); }} className={cn("inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-medium transition-all focus-visible:outline-2 focus-visible:outline-brand-primary", activeSection === id ? "bg-[#e1eee5] font-semibold text-brand-primary shadow-[inset_0_0_0_1px_#bdd8c4]" : "text-text-secondary hover:bg-[#f3f7f4] hover:text-brand-primary")}><Icon className="size-3.5" />{label}</button>)}</div></nav>
     <GuestClientAccessCard event={event} level={accessLevel} />
     {flash && <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-[#d3e7d7] bg-[#f2f8f3] px-4 py-3 text-sm text-brand-primary"><span>{flash}</span><button type="button" aria-label="Dismiss message" onClick={() => setFlash("")}><X className="size-4" /></button></div>}
-    {activeSection === "list" && <GuestList {...props} access={access} onCompose={(kind, recipientIds) => prepareInvitation(kind, recipientIds)} />}{activeSection === "rsvp" && <RsvpPanel {...props} />}{activeSection === "collect" && <CollectPanel {...props} />}{activeSection === "seating" && <EventSeatingPanel {...props} />}{activeSection === "checkin" && <EventCheckinPanel {...props} />}{activeSection === "messages" && <EventGuestMessagesPanel key={composeRequest?.id ?? "messages"} {...props} composeKind={composeRequest?.kind} recipientIds={composeRequest?.recipientIds} onCloseRequest={() => setComposeRequest(null)} />}
+    {activeSection === "list" && <GuestList {...props} access={access} onCompose={(kind, recipientIds) => prepareInvitation(kind, recipientIds)} />}{activeSection === "rsvp" && <RsvpPanel {...props} onCollect={() => setSection("collect")} />}{activeSection === "collect" && <CollectFormsWorkspace {...props} renderForm={(scoped, scopedSave, formId) => <CollectPanel {...props} data={scoped} save={scopedSave} formId={formId} />} />}{activeSection === "seating" && <EventSeatingPanel {...props} />}{activeSection === "checkin" && <EventCheckinPanel {...props} onComposeCodes={(ids, sendLater) => prepareInvitation("gate-codes", ids, sendLater)} />}{activeSection === "messages" && <EventGuestMessagesPanel key={composeRequest?.id ?? "messages"} {...props} composeKind={composeRequest?.kind} recipientIds={composeRequest?.recipientIds} sendLater={composeRequest?.sendLater} onCloseRequest={() => setComposeRequest(null)} />}
   </div>;
 }
 
-function GuestList({ event, data, save, notice, access, onCompose }: WorkspaceProps & { access: GuestAccessCapabilities; onCompose: (kind: InvitationKind, recipientIds: string[]) => void }) {
+export function GuestList({ event, data, save, notice, access, onCompose }: WorkspaceProps & { access: GuestAccessCapabilities; onCompose: (kind: InvitationKind, recipientIds: string[]) => void }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<GuestRsvp | "all">("all");
   const [sort, setSort] = useState("name-asc");
@@ -207,6 +234,10 @@ function GuestList({ event, data, save, notice, access, onCompose }: WorkspacePr
   const [expandedQueued, setExpandedQueued] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [bulkError, setBulkError] = useState("");
+  const [groupName, setGroupName] = useState("");
+  const [quick, setQuick] = useState({ name: "", phone: "", email: "" });
+  const [quickError, setQuickError] = useState("");
+  const quickName = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const addMenu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
@@ -248,9 +279,9 @@ function GuestList({ event, data, save, notice, access, onCompose }: WorkspacePr
     ...(access.viewContact ? [["Email address", detailGuest.email || "—"], ["Contact number", detailGuest.phone || "—"]] as [string, string][] : []),
     ...(access.viewRsvp ? [
       ["RSVP status", detailGuest.rsvp === "coming" ? "Confirmed" : detailGuest.rsvp === "not-coming" ? "Declined" : rsvpLabel[detailGuest.rsvp]],
-      ["Guest party", detailGuest.group || "—"], ["Tags", detailGuest.tags.join(", ") || "No tags"],
+      ["Group", detailGuest.group || "—"], ["Tags", detailGuest.tags.join(", ") || "No tags"],
       ["Priority", detailGuest.priority ? "Yes" : "No"], ["Invitation", detailGuest.invitationFailedAt ? "Failed" : detailGuest.invitedAt ? "Sent" : "Not sent"],
-      ["Party size", `${detailGuest.adults} adult${detailGuest.adults === 1 ? "" : "s"} · ${detailGuest.children} child${detailGuest.children === 1 ? "" : "ren"}`],
+      ["Headcount", `${detailGuest.adults} adult${detailGuest.adults === 1 ? "" : "s"} · ${detailGuest.children} child${detailGuest.children === 1 ? "" : "ren"}`],
       ["Dietary needs", detailGuest.dietary || "—"],
     ] as [string, string][] : []),
     ...(access.manageSeating ? [["Assigned table", data.tables.find((table) => table.id === detailGuest.tableId)?.name ?? "Unassigned"]] as [string, string][] : []),
@@ -272,14 +303,31 @@ function GuestList({ event, data, save, notice, access, onCompose }: WorkspacePr
   function submit(e: FormEvent) {
     e.preventDefault();
     if (locked || !access.manageGuests) return;
-    const message = validateGuestEntry(form);
+    const message = validateGuestEntry(form, !editingId);
     if (message) { setError(message); return; }
-    save((current) => ({
+    const saved = save((current) => ({
       ...current,
-      guests: editingId ? current.guests.map((guest) => guest.id === editingId ? { ...guest, ...entryToGuest(form, guest.id), invitedAt: guest.invitedAt, invitationFailedAt: guest.invitationFailedAt, adults: guest.adults, children: guest.children, dietary: guest.dietary, checkedInAt: form.rsvp === "coming" ? guest.checkedInAt : undefined } : guest) : [...current.guests, entryToGuest(form)],
+      guests: editingId ? current.guests.map((guest) => {
+        if (guest.id !== editingId) return guest;
+        const aged = withGuestAge(guest, form.ageGroup);
+        const changedGroup = guest.group !== form.group.trim();
+        const groupId = changedGroup ? current.guests.find(item => item.id !== guest.id && item.group === form.group.trim())?.groupId : guest.groupId;
+        return { ...guest, ...entryToGuest(form, guest.id), groupId, adults: aged.adults, children: aged.children, dietary: guest.dietary, responseAt: guest.rsvp === form.rsvp ? guest.responseAt : form.rsvp === "pending" ? undefined : new Date().toISOString(), responseChannel: guest.rsvp === form.rsvp ? guest.responseChannel : form.rsvp === "pending" ? undefined : "In person", checkedInAt: form.rsvp === "coming" ? guest.checkedInAt : undefined };
+      }) : [...current.guests, entryToGuest(form)],
     }));
+    if (!saved) { setError("Could not save this guest. Your entries are still here."); return; }
     setDialog(false);
     notice(editingId ? "Guest details updated." : "Guest added to the list.");
+  }
+  function quickAdd(e: FormEvent) {
+    e.preventDefault();
+    if (locked || !access.manageGuests) return;
+    const entry = { ...emptyGuestEntry(), ...quick };
+    const message = validateGuestEntry(entry);
+    if (message) { setQuickError(message); return; }
+    if (!save(current => ({ ...current, guests: [...current.guests, entryToGuest(entry)] }))) { setQuickError("Could not save this guest. Try again."); return; }
+    notice(`${entry.name.trim()} added as an adult. Click their name to add more details.`);
+    setQuick({ name: "", phone: "", email: "" }); setQuickError(""); setQuery(""); setFilter("all"); setPage(1); quickName.current?.focus();
   }
   async function importFile(file?: File) {
     if (!file || locked || !access.manageGuests) return;
@@ -304,7 +352,6 @@ function GuestList({ event, data, save, notice, access, onCompose }: WorkspacePr
     if (locked || !access.manageGuests) return;
     const message = validateGuestEntry(bulkForm);
     if (message) { setBulkError(message); return; }
-    if (!bulkEditingId && queuedGuests.length >= 10) { setBulkError("You can queue up to 10 guests at a time. Save these guests before adding more."); return; }
     setQueuedGuests((current) => bulkEditingId ? current.map((guest) => guest.id === bulkEditingId ? entryToGuest(bulkForm, guest.id) : guest) : [...current, entryToGuest(bulkForm)]);
     setExpandedQueued(bulkEditingId);
     setBulkEditingId(null);
@@ -318,7 +365,11 @@ function GuestList({ event, data, save, notice, access, onCompose }: WorkspacePr
   }
   function saveQueuedGuests() {
     if (!queuedGuests.length || locked || !access.manageGuests) return;
-    save((current) => ({ ...current, guests: [...current.guests, ...queuedGuests] }));
+    if (bulkForm.name.trim() || bulkForm.email.trim() || bulkForm.phone.trim() || bulkEditingId) { setBulkError("Add or update the person in the form before saving the group."); return; }
+    let linked: EventGuest[];
+    try { linked = linkGuestGroup(queuedGuests, groupName); } catch (problem) { setBulkError(problem instanceof Error ? problem.message : "Check the group name."); return; }
+    if (!save((current) => ({ ...current, guests: [...current.guests, ...linked] }))) { setBulkError("Could not save your group. The members are still here."); return; }
+    setGroupName("");
     notice(`${queuedGuests.length} guest${queuedGuests.length === 1 ? "" : "s"} added to the guest list.`);
     setQueuedGuests([]);
     setBulkForm(emptyGuestEntry());
@@ -333,6 +384,7 @@ function GuestList({ event, data, save, notice, access, onCompose }: WorkspacePr
     setExpandedQueued(null);
     setBulkError("");
     setBulkOpen(false);
+    setGroupName("");
   }
   function removeGuest(id: string) {
     save((current) => ({
@@ -361,7 +413,7 @@ function GuestList({ event, data, save, notice, access, onCompose }: WorkspacePr
   }
   function toggleSelected(id: string) { setSelected((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]); }
   function exportGuests(items: EventGuest[], suffix: string) {
-    downloadCsv(`${event.name}-${suffix}.csv`, [["Name", "Email", "Phone", "Guest party", "Tags", "Priority", "RSVP", "Invitation", "Table", "Adults", "Children", "Dietary"], ...items.map((guest) => [guest.name, guest.email, guest.phone, guest.group, guest.tags.join(", "), guest.priority ? "Yes" : "No", rsvpLabel[guest.rsvp], guest.invitationFailedAt ? "Failed" : guest.invitedAt ? "Sent" : "Not sent", data.tables.find((table) => table.id === guest.tableId)?.name ?? "", String(guest.adults), String(guest.children), guest.dietary])]);
+    downloadCsv(`${event.name}-${suffix}.csv`, [["Name", "Email", "Phone", "Group", "Tags", "Priority", "RSVP", "Invitation", "Table", "Adults", "Children", "Dietary"], ...items.map((guest) => [guest.name, guest.email, guest.phone, guest.group, guest.tags.join(", "), guest.priority ? "Yes" : "No", rsvpLabel[guest.rsvp], guest.invitationFailedAt ? "Failed" : guest.invitedAt ? "Sent" : "Not sent", data.tables.find((table) => table.id === guest.tableId)?.name ?? "", String(guest.adults), String(guest.children), guest.dietary])]);
   }
   return <div className="space-y-6">
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"><Metric label="Total guests" value={guests.length} icon={UsersRound} tone="bg-[#e9f1fb] text-[#507a9d]" /><Metric label="Confirmed" value={counts.coming} icon={CheckCircle2} tone="bg-[#e7f6ec] text-[#30805a]" /><Metric label="Pending" value={counts.pending} icon={Clock3} tone="bg-[#edf1f4] text-[#667786]" /><Metric label="Declined" value={counts.no} icon={X} tone="bg-[#fceeee] text-[#b85858]" /><Metric label="Maybe" value={counts.maybe} icon={CircleAlert} tone="bg-[#fff3df] text-[#a2772e]" /></div>
@@ -373,12 +425,13 @@ function GuestList({ event, data, save, notice, access, onCompose }: WorkspacePr
         <div className="relative w-44"><Filter className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-text-tertiary" /><Select ariaLabel="RSVP status" value={filter} onValueChange={(value) => { setFilter(value as GuestRsvp | "all"); setPage(1); }} options={[{ value: "all", label: "RSVP status" }, { value: "coming", label: `Confirmed (${counts.coming})` }, { value: "maybe", label: `Maybe (${counts.maybe})` }, { value: "not-coming", label: `Declined (${counts.no})` }, { value: "pending", label: `Pending (${counts.pending})` }]} className="pl-9" /></div>
         <div className="relative w-44"><ArrowUpDown className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-text-tertiary" /><Select ariaLabel="Sort guests" value={sort} onValueChange={(value) => { setSort(value); setPage(1); }} options={[{ value: "name-asc", label: "Name (A–Z)" }, { value: "name-desc", label: "Name (Z–A)" }, { value: "rsvp", label: "RSVP status" }, { value: "invited-newest", label: "Recently invited" }]} className="pl-9" /></div>
         <Button type="button" variant="outline" leadingIcon={<Download className="size-4" />} onClick={() => exportGuests(visible, "guests")}>Export</Button>
-        <details ref={addMenu} className="group relative z-20"><summary className={cn("inline-flex h-10 cursor-pointer list-none items-center gap-2 rounded-xl bg-brand-primary px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary [&::-webkit-details-marker]:hidden", (locked || !access.manageGuests) && "pointer-events-none opacity-45")}><Plus className="size-4" />Add guest<ChevronDown className="size-4 transition-transform group-open:rotate-180" /></summary><div className="absolute right-0 top-full z-30 mt-2 w-56 rounded-xl border border-border-subtle bg-white p-1.5 shadow-[var(--shadow-md)]"><button type="button" onClick={() => { addMenu.current?.removeAttribute("open"); open(); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-text-primary hover:bg-[#f1f6f2]"><Plus className="size-4 text-brand-primary" />Add single guest</button><button type="button" onClick={() => { addMenu.current?.removeAttribute("open"); setError(""); setBulkOpen(true); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-text-primary hover:bg-[#f1f6f2]"><UsersRound className="size-4 text-brand-primary" />Add bulk guests</button><button type="button" onClick={() => { addMenu.current?.removeAttribute("open"); fileRef.current?.click(); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-text-primary hover:bg-[#f1f6f2]"><Upload className="size-4 text-brand-primary" />Import CSV file</button></div></details>
+        <details ref={addMenu} className="group relative z-20"><summary className={cn("inline-flex h-10 cursor-pointer list-none items-center gap-2 rounded-xl bg-brand-primary px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary [&::-webkit-details-marker]:hidden", (locked || !access.manageGuests) && "pointer-events-none opacity-45")}><Plus className="size-4" />Add guest<ChevronDown className="size-4 transition-transform group-open:rotate-180" /></summary><div className="absolute right-0 top-full z-30 mt-2 w-56 rounded-xl border border-border-subtle bg-white p-1.5 shadow-[var(--shadow-md)]"><button type="button" onClick={() => { addMenu.current?.removeAttribute("open"); open(); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-text-primary hover:bg-[#f1f6f2]"><Plus className="size-4 text-brand-primary" />Add single guest</button><button type="button" onClick={() => { addMenu.current?.removeAttribute("open"); setError(""); setBulkOpen(true); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-text-primary hover:bg-[#f1f6f2]"><UsersRound className="size-4 text-brand-primary" />Add a group</button><button type="button" onClick={() => { addMenu.current?.removeAttribute("open"); fileRef.current?.click(); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-text-primary hover:bg-[#f1f6f2]"><Upload className="size-4 text-brand-primary" />Import CSV file</button></div></details>
       </div>
       {failed.length > 0 && access.sendMessages && <div className="flex items-center justify-between gap-3 border-b border-border-subtle bg-[#fffaf3] px-5 py-2.5 text-xs text-[#825f2d]"><span>{failed.length} invitation{failed.length === 1 ? "" : "s"} need attention.</span><button type="button" onClick={() => setRetryOpen(true)} className="font-semibold hover:underline">Review failed</button></div>}
       {selected.length > 0 && <div className="flex flex-wrap items-center gap-3 border-b border-border-subtle bg-[#eff6f1] px-4 py-2.5 text-xs"><strong className="text-brand-primary">{selected.length} selected</strong>{access.sendMessages && <button type="button" className="inline-flex items-center gap-1.5 font-semibold text-brand-primary hover:underline" onClick={() => onCompose("invitation", selected)}><Send className="size-3.5" />Invite selected</button>}<button type="button" className="font-semibold text-brand-primary hover:underline" onClick={() => exportGuests(guests.filter((guest) => selected.includes(guest.id)), "selected-guests")}>Export selected</button><button type="button" className="text-text-secondary hover:underline" onClick={() => setSelected([])}>Clear selection</button></div>}
       {access.viewRsvp && <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border-subtle bg-[#f7faf8] px-5 py-4"><div><p className="text-sm font-semibold text-[#263d32]">Final numbers</p><p className="mt-1 text-xs leading-5 text-text-secondary">Confirmed {counts.coming} · adults {coming.reduce((sum, guest) => sum + guest.adults, 0)} · children {coming.reduce((sum, guest) => sum + guest.children, 0)} · {dietaryCount("vegetarian")} vegetarian · {dietaryCount("nuts")} no nuts · {dietaryCount("halal")} halal</p></div>{access.manageGuests && <Button variant="outline" size="sm" leadingIcon={<LockSimple className="size-4" />} onClick={() => { if (locked) setUnlockOpen(true); else save((current) => ({ ...current, listLocked: true })); }}>{locked ? "Unlock list" : "Lock the list"}</Button>}</div>}
       {locked && <p className="border-b border-border-subtle bg-[#fffaf0] px-4 py-2 text-xs text-[#825f2d]">Guest names and contact details are locked. RSVP, seating and check-in can still change.</p>}
+      {access.manageGuests && !locked && <form onSubmit={quickAdd} aria-label="Quick add guest" className="border-b border-border-subtle bg-[#fcfdfb] px-5 py-4"><div className="mb-2 flex items-center gap-2 text-xs text-text-secondary"><Plus className="size-3.5 text-brand-primary" /><strong className="text-brand-primary">Quick add</strong><span>Name is all you need. Press Enter to save.</span></div><div className="grid items-end gap-3 sm:grid-cols-[minmax(140px,1fr)_minmax(140px,1fr)_minmax(160px,1fr)_auto]"><label className="text-xs font-medium">Name <span className="text-error">*</span><input ref={quickName} aria-label="Quick add name" required value={quick.name} onChange={e => setQuick({ ...quick, name: e.target.value })} placeholder="Guest name" className={cn(inputClass, "mt-1")} /></label><label className="text-xs font-medium">Phone<input aria-label="Quick add phone" type="tel" value={quick.phone} onChange={e => setQuick({ ...quick, phone: e.target.value })} placeholder="Optional" className={cn(inputClass, "mt-1")} /></label><label className="text-xs font-medium">Email<input aria-label="Quick add email" type="email" value={quick.email} onChange={e => setQuick({ ...quick, email: e.target.value })} placeholder="Optional" className={cn(inputClass, "mt-1")} /></label><Button type="submit" variant="outline" leadingIcon={<Plus className="size-4" />}>Add</Button></div>{quickError && <p role="alert" className="mt-2 text-xs text-error">{quickError}</p>}</form>}
       {visible.length ? (
         <div className="overflow-x-auto">
           <table className={cn("w-full text-left text-sm", access.viewContact ? "min-w-[1100px]" : "min-w-[760px]")}>
@@ -387,20 +440,20 @@ function GuestList({ event, data, save, notice, access, onCompose }: WorkspacePr
                 {access.manageGuests && <th scope="col" className="w-10 px-5 py-4">
                   <input type="checkbox" aria-label="Select all visible guests" checked={allVisibleSelected} onChange={() => setSelected((current) => allVisibleSelected ? current.filter((id) => !visibleIds.includes(id)) : [...new Set([...current, ...visibleIds])])} className="size-4 accent-brand-primary" />
                 </th>}
-                <th scope="col" className="px-5 py-4">Guest</th>{access.viewContact && <th scope="col" className="px-5 py-4">Contact</th>}{access.viewRsvp && <><th scope="col" className="px-5 py-4">RSVP status</th><th scope="col" className="px-5 py-4">Invitation</th><th scope="col" className="px-5 py-4">Guest party</th><th scope="col" className="px-5 py-4">Tags</th></>}{access.manageSeating && <th scope="col" className="px-5 py-4">Table</th>}<th scope="col" className="px-5 py-4 text-right">Actions</th>
+                <th scope="col" className="px-5 py-4">Guest</th>{access.viewContact && <th scope="col" className="px-5 py-4">Contact</th>}{access.viewRsvp && <><th scope="col" className="px-5 py-4">RSVP status</th><th scope="col" className="px-5 py-4">Invitation</th><th scope="col" className="px-5 py-4">Group</th><th scope="col" className="px-5 py-4">Tags</th></>}{access.manageSeating && <th scope="col" className="px-5 py-4">Table</th>}<th scope="col" className="sticky right-0 z-10 bg-[#f3f7f4] px-4 py-4 text-right shadow-[-5px_0_8px_-6px_#82978a]">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle">
               {pageRows.map((guest) => <tr key={guest.id} className="hover:bg-[#fbfdfb]">
                 {access.manageGuests && <td className="px-5 py-4"><input type="checkbox" aria-label={`Select ${guest.name}`} checked={selected.includes(guest.id)} onChange={() => toggleSelected(guest.id)} className="size-4 accent-brand-primary" /></td>}
-                <th scope="row" className="whitespace-nowrap px-5 py-4 font-semibold"><span className="inline-flex items-center gap-2">{access.viewRsvp && guest.priority && <Star weight="fill" className="size-3.5 text-[#c58b32]" />}{guest.name}</span></th>
+                <th scope="row" className="whitespace-nowrap px-5 py-4 font-semibold"><span className="inline-flex items-center gap-2">{access.viewRsvp && guest.priority && <Star weight="fill" className="size-3.5 text-[#c58b32]" />}<button type="button" onClick={() => access.manageGuests && !locked ? openEdit(guest) : setDetailId(guest.id)} className="text-left hover:text-brand-primary hover:underline focus-visible:outline-2 focus-visible:outline-brand-primary">{guest.name}</button></span>{access.viewRsvp && <span className="mt-1 block text-xs font-normal text-text-tertiary">{guestAge(guest) === "child" ? "Child" : "Adult"}</span>}</th>
                 {access.viewContact && <td className="px-5 py-4 text-xs leading-5 text-text-secondary"><span className="flex items-center gap-1.5"><Mail className="size-3.5 shrink-0" />{guest.email || "No email"}</span><span className="mt-1 flex items-center gap-1.5"><Phone className="size-3.5 shrink-0" />{guest.phone || "No phone number"}</span></td>}
                 {access.viewRsvp && <><td className="px-5 py-4">{access.manageGuests ? <Select ariaLabel={`RSVP response for ${guest.name}`} value={guest.rsvp} onValueChange={(value) => setRsvp(guest.id, value)} options={rsvpOptions} className={cn("h-9 w-[144px] gap-2 whitespace-nowrap rounded-full border-0 px-3.5 text-[13px] font-semibold shadow-none focus:ring-2 focus:ring-brand-primary/20", rsvpSelectTone[guest.rsvp])} /> : <span className={cn("inline-flex rounded-full px-3 py-1.5 text-xs font-semibold", rsvpSelectTone[guest.rsvp])}>{guest.rsvp === "coming" ? "Confirmed" : guest.rsvp === "not-coming" ? "Declined" : rsvpLabel[guest.rsvp]}</span>}</td>
                 <td className="whitespace-nowrap px-5 py-4 text-xs text-text-secondary">{guest.invitationFailedAt ? <span className="text-error">Failed</span> : guest.invitedAt ? formatEventDate(guest.invitedAt.slice(0, 10), { day: "numeric", month: "short", year: "numeric" }) : "Not sent"}</td>
                 <td className="px-5 py-4 text-xs text-text-secondary">{guest.group || "—"}</td>
                 <td className="px-5 py-4"><div className="flex max-w-48 flex-wrap gap-1">{guest.tags.length ? guest.tags.map((tag) => <span key={tag} className="rounded-full bg-[#eaf2ed] px-2 py-1 text-[11px] font-medium text-[#477462]">{tag}</span>) : <span className="text-text-tertiary">—</span>}</div></td></>}
                 {access.manageSeating && <td className="px-5 py-4"><Select ariaLabel={`Table for ${guest.name}`} value={guest.tableId ?? "none"} onValueChange={(value) => setTable(guest.id, value)} options={[{ value: "none", label: "Unassigned" }, ...data.tables.map((table) => ({ value: table.id, label: table.name }))]} className={cn("h-9 w-[150px] gap-2 whitespace-nowrap rounded-full border-0 px-3.5 text-[13px] font-semibold shadow-none focus:ring-2 focus:ring-brand-primary/20 [&>span:first-child]:min-w-0 [&>span:first-child]:flex-1 [&>span:first-child]:truncate", guest.tableId ? "bg-[#eaf2ec] text-[#376b53] hover:bg-[#e2eee5]" : "bg-[#f0f1f6] text-[#5d6476] hover:bg-[#e9ebf2]")} /></td>}
-                <td className="px-5 py-4"><div className="flex justify-end gap-1"><button type="button" aria-label={`View ${guest.name}`} title="View details" onClick={() => setDetailId(guest.id)} className="flex size-8 items-center justify-center rounded-lg text-text-secondary hover:bg-[#edf4ef] hover:text-brand-primary"><Eye className="size-4" /></button>{access.manageGuests && <><button type="button" aria-label={`Edit ${guest.name}`} title="Edit guest" disabled={locked} onClick={() => openEdit(guest)} className="flex size-8 items-center justify-center rounded-lg text-text-secondary hover:bg-[#edf4ef] hover:text-brand-primary disabled:cursor-not-allowed disabled:opacity-35"><Pencil className="size-4" /></button><button type="button" aria-label={`Delete ${guest.name}`} title="Delete guest" disabled={locked} onClick={() => setDeleteId(guest.id)} className="flex size-8 items-center justify-center rounded-lg text-error hover:bg-[#fff0f0] hover:text-[#a23737] disabled:cursor-not-allowed disabled:opacity-35"><Trash2 className="size-4" /></button></>}</div></td>
+                <td className="sticky right-0 z-10 bg-white px-4 py-4 shadow-[-5px_0_8px_-6px_#82978a]"><div className="flex justify-end gap-1"><button type="button" aria-label={`View ${guest.name}`} title="View details" onClick={() => setDetailId(guest.id)} className="flex size-8 items-center justify-center rounded-lg text-text-secondary hover:bg-[#edf4ef] hover:text-brand-primary"><Eye className="size-4" /></button>{access.manageGuests && <><button type="button" aria-label={`Edit ${guest.name}`} title="Edit guest" disabled={locked} onClick={() => openEdit(guest)} className="flex size-8 items-center justify-center rounded-lg text-text-secondary hover:bg-[#edf4ef] hover:text-brand-primary disabled:cursor-not-allowed disabled:opacity-35"><Pencil className="size-4" /></button><button type="button" aria-label={`Delete ${guest.name}`} title="Delete guest" disabled={locked} onClick={() => setDeleteId(guest.id)} className="flex size-8 items-center justify-center rounded-lg text-error hover:bg-[#fff0f0] hover:text-[#a23737] disabled:cursor-not-allowed disabled:opacity-35"><Trash2 className="size-4" /></button></>}</div></td>
               </tr>)}
             </tbody>
           </table>
@@ -408,28 +461,31 @@ function GuestList({ event, data, save, notice, access, onCompose }: WorkspacePr
       ) : <div className="p-4"><Empty icon={UsersRound} title={guests.length ? "No guests match" : "Start the guest list"} detail={guests.length ? "Try a different search or filter." : "Add guests one by one, or import a CSV with names and contact details."} action={!guests.length && !locked && access.manageGuests && <Button size="sm" leadingIcon={<Plus className="size-4" />} onClick={() => open()}>Add first guest</Button>} /></div>}
       {visible.length > pageSize && <nav aria-label="Guest list pages" className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle bg-[#fbfcfb] px-4 py-3"><p className="text-xs text-text-secondary">Showing {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, visible.length)} of {visible.length} guests</p><div className="flex items-center gap-2"><Button type="button" size="sm" variant="outline" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Previous</Button><span className="min-w-16 text-center text-xs font-semibold tabular-nums text-[#315a45]">{currentPage} of {totalPages}</span><Button type="button" size="sm" variant="outline" disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)}>Next</Button></div></nav>}
     </section>
-    <GuestDialog open={dialog} onOpenChange={setDialog} wide title={editingId ? "Edit guest" : "Add single guest"} description="Email or phone is needed to send invitations and access codes for private event websites.">
-      <form onSubmit={submit} className="space-y-5"><GuestEntryFields value={form} onChange={setForm} tables={data.tables} />{error && <p role="alert" className="rounded-xl bg-[#fff3f3] px-4 py-3 text-sm text-error">{error}</p>}<div className="flex justify-end gap-2 pt-2"><Button type="button" variant="outline" onClick={() => setDialog(false)}>Cancel</Button><Button type="submit">{editingId ? "Save changes" : "Add guest"}</Button></div></form>
+    <GuestDialog open={dialog} onOpenChange={setDialog} wide title={editingId ? "Edit guest" : "Add single guest"} description={editingId ? "Update this person’s details. Contact details are optional until you send invitations." : "Add an email address or phone number so the guest can receive invitations and access codes."}>
+      {editingId && (() => { const guest = guests.find(item => item.id === editingId); if (!guest) return null; const members = guestGroupMembers(guests, guest); return <section className="mb-5 rounded-xl border border-[#d8e5dc] bg-[#f5faf6] p-4"><h4 className="text-sm font-semibold">{guest.group ? `Group · ${guest.group}` : "Send a message"}</h4>{guest.group && <div className="my-3 flex flex-wrap gap-2">{members.map(member => <button key={member.id} type="button" onClick={() => openEdit(member)} className={cn("rounded-lg border px-3 py-2 text-xs", member.id === guest.id ? "border-brand-primary bg-white font-semibold text-brand-primary" : "border-border-subtle bg-white text-text-secondary")}>{member.name} · {guestAge(member) === "child" ? "Child" : "Adult"}</button>)}</div>}{access.sendMessages && <div className="mt-3 flex flex-wrap gap-2"><Button type="button" size="sm" variant="outline" leadingIcon={<Send className="size-3.5" />} onClick={() => { setDialog(false); onCompose("general", [guest.id]); }}>Send a message to {guest.name}</Button>{members.length > 1 && <Button type="button" size="sm" variant="outline" onClick={() => { setDialog(false); onCompose("general", members.map(member => member.id)); }}>Message everyone in group ({members.length})</Button>}</div>}</section>; })()}
+      <form onSubmit={submit} className="space-y-5"><GuestEntryFields value={form} onChange={setForm} tables={data.tables} contactRequired={!editingId} />{error && <p role="alert" className="rounded-xl bg-[#fff3f3] px-4 py-3 text-sm text-error">{error}</p>}<div className="flex justify-end gap-2 pt-2"><Button type="button" variant="outline" onClick={() => setDialog(false)}>Cancel</Button><Button type="submit">{editingId ? "Save changes" : "Add guest"}</Button></div></form>
     </GuestDialog>
-    <GuestDialog open={bulkOpen} onOpenChange={(open) => { if (open) setBulkOpen(true); else cancelBulk(); }} wide title="Add bulk guests" description="Complete one guest at a time. Review the queued list, then save everyone together.">
+    <GuestDialog open={bulkOpen} onOpenChange={(open) => { if (open) setBulkOpen(true); else cancelBulk(); }} wide title="Add a group" description="Add a couple, friends or a family. Each person stays linked as one group.">
       <div className="space-y-7">
+        <Input label="Group name" optional maxLength={100} value={groupName} onChange={e => setGroupName(e.target.value)} placeholder="e.g. The Okoros, Ada & Tunde, University friends" helperText="If left blank, we’ll use the first guest’s name." />
         <form onSubmit={queueBulkGuest} className="space-y-5 rounded-2xl border border-border-subtle bg-[#fbfcfb] p-5">
-          <GuestEntryFields value={bulkForm} onChange={setBulkForm} tables={data.tables} />
+          <GuestEntryFields value={bulkForm} onChange={setBulkForm} tables={data.tables} hideGroup />
           {bulkError && <p role="alert" className="rounded-xl bg-[#fff3f3] px-4 py-3 text-sm text-error">{bulkError}</p>}
-          <div className="flex justify-end"><Button type="submit" disabled={!bulkEditingId && queuedGuests.length >= 10}>{bulkEditingId ? "Update guest" : "Add guest"}</Button></div>
+          <div className="flex justify-end"><Button type="submit">{bulkEditingId ? "Update guest" : "Add guest"}</Button></div>
         </form>
         <section aria-labelledby="queued-guests-heading" className="space-y-3">
-          <div className="flex flex-wrap items-end justify-between gap-2"><div><h4 id="queued-guests-heading" className="text-lg font-semibold">Queued guests ({queuedGuests.length}/10)</h4><p className="mt-1 text-sm text-text-secondary">Guests stay here until you save all. You can view, edit or remove any entry first.</p></div></div>
+          <div className="flex flex-wrap items-end justify-between gap-2"><div><h4 id="queued-guests-heading" className="text-lg font-semibold">Group members ({queuedGuests.length})</h4><p className="mt-1 text-sm text-text-secondary">Members stay here until you save the group. You can view, edit or remove any entry first.</p></div></div>
           {queuedGuests.length ? <div className="space-y-2 rounded-2xl border border-[#dbe6de] bg-[#f7faf8] p-3">{queuedGuests.map((guest) => {
             const expanded = expandedQueued === guest.id;
             const tableName = data.tables.find((table) => table.id === guest.tableId)?.name ?? "Unassigned";
             return <article key={guest.id} className="overflow-hidden rounded-xl border border-border-subtle bg-white shadow-sm">
               <div className="flex items-start gap-3 p-4"><button type="button" aria-expanded={expanded} aria-label={`${expanded ? "Hide" : "Show"} details for ${guest.name}`} onClick={() => setExpandedQueued(expanded ? null : guest.id)} className="min-w-0 flex-1 text-left"><span className="flex items-center gap-2 font-semibold text-text-primary">{guest.priority && <Star weight="fill" className="size-3.5 text-[#c58b32]" />}{guest.name}</span><span className="mt-1 block truncate text-sm text-text-secondary">{[guest.email, guest.phone].filter(Boolean).join(" · ")}</span></button><button type="button" aria-label={`${expanded ? "Collapse" : "Expand"} ${guest.name}`} onClick={() => setExpandedQueued(expanded ? null : guest.id)} className="flex size-8 items-center justify-center rounded-lg text-text-secondary hover:bg-background-subtle"><ChevronDown className={cn("size-4 transition-transform", expanded && "rotate-180")} /></button><button type="button" aria-label={`Edit queued guest ${guest.name}`} onClick={() => editQueuedGuest(guest)} className="flex size-8 items-center justify-center rounded-lg text-text-secondary hover:bg-[#edf4ef] hover:text-brand-primary"><Pencil className="size-4" /></button><button type="button" aria-label={`Remove queued guest ${guest.name}`} onClick={() => { setQueuedGuests((current) => current.filter((item) => item.id !== guest.id)); if (bulkEditingId === guest.id) { setBulkEditingId(null); setBulkForm(emptyGuestEntry()); } }} className="flex size-8 items-center justify-center rounded-lg text-error hover:bg-[#fff0f0] hover:text-[#a23737]"><Trash2 className="size-4" /></button></div>
-              {expanded && <div className="grid gap-4 border-t border-border-subtle bg-[#fcfdfc] px-4 py-4 text-sm sm:grid-cols-2 lg:grid-cols-3"><div><span className="block text-xs font-medium text-text-tertiary">Email address</span><span className="mt-1 block break-all text-text-secondary">{guest.email || "—"}</span></div><div><span className="block text-xs font-medium text-text-tertiary">Contact number</span><span className="mt-1 block text-text-secondary">{guest.phone || "—"}</span></div><div><span className="block text-xs font-medium text-text-tertiary">RSVP status</span><span className={cn("mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold", rsvpSelectTone[guest.rsvp])}>{guest.rsvp === "coming" ? "Confirmed" : guest.rsvp === "not-coming" ? "Declined" : rsvpLabel[guest.rsvp]}</span></div><div><span className="block text-xs font-medium text-text-tertiary">Guest party</span><span className="mt-1 block text-text-secondary">{guest.group || "—"}</span></div><div><span className="block text-xs font-medium text-text-tertiary">Assigned table</span><span className="mt-1 block text-text-secondary">{tableName}</span></div><div><span className="block text-xs font-medium text-text-tertiary">Tags</span><span className="mt-1 block text-text-secondary">{guest.tags.join(", ") || "No tags"}</span></div><div><span className="block text-xs font-medium text-text-tertiary">Priority guest</span><span className="mt-1 block text-text-secondary">{guest.priority ? "Yes" : "No"}</span></div></div>}
+              <div className="px-4 pb-4"><GuestAgeToggle label={`Age for ${guest.name}`} value={guestAge(guest)} onChange={age => { setQueuedGuests(current => current.map(item => item.id === guest.id ? withGuestAge(item, age) : item)); if (bulkEditingId === guest.id) setBulkForm(current => ({ ...current, ageGroup: age })); }} /></div>
+              {expanded && <div className="grid gap-4 border-t border-border-subtle bg-[#fcfdfc] px-4 py-4 text-sm sm:grid-cols-2 lg:grid-cols-3"><div><span className="block text-xs font-medium text-text-tertiary">Email address</span><span className="mt-1 block break-all text-text-secondary">{guest.email || "—"}</span></div><div><span className="block text-xs font-medium text-text-tertiary">Contact number</span><span className="mt-1 block text-text-secondary">{guest.phone || "—"}</span></div><div><span className="block text-xs font-medium text-text-tertiary">RSVP status</span><span className={cn("mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold", rsvpSelectTone[guest.rsvp])}>{guest.rsvp === "coming" ? "Confirmed" : guest.rsvp === "not-coming" ? "Declined" : rsvpLabel[guest.rsvp]}</span></div><div><span className="block text-xs font-medium text-text-tertiary">Group</span><span className="mt-1 block text-text-secondary">{guest.group || "—"}</span></div><div><span className="block text-xs font-medium text-text-tertiary">Assigned table</span><span className="mt-1 block text-text-secondary">{tableName}</span></div><div><span className="block text-xs font-medium text-text-tertiary">Tags</span><span className="mt-1 block text-text-secondary">{guest.tags.join(", ") || "No tags"}</span></div><div><span className="block text-xs font-medium text-text-tertiary">Priority guest</span><span className="mt-1 block text-text-secondary">{guest.priority ? "Yes" : "No"}</span></div></div>}
             </article>;
           })}</div> : <div className="rounded-2xl border border-dashed border-[#d6e2d8] bg-[#fbfdfb] px-5 py-8 text-center"><UsersRound className="mx-auto size-6 text-text-tertiary" /><p className="mt-2 text-sm font-semibold">No guests queued yet</p><p className="mt-1 text-xs text-text-secondary">Complete the form above and choose Add guest.</p></div>}
         </section>
-        <div className="flex flex-wrap justify-end gap-2 border-t border-border-subtle pt-5"><Button type="button" variant="outline" onClick={cancelBulk}>Cancel</Button><Button type="button" disabled={!queuedGuests.length} onClick={saveQueuedGuests}>Save all guests</Button></div>
+        <div className="flex flex-wrap justify-end gap-2 border-t border-border-subtle pt-5"><Button type="button" variant="outline" onClick={cancelBulk}>Cancel</Button><Button type="button" disabled={!queuedGuests.length} onClick={saveQueuedGuests}>Save group</Button></div>
       </div>
     </GuestDialog>
     <GuestDialog open={Boolean(detailGuest)} onOpenChange={(open) => { if (!open) setDetailId(null); }} title={detailGuest?.name ?? "Guest details"} description="All information saved for this guest.">
@@ -451,7 +507,7 @@ function GuestList({ event, data, save, notice, access, onCompose }: WorkspacePr
   </div>;
 }
 
-function RsvpPanel({ event, data, save, notice }: WorkspaceProps) {
+function RsvpPanel({ event, data, save, notice, onCollect }: WorkspaceProps & { onCollect: () => void }) {
   const [mode, setMode] = useState<"responses" | "form">("responses");
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
@@ -531,11 +587,11 @@ function RsvpPanel({ event, data, save, notice }: WorkspaceProps) {
       </div>
       {guests.length ? <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm"><thead className="border-b border-border-subtle bg-[#f7f9f7] text-xs font-semibold text-[#52675c]"><tr><th className="px-5 py-3.5" scope="col">Guest</th><th className="px-5 py-3.5" scope="col">Response</th>{visibleColumns.contact && <th className="px-5 py-3.5" scope="col">Contact</th>}{visibleColumns.channel && <th className="px-5 py-3.5" scope="col">Reply channel</th>}{visibleColumns.answers && <th className="px-5 py-3.5" scope="col">Answers</th>}</tr></thead><tbody className="divide-y divide-border-subtle">{pageRows.map((guest) => <tr key={guest.id} className="hover:bg-[#fbfdfb]"><th scope="row" className="px-5 py-4 font-semibold">{guest.name}</th><td className="px-5 py-4"><Select ariaLabel={`RSVP response for ${guest.name}`} value={guest.rsvp} onValueChange={(value) => recordResponse(guest, value as GuestRsvp)} options={[{ value: "pending", label: "No reply" }, { value: "coming", label: "Coming" }, { value: "maybe", label: "Maybe" }, { value: "not-coming", label: "Not coming" }]} className={cn("h-9 w-[144px] gap-2 whitespace-nowrap rounded-full border-0 px-3.5 text-[13px] font-semibold shadow-none focus:ring-2 focus:ring-brand-primary/20", rsvpSelectTone[guest.rsvp])} /></td>{visibleColumns.contact && <td className="px-5 py-4 text-sm leading-5 text-text-secondary"><span className="block">{guest.phone || guest.email || "—"}</span>{guest.phone && guest.email && <span className="block text-xs text-text-tertiary">{guest.email}</span>}</td>}{visibleColumns.channel && <td className="px-5 py-4 text-sm text-text-secondary">{guest.responseChannel ?? "—"}</td>}{visibleColumns.answers && <td className="px-5 py-4 text-sm text-text-secondary">{guest.rsvp === "pending" ? "—" : `${guest.adults} ${guest.adults === 1 ? "adult" : "adults"} · ${guest.children} ${guest.children === 1 ? "child" : "children"}${guest.dietary ? ` · ${guest.dietary}` : ""}`}</td>}</tr>)}</tbody></table></div> : <div className="p-4"><Empty icon={MessageSquareText} title={data.guests.length ? "No responses match" : "Responses will gather here"} detail={data.guests.length ? "Try another filter or search." : "Build your guest list first. You can then record replies from calls, email or the collector."} /></div>}
       {guests.length > pageSize && <nav aria-label="RSVP response pages" className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle bg-[#fbfcfb] px-4 py-3"><p className="text-xs text-text-secondary">Showing {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, guests.length)} of {guests.length} guests</p><div className="flex items-center gap-2"><Button size="sm" variant="outline" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Previous</Button><span className="min-w-16 text-center text-xs font-semibold tabular-nums text-brand-primary">{currentPage} of {totalPages}</span><Button size="sm" variant="outline" disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)}>Next</Button></div></nav>}
-    </section> : <EventRsvpForm event={event} data={data} save={save} />}
+    </section> : <EventRsvpForm event={event} data={data} save={save} onCollect={onCollect} />}
   </div>;
 }
 
-function CollectPanel({ event, data, save, notice }: WorkspaceProps) {
+function CollectPanel({ event, data, save, notice, formId }: WorkspaceProps & { formId: string }) {
   const [mode, setMode] = useState<"form" | "responses">("form");
   const [responseOpen, setResponseOpen] = useState(false);
   const [response, setResponse] = useState({ name: "", phone: "", email: "", adults: "1", children: "0", answers: "" });
@@ -551,7 +607,7 @@ function CollectPanel({ event, data, save, notice }: WorkspaceProps) {
   const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   function setResponseStatus(item: GuestCollectorResponse, status: "added" | "skipped") {
-    save((current) => {
+    if (!save((current) => {
       const existing = current.guests.find((guest) => guest.id === item.guestId || (item.phone && guest.phone === item.phone) || (item.email && guest.email.toLowerCase() === item.email.toLowerCase()));
       const newGuest: EventGuest | undefined = status === "added" && !existing ? {
         id: crypto.randomUUID(), name: item.name, phone: item.phone, email: item.email, group: "", tags: [],
@@ -562,7 +618,7 @@ function CollectPanel({ event, data, save, notice }: WorkspaceProps) {
         guests: newGuest ? [...current.guests, newGuest] : current.guests,
         collectorResponses: current.collectorResponses.map((entry) => entry.id === item.id ? { ...entry, status, guestId: status === "added" ? (existing?.id ?? newGuest?.id) : entry.guestId } : entry),
       };
-    });
+    })) return;
     notice(status === "added" ? "Response added to the guest list." : "Response skipped.");
   }
 
@@ -575,7 +631,7 @@ function CollectPanel({ event, data, save, notice }: WorkspaceProps) {
       adults: Math.max(0, Number(response.adults) || 0), children: Math.max(0, Number(response.children) || 0),
       answers: response.answers.trim(), receivedAt: new Date().toISOString(), status: "new",
     };
-    save((current) => ({ ...current, collectorResponses: [item, ...current.collectorResponses] }));
+    if (!save((current) => ({ ...current, collectorResponses: [item, ...current.collectorResponses] }))) { setFormError("Could not save this response. Your details are still here."); return; }
     setResponseOpen(false);
     setResponse({ name: "", phone: "", email: "", adults: "1", children: "0", answers: "" });
     setMode("responses"); setFilter("new"); setPage(1);
@@ -591,7 +647,7 @@ function CollectPanel({ event, data, save, notice }: WorkspaceProps) {
       </div>
     </header>
 
-    {mode === "form" ? <EventCollectForm event={event} data={data} save={save} /> :
+    {mode === "form" ? <EventCollectForm event={event} data={data} save={save} formId={formId} /> :
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3"><Metric label="To review" value={collected.filter((item) => item.status === "new").length} icon={Clock3} tone="bg-[#edf1f4] text-[#667786]" /><Metric label="Added to guest list" value={collected.filter((item) => item.status === "added").length} icon={CheckCircle2} tone="bg-[#e7f6ec] text-[#30805a]" /><Metric label="Skipped" value={collected.filter((item) => item.status === "skipped").length} icon={X} tone="bg-[#f8eeee] text-[#ab6666]" /></div>
         <section className="overflow-hidden rounded-2xl border border-border-subtle bg-white">
@@ -600,7 +656,7 @@ function CollectPanel({ event, data, save, notice }: WorkspaceProps) {
             <div className="ml-auto flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto"><Button size="sm" variant="outline" leadingIcon={<Plus className="size-3.5" />} onClick={() => setResponseOpen(true)}>Record response</Button><div className="relative w-full sm:w-52"><Search className="absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-text-tertiary" /><input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} aria-label="Search collected responses" placeholder="Search name or contact" className={cn(inputClass, "h-9 pl-8 text-xs")} /></div><Button size="sm" variant="outline" leadingIcon={<Download className="size-3.5" />} onClick={() => downloadCsv(`${event.name}-collected-responses.csv`, [["Name", "Phone", "Email", "Adults", "Children", "Answers", "Received", "Status"], ...filtered.map((item) => [item.name, item.phone, item.email, String(item.adults), String(item.children), item.answers, item.receivedAt, item.status])])}>Export</Button></div>
           </div>
           {pageRows.length ? <div className="overflow-x-auto"><table className="w-full min-w-[780px] text-left text-sm">
-            <thead className="bg-[#f7f9f7] text-xs font-semibold text-[#52675c]"><tr><th scope="col" className="px-4 py-3">Name</th><th scope="col" className="px-4 py-3">Phone / email</th><th scope="col" className="px-4 py-3">Party</th><th scope="col" className="px-4 py-3">Answers</th><th scope="col" className="px-4 py-3">Received</th><th scope="col" className="px-4 py-3">Status</th><th scope="col" className="px-4 py-3">Action</th></tr></thead>
+            <thead className="bg-[#f7f9f7] text-xs font-semibold text-[#52675c]"><tr><th scope="col" className="px-4 py-3">Name</th><th scope="col" className="px-4 py-3">Phone / email</th><th scope="col" className="px-4 py-3">Headcount</th><th scope="col" className="px-4 py-3">Answers</th><th scope="col" className="px-4 py-3">Received</th><th scope="col" className="px-4 py-3">Status</th><th scope="col" className="px-4 py-3">Action</th></tr></thead>
             <tbody className="divide-y divide-border-subtle">{pageRows.map((item) => <tr key={item.id} className="hover:bg-[#fbfdfb]"><th scope="row" className="px-4 py-3 font-semibold">{item.name}{item.guestId && <span className="mt-0.5 block text-[11px] font-normal text-brand-primary">Already on your guest list</span>}</th><td className="px-4 py-3 text-xs leading-5 text-text-secondary">{item.phone && <span className="block">{item.phone}</span>}{item.email && <span className="block">{item.email}</span>}</td><td className="px-4 py-3 text-xs text-text-secondary">{item.adults} adults · {item.children} children</td><td className="px-4 py-3 text-xs text-text-secondary">{item.answers || "—"}</td><td className="px-4 py-3 whitespace-nowrap text-xs text-text-secondary">{new Date(item.receivedAt).toLocaleDateString()}</td><td className="px-4 py-3"><span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", item.status === "new" ? "bg-[#e9f1fb] text-[#3e6896]" : item.status === "added" ? "bg-[#e7f4eb] text-[#2e7350]" : "bg-[#f1f2f2] text-[#67747b]")}>{item.status === "new" ? "New" : item.status === "added" ? "Added" : "Skipped"}</span></td><td className="px-4 py-3">{item.status === "new" ? <div className="flex items-center gap-2"><button type="button" onClick={() => setResponseStatus(item, "added")} disabled={data.listLocked && !item.guestId} className="whitespace-nowrap text-xs font-semibold text-brand-primary hover:underline disabled:cursor-not-allowed disabled:opacity-40">{item.guestId ? "Mark added" : "Add to guest list"}</button><button type="button" onClick={() => setResponseStatus(item, "skipped")} className="text-xs text-text-secondary hover:underline">Skip</button></div> : <button type="button" onClick={() => save((current) => ({ ...current, collectorResponses: current.collectorResponses.map((entry) => entry.id === item.id ? { ...entry, status: "new" } : entry) }))} className="text-xs font-medium text-brand-primary hover:underline">Review again</button>}</td></tr>)}</tbody>
           </table></div> : <div className="p-4"><Empty icon={FileSpreadsheet} title={collected.length ? "No responses match" : "No responses yet"} detail={collected.length ? "Try another filter or search." : "Responses from the collector will appear here for review."} action={!collected.length && <Button size="sm" onClick={() => setResponseOpen(true)}>Record response</Button>} /></div>}
           {filtered.length > pageSize && <nav aria-label="Collected response pages" className="flex items-center justify-between gap-3 border-t border-border-subtle px-4 py-3 text-xs"><span className="text-text-secondary">Showing {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, filtered.length)} of {filtered.length}</span><div className="flex items-center gap-2"><Button size="sm" variant="outline" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Previous</Button><span className="tabular-nums">{currentPage} of {pageCount}</span><Button size="sm" variant="outline" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>Next</Button></div></nav>}

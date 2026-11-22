@@ -1,7 +1,9 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import type { PlannerEvent } from "@/lib/planner-events";
+import { getPlannerEventById, updatePlannerEvent, type PlannerEvent } from "@/lib/planner-events";
+import { vendorBookingChange, type VendorBookingDraft } from "./vendor-event-booking";
+import type { SavedVendor } from "./planner-business-workspace";
 import type { PricedAs } from "@/lib/budget-pricing";
 import type { ProposalGroup } from "@/lib/budget-proposals";
 
@@ -15,10 +17,13 @@ export type BudgetAttachment = { id: string; name: string; type: string; size: n
 export type BudgetGroup = { id: string; name: string; eventId: string | null; currency: string; createdAt: string };
 export type BudgetItem = {
   id: string;
+  sourceVendorReplyId?: string;
+  sourceVendorBookingId?: string;
   groupId: string;
   eventId: string | null;
   name: string;
   vendor: string;
+  vendorContact?: { name: string; phone: string; whatsapp: string; email: string };
   vendorStatus: VendorStatus;
   currency: string;
   budgeted: number;
@@ -35,7 +40,9 @@ export type BudgetItem = {
   payments?: BudgetPayment[];
   createdAt: string;
 };
-export type BudgetStore = { groups: BudgetGroup[]; items: BudgetItem[]; deletedLegacyIds: string[] };
+export type BudgetCurrencyMode = "convert" | "clear" | "fresh";
+export type BudgetCurrencySnapshot = { id: string; eventId: string; from: string; to: string; mode: BudgetCurrencyMode; rate?: number; createdAt: string; event: PlannerEvent; groups: BudgetGroup[]; items: BudgetItem[] };
+export type BudgetStore = { groups: BudgetGroup[]; items: BudgetItem[]; deletedLegacyIds: string[]; currencyHistory?: BudgetCurrencySnapshot[] };
 
 export const budgetGroupNames = [
   "Venue & Rentals", "Catering & Drinks", "Decor & Styling", "Music & Entertainment",
@@ -89,7 +96,14 @@ function readStore(): BudgetStore {
     if (parsed && typeof parsed === "object" && "groups" in parsed && "items" in parsed && Array.isArray(parsed.groups) && Array.isArray(parsed.items)) {
       const groups = parsed.groups as BudgetGroup[];
       const groupCurrencies = new Map(groups.map((group) => [group.id, group.currency]));
-      cached = { groups, items: (parsed.items as BudgetItem[]).map((item) => normalizeItem(item, groupCurrencies.get(item.groupId) ?? "NGN")), deletedLegacyIds: "deletedLegacyIds" in parsed && Array.isArray(parsed.deletedLegacyIds) ? parsed.deletedLegacyIds as string[] : [] };
+      cached = {
+        groups,
+        items: (parsed.items as BudgetItem[]).map(item => normalizeItem(item, groupCurrencies.get(item.groupId) ?? "NGN")),
+        deletedLegacyIds: "deletedLegacyIds" in parsed && Array.isArray(parsed.deletedLegacyIds) ? parsed.deletedLegacyIds as string[] : [],
+      };
+      if ("currencyHistory" in parsed && Array.isArray(parsed.currencyHistory)) {
+        cached.currencyHistory = parsed.currencyHistory as BudgetCurrencySnapshot[];
+      }
     } else cached = empty;
   } catch { cached = empty; }
   return cached;
@@ -192,6 +206,48 @@ export function importBudgetData(groups: BudgetGroup[], items: BudgetItem[]) {
   writeStore({ ...current, groups: [...current.groups, ...groups], items: [...upserts.values()] });
 }
 
+/** Apply a deliberate event-wide change, retaining the original budget and payment evidence. */
+export function changeEventBudgetCurrency(eventId: string, from: string, to: string, mode: BudgetCurrencyMode, rate?: number) {
+  const event = getPlannerEventById(eventId);
+  if (!event || (event.currency || "NGN") !== from) throw Error("The event currency changed. Close this window and try again.");
+  if (event.cancelledAt) throw Error("Reopen this event before changing its currency.");
+  if (!currencies.some(currency => currency.code === to) || to === from || !["convert", "clear", "fresh"].includes(mode)) throw Error("Choose a new currency and how to handle this budget.");
+  if (mode === "convert" && (!rate || !Number.isFinite(rate) || rate <= 0)) throw Error("Enter a conversion rate above zero.");
+  const before = readStore();
+  const savedGroups = before.groups.filter(group => group.eventId === eventId);
+  const groupIds = new Set(savedGroups.map(group => group.id));
+  const groups = [...savedGroups, ...legacyBudgetGroups([event]).filter(group => !groupIds.has(group.id))];
+  const items = [...before.items.filter(item => item.eventId === eventId || groupIds.has(item.groupId)), ...legacyBudgetItems([event], before)];
+  if (mode === "convert" && [...groups, ...items].some(entry => entry.currency !== from)) throw Error("This older budget contains more than one currency. Keep the items and clear the amounts, or start fresh, so a single rate is not applied to different currencies.");
+  function convert(value: number) {
+    const result = Math.round(value * rate! * 100) / 100;
+    if (!Number.isFinite(result) || !Number.isSafeInteger(Math.round(result * 100))) throw Error("This rate creates an amount that is too large. Check the rate and try again.");
+    return result;
+  }
+  const nextItems = mode === "fresh" ? [] : items.map(item => ({ ...item, currency: to,
+    budgeted: mode === "convert" ? convert(item.budgeted) : 0,
+    invoiced: mode === "convert" ? convert(item.invoiced) : 0,
+    paid: mode === "convert" ? convert(item.paid) : 0,
+    unitPrice: item.unitPrice === undefined ? undefined : mode === "convert" ? convert(item.unitPrice) : 0,
+    payments: mode === "convert" ? (item.payments || []).map(payment => ({ ...payment, amount: convert(payment.amount) })) : [],
+    installments: mode === "convert" ? item.installments : [], paymentDate: mode === "convert" ? item.paymentDate : "",
+    status: mode === "convert" ? item.status : item.status === "cancelled" ? "cancelled" as const : "unpaid" as const,
+  }));
+  const nextEvent = { ...event, currency: to, planningFeeCurrency: event.planningFeeCurrency || (event.prospect?.fee || event.prospect?.feePayments?.length || event.plannerInvoices?.length ? from : to),
+    budget: mode === "convert" && event.budget ? String(convert(Number(event.budget))) : "",
+    targetBudget: mode === "convert" && event.targetBudget ? String(convert(Number(event.targetBudget))) : "",
+    sections: { ...event.sections, expenses: [] },
+    // Legacy proposals inherit the event currency. Materialise them before changing it.
+    budgetProposals: event.budgetProposals?.map(proposal => ({ ...proposal, currency: proposal.currency || from })) || (event.sections.proposal?.length ? [{ id: `legacy-proposal:${event.id}`, name: "Original proposal", currency: from, description: "Your previously saved proposal items.", status: "draft" as const, createdAt: event.createdAt, updatedAt: event.createdAt, groups: [{ id: `legacy-proposal-group:${event.id}`, name: "Miscellaneous", items: event.sections.proposal.map(item => ({ id: item.id, name: item.title, description: item.detail, vendor: "", quantity: 1, unitPrice: item.amount || 0 })) }] }] : []),
+  };
+  const snapshot: BudgetCurrencySnapshot = { id: crypto.randomUUID(), eventId, from, to, mode, rate: mode === "convert" ? rate : undefined, createdAt: new Date().toISOString(), event, groups, items };
+  const next = { ...before, groups: [...before.groups.filter(group => group.eventId !== eventId), ...(mode === "fresh" ? [] : groups.map(group => ({ ...group, currency: to })))], items: [...before.items.filter(item => item.eventId !== eventId && !groupIds.has(item.groupId)), ...nextItems], currencyHistory: [...(before.currencyHistory || []), snapshot] };
+  writeStore(next);
+  try { let found = false; updatePlannerEvent(eventId, current => { if ((current.currency || "NGN") !== from) throw Error("The event currency changed. Try again."); found = true; return nextEvent; }); if (!found) throw Error("This event no longer exists."); }
+  catch (problem) { writeStore(before); throw problem; }
+  return snapshot;
+}
+
 /** Replace planning estimates while keeping invoiced or paid records out of destructive changes. */
 export function replaceEventBudgetWithProposal(eventId: string, currency: string, proposalGroups: ProposalGroup[]) {
   if (!proposalGroups.some((group) => group.items.length)) throw new Error("Add priced items to this proposal before using it as the live budget.");
@@ -276,4 +332,13 @@ export function installmentPayments(item: Pick<BudgetItem, "paid" | "budgeted" |
 
 export function budgetDuplicateKey(item: Pick<BudgetItem, "eventId" | "name" | "vendor">, groupName: string) {
   return [item.eventId ?? "general", groupName, item.name, item.vendor].map((value) => value.trim().toLowerCase().replace(/\s+/g, " ")).join("|");
+}
+
+/** Record an agreed vendor booking with one budget-store write. Existing receipts are preserved. */
+export function recordVendorBooking(vendor: SavedVendor, draft: VendorBookingDraft) {
+  const event = getPlannerEventById(draft.eventId);
+  if (!event) throw Error("This event is no longer available.");
+  const current = readStore(), change = vendorBookingChange(vendor, draft, event, current, budgetToday());
+  if (change.store !== current) writeStore(change.store);
+  return change.item;
 }

@@ -4,12 +4,13 @@ const root = path.resolve(__dirname, '..'), ts = require(path.join(root, 'node_m
 const { renderToStaticMarkup } = require(path.join(root, 'node_modules/react-dom/server')), original = Module._load;
 let events = [], replies = [], inquiries = [], readIds = [], profile;
 Module._load = function(id, parent, main) {
+  if (id === 'next/navigation') return { useRouter: () => ({ push() {} }) };
   if (id === 'next/link') return ({ children, ...props }) => React.createElement('a', props, children);
   if (id === 'next/image') return ({ fill, unoptimized, preload, priority, ...props }) => React.createElement('img', props);
   if (id === '@/components/ui/icons') return new Proxy({}, { get: (_, icon) => ({ weight, ...props }) => React.createElement('svg', { ...props, 'data-icon': String(icon) }) });
   if (id === '@/components/planner/profile/profile-editor') return { ProfileEditor: () => null };
-  if (id === '@/lib/planner-business') return { usePlannerProfile: () => profile, usePlannerVerified: () => false, usePlannerInquiries: () => inquiries, savePlannerInquiry() { throw Error('Do not change inquiries'); } };
-  if (id === '@/lib/planner-vendor-replies') return { usePlannerVendorReplies: () => replies, markVendorReplyRead: id => readIds.push(id) };
+  if (id === '@/lib/planner-business') return { ...original.call(this, path.join(root, 'src/lib/planner-business.ts'), parent, main), usePlannerProfile: () => profile, usePlannerVerified: () => false, usePlannerInquiries: () => inquiries, savePlannerInquiry() { throw Error('Do not change inquiries'); } };
+  if (id === '@/lib/planner-vendor-replies') return { usePlannerVendorReplies: () => replies, respondToVendorReply: (reply, kind) => readIds.push([reply.id, kind]) };
   if (id === '@/lib/planner-events') return { ...original.call(this, path.join(root, 'src/lib/planner-events.ts'), parent, main), usePlannerEvents: () => events };
   if (id === '@/lib/planner-budget') return { ...original.call(this, path.join(root, 'src/lib/planner-budget.ts'), parent, main), useBudgetStore: () => ({ items: [], groups: [] }), legacyBudgetItems: () => [] };
   if (id.startsWith('@/')) id = path.join(root, 'src', id.slice(2));
@@ -24,6 +25,9 @@ const { AttentionQueue } = require('../src/components/planner/attention-queue.ts
 const { AttentionActionRow } = require('../src/components/planner/attention-action-row.tsx');
 const { InquiryList } = require('../src/components/planner/inquiry-list.tsx');
 const { AttentionDateFilter } = require('../src/components/planner/attention-date-filter.tsx');
+const { AttentionPagination } = require('../src/components/planner/attention-pagination.tsx');
+const { AttentionPaymentTable } = require('../src/components/planner/attention-payment-table.tsx');
+const { AttentionTaskDialog } = require('../src/components/planner/attention-task-dialog.tsx');
 const { attentionExamples } = require('../src/components/planner/attention-queue-items.ts');
 const { AttentionListDialog, VendorReplyDialog } = require('../src/components/planner/attention-list-dialog.tsx');
 const today = localEventToday(), day = offset => { const date = new Date(`${today}T12:00:00Z`); date.setUTCDate(date.getUTCDate() + offset); return date.toISOString().slice(0, 10); };
@@ -60,9 +64,8 @@ replies = [reply('one', 'a'), reply('two', 'b'), reply('cancelled', 'cancelled')
 async function run() {
   assert.equal(draw().filter(node => node.props.role === 'tab').length, 4); assert.equal(draw().filter(node => node.type === AttentionActionRow).length, 8, 'All tasks are available inside the card');
   const panel = draw().find(node => node.props.role === 'tabpanel');
-  assert(panel.props.className.includes('overflow-y-auto')); assert(panel.props.className.includes('overscroll-contain')); assert.equal(panel.props.tabIndex, 0, 'List can be scrolled with the keyboard');
-  assert(draw().find(node => node.type === 'section').props.className.includes('h-[680px]'), 'Card stays bounded instead of growing with the full list');
-  assert(draw().find(node => node.type === 'section').props.className.includes('min-h-0'), 'Grid content cannot force the card taller than its height');
+  assert(!panel.props.className.includes('overflow-y-auto'), 'Overview uses pages instead of a long internal scrolling box');
+  assert.equal(draw().find(node => node.type === AttentionPagination).props.total, 8);
   assert(!/Showing 4|next four/.test(text(draw())));
   draw().find(n => n.type === AttentionDateFilter).props.onPreset('today');
   assert.equal(draw().filter(n => n.type === AttentionActionRow).length, 2, 'Task date filter uses due dates');
@@ -78,7 +81,7 @@ async function run() {
   draw().find(n => n.type === AttentionDateFilter).props.onPreset('all');
   for (const node of draw().filter(node => node.type === AttentionActionRow)) {
     const html = renderToStaticMarkup(React.createElement(AttentionActionRow, node.props));
-    assert(html.includes('View task')); assert(!html.includes('type="checkbox"')); assert(!html.includes('Mark complete:')); assert(!/>Complete</.test(html));
+    assert(html.includes('Open task:')); assert(html.includes('Assigned to')); assert(!html.includes('View task')); assert(!html.includes('type="checkbox"')); assert(!/>Complete</.test(html));
   }
   draw().find(node => node.props['aria-label'] === 'See all upcoming tasks').props.onClick(); assert.equal(draw().find(node => node.type === AttentionListDialog).props.items.length, 8); draw().find(node => node.type === AttentionListDialog).props.onClose();
   const allTasks = draw().find(node => node.type === AttentionListDialog);
@@ -86,15 +89,16 @@ async function run() {
   assert.equal(dialogRows.length, 8);
   for (const node of dialogRows) {
     const html = renderToStaticMarkup(React.createElement(AttentionActionRow, node.props));
-    assert(!html.includes('type="checkbox"')); assert(!/>Complete</.test(html)); assert(html.includes('View task'));
+    assert(!html.includes('type="checkbox"')); assert(!/>Complete</.test(html)); assert(html.includes('Open task:'));
   }
   draw().find(node => node.props.ariaLabel === 'Filter attention by event').props.onValueChange('a'); assert.equal(draw().find(node => node.type === AttentionListDialog).props.items.length, 6);
   for (const tab of ['payments', 'inquiries', 'vendors', 'tasks']) { draw().find(node => node.props.id === `attention-${tab}`).props.onClick(); assert(draw().some(node => node.type === 'button' && /^See all /.test(node.props['aria-label'] || ''))); }
-  draw().find(node => node.props.id === 'attention-vendors').props.onClick(); const vendorRows = draw().filter(node => node.type === AttentionActionRow); assert.equal(vendorRows.length, 1); assert.equal(vendorRows[0].props.item.id, 'one'); vendorRows[0].props.onOpen(vendorRows[0].props.item); draw().find(node => node.type === VendorReplyDialog).props.onRead(); assert.deepEqual(readIds, ['one']);
+  draw().find(node => node.props.id === 'attention-vendors').props.onClick(); const vendorRows = draw().filter(node => node.type === AttentionActionRow); assert.equal(vendorRows.length, 1); assert.equal(vendorRows[0].props.item.id, 'one'); vendorRows[0].props.onOpen(vendorRows[0].props.item); draw().find(node => node.type === VendorReplyDialog).props.onDecline(); assert.deepEqual(readIds, [['one', 'declined']]);
   draw().find(node => node.props.ariaLabel === 'Filter attention by event').props.onValueChange('all'); assert.equal(draw().filter(node => node.type === AttentionActionRow).length, 2); assert(!draw().some(node => node.type === 'input' && ['date', 'month'].includes(node.props.type)));
   replies = []; const exampleVendorRows = draw().filter(node => node.type === AttentionActionRow); assert.equal(exampleVendorRows.length, 1); assert.equal(exampleVendorRows[0].props.item.vendorReply.vendor, 'Bloomhouse NG'); assert(!/demo|team preview/i.test(text(draw())));
   for (const tab of ['payments', 'inquiries']) {
     draw().find(node => node.props.id === `attention-${tab}`).props.onClick();
+    assert.equal(draw().filter(node => node.type === AttentionActionRow || node.type === AttentionPaymentTable).length, 0, 'No fabricated inquiries or payments in an empty workspace');
     assert(!/sample|demo|examples only|preview only/i.test(text(draw())));
     assert(!draw().some(node => node.type === 'button' && ['Hide items', 'Show items', 'Reset'].includes(text(node))), 'No item-management footer strip');
     for (const item of attentionExamples(today)[tab]) assert(!/sample|demo/i.test(`${item.title} ${item.context} ${item.detail}`));
@@ -102,9 +106,9 @@ async function run() {
   slots = [];
   inquiries = [{ id: 'old-client', name: 'Client', subject: 'Old client inquiry', createdAt: '2020-01-01T09:00:00Z', status: 'open', eventId: 'cancelled' }, { id: 'vendor', name: 'Vendor', senderType: 'vendor', subject: 'Vendor inquiry', createdAt: '2024-01-01T09:00:00Z', status: 'open' }, { id: 'closed', name: 'Closed', subject: 'Closed inquiry', createdAt: '2026-01-01T09:00:00Z', status: 'closed' }];
   const inbox = () => { cursor = 0; return walk(AttentionQueue({ inquiriesOnly: true })); };
-  assert.equal(inbox().find(n => n.type === InquiryList).props.items.length, 2, 'Inbox matches the all-open count regardless of age or event state');
+  assert.equal(inbox().find(n => n.type === InquiryList).props.items.length, 1, 'Client inbox excludes vendor inquiries and keeps old open client inquiries');
   assert.equal(inbox().filter(n => n.props.role === 'tab').length, 0);
-  assert(inbox().find(n => n.type === InquiryList).props.items.some(item => item.context === 'Vendor · Vendor'));
+  assert(!inbox().find(n => n.type === InquiryList).props.items.some(item => item.inquiry.senderType === 'vendor'));
   inquiries = []; assert.equal(inbox().filter(n => n.type === AttentionActionRow).length, 0, 'Do not inject examples into the inbox');
   assert(!inbox().some(n => n.type === 'button' && text(n) === 'Show items'));
   let copied; global.window = { location: { origin: 'https://example.test' }, localStorage: { getItem() { return null; } } }; Object.defineProperty(global, 'navigator', { configurable: true, value: { clipboard: { writeText: async value => { copied = value; } } } });
@@ -114,6 +118,15 @@ async function run() {
   const taskSource = fs.readFileSync(path.join(root, 'src/components/planner/task-workspace.tsx'), 'utf8'); assert(taskSource.includes('initialAction === "add-task"')); assert(taskSource.includes('onActionConsumed'));
   const storage = new Map(); let fail = false; window.localStorage = { getItem: key => storage.get(key) || null, setItem(key, value) { if (fail) throw Error('Storage full'); storage.set(key, value); } }; window.dispatchEvent = () => {};
   const store = require('../src/lib/planner-vendor-replies.ts'); storage.set(store.vendorReplyStorageKey, JSON.stringify([reply('record', 'a'), { id: 'invalid' }])); assert.equal(store.usePlannerVendorReplies().length, 1); const originalData = storage.get(store.vendorReplyStorageKey); fail = true; assert.throws(() => store.markVendorReplyRead('record'), /Storage full/); assert.equal(storage.get(store.vendorReplyStorageKey), originalData); fail = false; store.markVendorReplyRead('record'); assert.equal(store.usePlannerVendorReplies()[0].status, 'read');
-  console.log('PASS: overview quick actions; four attention tabs; date/event-filtered See all lists; cancelled-event isolation; vendor read action; real review averages; profile clipboard failures and immutable source records. Fixtures only.');
+  slots = []; events = [event('many', 47)];
+  assert.equal(draw().filter(n => n.type === AttentionActionRow).length, 10, 'Only ten tasks per page');
+  assert.equal(draw().find(n => n.type === AttentionPagination).props.total, 47);
+  draw().find(n => n.type === AttentionPagination).props.onPage(5);
+  assert.equal(draw().filter(n => n.type === AttentionActionRow).length, 7, 'Last page contains remaining tasks');
+  const taskRow = draw().find(n => n.type === AttentionActionRow); taskRow.props.onOpen(taskRow.props.item);
+  assert.equal(draw().find(n => n.type === AttentionTaskDialog).props.task.id, taskRow.props.item.id, 'Task opens within Overview');
+  draw().find(n => n.type === AttentionDateFilter).props.onPreset('today');
+  assert.equal(draw().find(n => n.type === AttentionPagination).props.page, 1, 'Changing filters resets pagination');
+  console.log('PASS: ten-row task pages, direct task pop-ups, no fabricated inquiries/payments, client-only inbox, date/event filters, vendor decline and profile behavior. Fixtures only.');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

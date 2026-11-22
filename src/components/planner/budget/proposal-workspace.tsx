@@ -11,6 +11,7 @@ import { budgetContext, replaceEventBudgetWithProposal, useBudgetStore, type Bud
 import { updatePlannerEvent, type PlannerEvent } from "@/lib/planner-events";
 import { addProposalGroup, addProposalItem, categoryKey, chooseEventProposal, comparisonRows, currentBudgetColumn, deleteEventProposal, duplicateEventProposal, eventClientTarget, eventProposals, proposalLimitForEvent, saveEventProposal, type BudgetProposal, type ComparisonRow, type ProposalLine } from "@/lib/budget-proposals";
 import { saveProposalAsTemplate } from "@/lib/proposal-saved-templates";
+import { usePlannerTeam } from "@/lib/planner-team";
 import { cn } from "@/lib/utils/cn";
 import { ComparisonAddGroup, ComparisonAddItem } from "./proposal-quick-add";
 import { ProposalEditor } from "./proposal-editor";
@@ -26,6 +27,7 @@ function updateProposalEvent(id: string, change: (event: PlannerEvent) => Planne
 }
 
 export function ProposalWorkspace({ event, onOpenBudget }: { event: PlannerEvent; onOpenBudget: () => void }) {
+  const team = usePlannerTeam(), author = team.find(member => member.isOwner)?.name || "Planner";
   const store = useBudgetStore();
   const currency = event.currency || "NGN";
   const [selectedTab, setSelectedTab] = useState("comparison");
@@ -120,7 +122,7 @@ export function ProposalWorkspace({ event, onOpenBudget }: { event: PlannerEvent
     onEdit: (proposal) => { setEditor({ proposal, fresh: false }); setError(""); },
     onRename: (proposal) => { setRenaming(proposal); setRenameValue(proposal.name); setDialogError(""); },
     onShareToggle: (proposal) => { mutate((latest) => saveEventProposal(latest, { ...proposal, sharedAt: proposal.sharedAt ? undefined : new Date().toISOString() }, proposal.updatedAt), proposal.sharedAt ? "Proposal sharing stopped." : "Proposal sharing status updated."); },
-    onChoose: (proposal) => { mutate((latest) => chooseEventProposal(latest, proposal.id), `${proposal.name} marked as chosen.`); },
+    onChoose: (proposal) => { mutate((latest) => chooseEventProposal(latest, proposal.id, author), `${proposal.name} chosen. A decision is waiting for client confirmation.`); },
     onUseLive: (proposal) => { setUsingLive(proposal); setDialogError(""); },
     onSaveTemplate: (proposal) => { try { saveProposalAsTemplate(proposal); setFeedback(`${proposal.name} saved as a reusable template.`); setError(""); } catch (problem) { setError(problem instanceof Error ? problem.message : "The template couldn’t be saved."); } },
     onDuplicate: (proposal) => { mutate((latest) => duplicateEventProposal(latest, proposal.id), "Proposal duplicated as a new draft."); },

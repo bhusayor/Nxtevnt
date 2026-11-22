@@ -13,7 +13,7 @@ import { addBudgetGroups, budgetGroupNames, type BudgetGroup, type BudgetItem } 
 import { budgetNameKey } from "@/lib/budget-template-plan";
 import { cn } from "@/lib/utils/cn";
 
-export function AddBudgetGroupDialog({ open, onOpenChange, events, targetEventId, currency, existing, existingItems, onAdded }: { open: boolean; onOpenChange: (open: boolean) => void; events: readonly PlannerEvent[]; targetEventId: string | null; currency: string; existing: BudgetGroup[]; existingItems: BudgetItem[]; onAdded: (ids: string[]) => void }) {
+export function AddBudgetGroupDialog({ open, onOpenChange, events, targetEventId, currency: fallbackCurrency, existing, existingItems, onAdded }: { open: boolean; onOpenChange: (open: boolean) => void; events: readonly PlannerEvent[]; targetEventId: string | null; currency: string; existing: BudgetGroup[]; existingItems: BudgetItem[]; onAdded: (ids: string[]) => void }) {
   const [mode, setMode] = useState<"template" | "groups">("template");
   const [selected, setSelected] = useState<string[]>([]);
   const [custom, setCustom] = useState("");
@@ -21,6 +21,7 @@ export function AddBudgetGroupDialog({ open, onOpenChange, events, targetEventId
   const [error, setError] = useState("");
   const currentEventId = targetEventId ?? (eventId || null);
   const event = events.find((entry) => entry.id === currentEventId);
+  const currency = event?.currency || (event ? "NGN" : fallbackCurrency);
   const already = new Set(existing.filter((group) => group.eventId === currentEventId && group.currency === currency).map((group) => budgetNameKey(group.name)));
   const available = budgetGroupNames.filter((name) => !already.has(budgetNameKey(name)));
   const cleanCustom = custom.trim();

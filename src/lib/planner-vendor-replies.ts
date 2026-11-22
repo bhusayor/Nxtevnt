@@ -4,9 +4,12 @@ import { useSyncExternalStore } from "react";
 import type { BudgetAttachment } from "./planner-budget";
 
 export type PlannerVendorReply = {
+  requestId?: string; quotedCurrency?: string;
   id: string; eventId: string; vendor: string; subject: string; message: string; createdAt: string; status: "unread" | "read";
   category?: string; receivedVia?: string; requestedEventDate?: string; requestedService?: string; originalRequest?: string;
   acceptedRequest?: boolean; quotedAmount?: number; attachments?: BudgetAttachment[]; email?: string; phone?: string;
+  decision?: "accepted" | "declined";
+  plannerMessages?: { id: string; body: string; createdAt: string; kind: "accepted" | "declined" | "message" }[];
 };
 export const vendorReplyStorageKey = "nxtevnt.planner.vendor-replies.v1";
 const changed = "nxtevnt:vendor-replies-changed", empty: readonly PlannerVendorReply[] = [];
@@ -24,5 +27,23 @@ export function usePlannerVendorReplies() { return useSyncExternalStore(subscrib
 export function markVendorReplyRead(id: string) {
   const replies = read(); if (!replies.some((item) => item.id === id)) throw Error("This reply is no longer available.");
   window.localStorage.setItem(vendorReplyStorageKey, JSON.stringify(replies.map((item) => item.id === id ? { ...item, status: "read" } : item)));
+  raw = undefined; window.dispatchEvent(new Event(changed));
+}
+
+/** The prototype's vendor workspace reads these messages from the same persisted conversation. */
+export function respondToVendorReply(reply: PlannerVendorReply, kind: "accepted" | "declined" | "message", body: string) {
+  if (!body.trim()) throw Error("Write a message for the vendor.");
+  const replies = read();
+  const current = replies.find(item => item.id === reply.id) ?? reply;
+  if (kind !== "message" && current.decision) {
+    if (current.decision === kind) return;
+    throw Error("This quote already has a decision.");
+  }
+  const next: PlannerVendorReply = {
+    ...current, status: kind === "message" ? current.status : "read",
+    decision: kind === "message" ? current.decision : kind,
+    plannerMessages: [...(current.plannerMessages ?? []), { id: crypto.randomUUID(), body: body.trim(), kind, createdAt: new Date().toISOString() }],
+  };
+  window.localStorage.setItem(vendorReplyStorageKey, JSON.stringify([...replies.filter(item => item.id !== next.id), next]));
   raw = undefined; window.dispatchEvent(new Event(changed));
 }

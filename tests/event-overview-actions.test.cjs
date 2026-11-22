@@ -55,6 +55,11 @@ try {
   assert.deepEqual(getEvents()[0].linkedEventIds, [], 'Draft choices are not written');
   render(EventLinkedEvents, { event: getEvents()[0] }).find(n => n.type === stubs.Button && n.props.children === 'Save links').props.onClick();
   assert.deepEqual(getEvents()[0].linkedEventIds, ['b']);
+  events.updatePlannerEvent('b', e => ({ ...e, image: '/linked-cover.jpg', location: 'Fixture venue', guestCount: '250' }));
+  reset(); nodes = render(EventLinkedEvents, { event: getEvents()[0] });
+  assert(nodes.some(n => n.type === stubs.Image && n.props.src === '/linked-cover.jpg'));
+  assert(text(nodes).includes('days to go') && text(nodes).includes('250 guests') && text(nodes).includes('Fixture venue') && text(nodes).includes('View event'));
+  assert(nodes.some(n => n.props?.['aria-label'] === 'View event: Event b' && n.props.href === '/planner/events/b'));
   reset(); nodes = render(AttentionQuickAction, { item: { id: 'task-1', title: 'Confirm flowers', eventId: 'a', task: getEvents()[0].sections.tasks[0] } });
   assert.equal(nodes.length, 0, 'Attention task rows have no completion quick action');
   assert.equal(getEvents()[0].sections.tasks[0].status, 'blocked', 'Reading attention tasks does not change them');
@@ -91,6 +96,13 @@ try {
   paymentForm = render(EventUpcomingPayments, nextPaymentProps).find(n => n.type === stubs.LogBudgetPayment);
   assert.equal(paymentForm.props.initialAmount, 600);
   assert.equal(budget.useBudgetStore().items[0].paid, 0, 'Browsing payments never records money');
+  const unbooked = { ...scheduled, id: 'unbooked', name: 'Unbooked dated item', vendorStatus: 'sourcing' };
+  assert.equal(dashboardPayments(getEvents(), [unbooked]).length, 2, 'Dated installments are included before booking');
+  assert.equal(dashboardPayments(getEvents(), [{ ...unbooked, installments: [], paymentDate: '2026-03-15' }]).length, 1, 'Single dated payments are included before booking');
+  for (const excluded of [{ ...unbooked, paid: 1000 }, { ...unbooked, status: 'cancelled' }, { ...unbooked, installments: [], paymentDate: '' }, { ...unbooked, installments: [], paymentDate: '2026-02-30' }]) assert.equal(dashboardPayments(getEvents(), [excluded]).length, 0);
+  storage.set(budgetKey, JSON.stringify({ groups: [], items: [unbooked], deletedLegacyIds: [] }));
+  reset(); nodes = render(EventUpcomingPayments, nextPaymentProps);
+  assert(text(nodes).includes('Unbooked dated item') && nodes.filter(n => n.type === 'li').length === 2);
   reset(); assert.equal(AttentionQuickAction({ item: { sample: true, task: { id: 'task-1' } } }), null);
   let opened = 0; reset(); nodes = render(EventMoodboardPreview, { event: makeEvent('empty'), onOpen: () => { opened++; } });
   assert(text(nodes).includes('Mood board')); assert(!text(nodes).includes('Picture the day')); assert(!text(nodes).includes('Venue & inspiration'));
@@ -103,5 +115,29 @@ try {
   nodes.find(n => n.type === 'button' && text(n).includes('View decisions')).props.onClick(); assert.equal(openedDecisions, 1);
   nodes = render(EventOverviewDecisions, { event: makeEvent('empty') }); assert(text(nodes).includes('No decisions yet'));
   assert(nodes.some(n => n.props?.href === '/planner/events/empty?section=decisions'));
+
+  for (const id of ['cap-a', 'cap-b', 'cap-c', 'cap-d', 'cap-e']) events.createPlannerEvent(makeEvent(id), id);
+  events.setPlannerEventLinks('cap-a', ['cap-b', 'cap-c', 'cap-d']);
+  const capacitySnapshot = storage.get(eventKey);
+  assert.throws(() => events.setPlannerEventLinks('cap-a', ['cap-b', 'cap-c', 'cap-d', 'cap-e']), /maximum of 3/);
+  assert.equal(storage.get(eventKey), capacitySnapshot, 'A fourth selection writes neither side');
+  assert.throws(() => events.setPlannerEventLinks('cap-e', ['cap-a']), /already has 3/);
+  assert.equal(storage.get(eventKey), capacitySnapshot, 'Reciprocal links cannot exceed the target capacity');
+  const findEvent = id => getEvents().find(event => event.id === id);
+  reset(); nodes = render(EventLinkedEvents, { event: findEvent('cap-a') });
+  assert(nodes.find(n => n.type === 'ul').props.className.includes('lg:grid-cols-3'));
+  nodes.find(n => n.type === stubs['Dialog.Root']).props.onOpenChange(true);
+  nodes = render(EventLinkedEvents, { event: findEvent('cap-a') });
+  const choices = nodes.filter(n => n.type === 'input' && n.props.type === 'checkbox');
+  assert(choices.filter(n => !n.props.checked).every(n => n.props.disabled));
+  assert(choices.filter(n => n.props.checked).every(n => !n.props.disabled), 'Selected links can always be removed');
+  events.setPlannerEventLinks('cap-a', ['cap-c', 'cap-d']);
+  reset(); nodes = render(EventLinkedEvents, { event: findEvent('cap-a') });
+  assert(nodes.find(n => n.type === 'ul').props.className.includes('lg:grid-cols-2'));
+  events.setPlannerEventLinks('cap-e', ['cap-a']);
+  assert.equal(events.linkedPlannerEvents(findEvent('cap-a'), getEvents()).length, 3);
+  reset(); nodes = render(EventLinkedEvents, { event: findEvent('cap-e') });
+  const singleRow = nodes.find(n => n.type === 'ul');
+  assert(!singleRow.props.className.includes('grid-cols-'), 'A single linked event fills the row');
 } finally { Object.assign(React, originalHooks); Module._load = originalLoad; }
 console.log('PASS: atomic reciprocal event links, separate plans, draft cancellation and storage failure; inline task completion; payment recording entry and remaining balances; no sample writes; Mood board naming and open action. Memory fixtures only.');

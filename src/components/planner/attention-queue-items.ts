@@ -12,6 +12,8 @@ export type AttentionItem = {
   inquiry?: PlannerInquiry; overdue?: boolean; eventId?: string; task?: EventItem;
   vendorReply?: PlannerVendorReply;
   budgetItem?: BudgetItem;
+  paymentAmount?: number;
+  paymentLabel?: string;
   sample?: boolean;
   samplePayment?: { amount: number; currency: string; vendor: string; date: string; eventName: string };
 };

@@ -81,14 +81,18 @@ try {
   assert(text(countdown).includes('36')); assert(text(countdown).includes('days')); assert(countdown.props.className.includes('absolute'));
   assert(walk(coverSection).some(n => n.type === EventCoverEditor));
   const planning = nodes.find(n => n.props?.['aria-labelledby'] === 'planning-at-a-glance');
-  for (const rowName of ['tasks-mood-board', 'decisions-payments']) {
+  for (const rowName of ['tasks-payments']) {
     const row = nodes.find(n => n.props?.['data-overview-row'] === rowName);
     assert(row.props.className.includes('lg:grid-cols-2'), `${rowName} uses two equal-width columns`);
     assert(row.props.className.includes('auto-rows-fr') && row.props.className.includes('items-stretch'), `${rowName} keeps paired cards equal height`);
   }
-  const decisionPaymentRow = nodes.find(n => n.props?.['data-overview-row'] === 'decisions-payments');
-  assert.equal(decisionPaymentRow.props.children[0].type, stubs.EventOverviewDecisions);
-  assert.equal(decisionPaymentRow.props.children[1].type, stubs.EventUpcomingPayments);
+  const taskPaymentRow = nodes.find(n => n.props?.['data-overview-row'] === 'tasks-payments');
+  assert.equal(taskPaymentRow.props.children[0].type, 'section');
+  assert.equal(taskPaymentRow.props.children[1].type, stubs.EventUpcomingPayments);
+  assert(!nodes.some(n => n.type === stubs.EventOverviewDecisions), 'Decisions list is removed from the overview');
+  const topLevel = nodes[0].props.children;
+  assert(topLevel.indexOf(taskPaymentRow) < topLevel.findIndex(n => n?.type === stubs.EventMoodboardPreview), 'Full-width mood board follows tasks and payments');
+  assert(walk(coverSection).some(n => n.type === stubs.EventPlanningFee && n.props.event === event), 'Planning fee shares the event record beside client details');
   const planningNodes = walk(planning);
   assert.equal(planningNodes.filter(n => n.type === stubs.OverviewMetricCard).length, 4);
   assert.deepEqual(planningNodes.filter(n => n.type === stubs.OverviewMetricCard).map(n => [n.props.label, n.props.href]), [

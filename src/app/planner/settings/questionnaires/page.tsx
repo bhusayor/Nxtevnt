@@ -1,8 +1,2 @@
-import type { Metadata } from "next";
-import { QuestionnaireSettings } from "@/components/planner/questionnaire-settings";
-
-export const metadata: Metadata = { title: "Questionnaire templates" };
-
-export default function QuestionnaireSettingsPage() {
-  return <QuestionnaireSettings />;
-}
+import { redirect } from "next/navigation";
+export default function Page() { redirect("/planner/templates?tab=questionnaires"); }

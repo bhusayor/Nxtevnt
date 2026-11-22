@@ -14,12 +14,12 @@ export function PlannerOverview() {
   const events = usePlannerEvents();
   const ready = useBrowserReady();
   return <div className="w-full min-w-0 space-y-6 lg:space-y-7">
-    <OverviewHeader showCreateAction={ready && events.length > 0} isEmpty={ready && events.length === 0} />
+    <OverviewHeader showCreateAction={ready} isEmpty={ready && events.length === 0} />
     {!ready ? <div className="h-72 animate-pulse rounded-xl bg-white" aria-label="Loading your workspace" /> : <>
       <VerificationPrompt />
       <WorkSnapshot />
       {events.length ? <UpcomingEvents /> : <EmptyPlannerOverview showSummary={false} />}
-      <div className="grid min-w-0 items-stretch gap-6 xl:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_360px]"><AttentionQueue /><PlannerProfileCard /></div>
+      <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_360px]"><AttentionQueue /><div className="min-w-0 xl:sticky xl:top-6"><PlannerProfileCard /></div></div>
       <EventLineup />
     </>}
   </div>;

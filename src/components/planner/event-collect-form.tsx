@@ -1,5 +1,9 @@
 "use client";
 
+import Image from "next/image";
+import { collectBranding } from "@/lib/guest-collect-forms";
+import { prepareEventImage } from "@/lib/event-images";
+import { Switch } from "@/components/ui/switch";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Pencil, Plus, Send, Smartphone, Trash2 } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
@@ -10,17 +14,27 @@ import type { GuestQuestion, GuestWorkspaceData } from "@/lib/event-guests";
 
 type Props = {
   event: PlannerEvent;
+  formId?: string;
   data: GuestWorkspaceData;
   save: (recipe: (current: GuestWorkspaceData) => GuestWorkspaceData) => void;
 };
 
 const questionTypes: GuestQuestion["type"][] = ["Short answer", "Long answer", "Yes or no"];
 
-export function EventCollectForm({ event, data, save }: Props) {
+export function EventCollectForm({ event, data, save, formId }: Props) {
   const { collector, questions } = data;
   const sections = collector.sections;
   const firstSectionId = sections[0]?.id;
   const [shareOpen, setShareOpen] = useState(false);
+  const [brandError, setBrandError] = useState("");
+  const branding = collectBranding(collector);
+  const savedBranding = { ...branding, color: collector.branding?.color || branding.color };
+  async function uploadLogo(file?: File) {
+    if (!file) return;
+    setBrandError("");
+    try { if (file.size > 2 * 1024 * 1024) throw Error("Choose a logo smaller than 2 MB."); const logo = await prepareEventImage(file, 130000); save(current => ({ ...current, collector: { ...current.collector, branding: { ...collectBranding(current.collector), logo } } })); }
+    catch (problem) { setBrandError(problem instanceof Error ? problem.message : "Could not save the logo."); }
+  }
 
   function borrowRsvpQuestions() {
     save((current) => {
@@ -90,6 +104,7 @@ export function EventCollectForm({ event, data, save }: Props) {
       <div className="flex flex-wrap items-center gap-2"><Button size="sm" variant="outline" onClick={() => patchCollector({ closed: !collector.closed })}>{collector.closed ? "Reopen form" : "Close form"}</Button><Button size="sm" leadingIcon={<Send className="size-3.5" />} onClick={() => setShareOpen(true)}>Share collector</Button></div>
     </div>
 
+    <section className="rounded-xl border border-border-subtle bg-white p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><h4 className="text-sm font-semibold">Form appearance</h4><p className="mt-1 text-xs text-text-secondary">A logo and a touch of colour, with a live preview below.</p></div><Switch label="Match guest website theme" checked={branding.matchWebsite} onCheckedChange={matchWebsite => patchCollector({ branding: { ...savedBranding, matchWebsite } })} /></div><div className="mt-4 flex flex-wrap items-center gap-4">{branding.logo && <Image unoptimized src={branding.logo} alt="Form logo" width={48} height={48} className="size-12 rounded-lg border border-border-subtle object-contain p-1" />}<label className="inline-flex cursor-pointer items-center rounded-lg border border-border-default px-3 py-2 text-xs font-semibold hover:bg-background-subtle">{branding.logo ? "Replace logo" : "Upload logo"}<input type="file" aria-label="Upload Collect logo" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={e => { void uploadLogo(e.target.files?.[0]); e.target.value = ""; }} /></label>{branding.logo && <button type="button" onClick={() => patchCollector({ branding: { ...savedBranding, logo: "" } })} className="text-xs font-medium text-error">Remove logo</button>}<label className="flex items-center gap-2 text-xs font-medium"><input aria-label="Collect colour" type="color" value={branding.color} disabled={branding.matchWebsite} onChange={e => patchCollector({ branding: { ...branding, color: e.target.value } })} className="size-8 cursor-pointer rounded border border-border-default disabled:opacity-50" />{branding.matchWebsite ? "Website theme" : "Brand colour"}</label><span className="text-[11px] text-text-tertiary">JPG, PNG or WebP · up to 2 MB</span></div>{brandError && <p role="alert" className="mt-2 text-xs text-error">{brandError}</p>}</section>
     <div className="grid gap-3 sm:grid-cols-[180px_minmax(0,1fr)]">
       <label className="block text-xs font-semibold text-text-primary">Closes on
         <input type="date" value={collector.closesOn} onChange={(event) => patchCollector({ closesOn: event.target.value })} className="mt-1 block h-9 w-full rounded-lg border border-border-default bg-white px-3 text-xs font-normal text-text-primary outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/10" />
@@ -151,7 +166,7 @@ export function EventCollectForm({ event, data, save }: Props) {
       <aside className="min-w-0 lg:sticky lg:top-5 lg:self-start">
         <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-text-secondary"><Smartphone className="size-3.5" />Guest phone preview</p>
         <div className="flex max-h-[min(580px,calc(100dvh-5rem))] flex-col overflow-hidden rounded-[1.5rem] border-[4px] border-[#e1e7e5] bg-white shadow-[0_8px_24px_rgba(27,55,40,0.06)]">
-          <div className="bg-[#edf3ef] px-4 py-4"><p className="text-[11px] font-bold tracking-wider text-brand-primary">NXTEVNT</p><h5 className="mt-2 text-base font-semibold leading-snug">{event.name}</h5>{collector.hostLine && <p className="mt-2 text-xs leading-5 text-text-secondary">{collector.hostLine}</p>}</div>
+          <div className="px-4 py-4" style={{ backgroundColor: `${branding.color}10`, borderTop: `4px solid ${branding.color}` }}>{branding.logo ? <Image unoptimized src={branding.logo} alt="Form logo" width={48} height={48} className="size-12 object-contain" /> : <p className="text-[11px] font-bold tracking-wider" style={{ color: branding.color }}>NXTEVNT</p>}<h5 className="mt-2 text-base font-semibold leading-snug">{event.name}</h5>{collector.hostLine && <p className="mt-2 text-xs leading-5 text-text-secondary">{collector.hostLine}</p>}</div>
           <div className="min-h-0 space-y-5 overflow-y-auto px-4 py-4">
             {sections.map((section, index) => {
               const sectionQuestions = questions.filter((question) => (question.sectionId ?? firstSectionId) === section.id);
@@ -161,6 +176,6 @@ export function EventCollectForm({ event, data, save }: Props) {
         </div>
       </aside>
     </div>
-    <EventFormShareDialog event={event} kind="collect" open={shareOpen} onOpenChange={setShareOpen} />
+    <EventFormShareDialog event={event} kind="collect" formId={formId} open={shareOpen} onOpenChange={setShareOpen} />
   </div>;
 }

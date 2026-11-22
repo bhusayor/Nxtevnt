@@ -8,7 +8,7 @@ import { Pencil, X } from "@/components/ui/icons";
 import { CoverPicker } from "@/components/planner/cover-picker";
 import { EventTimeZonePicker } from "@/components/planner/event-date-time-fields";
 import { Button } from "@/components/ui/button";
-import { budgetContext, currencies, formatBudgetMoney, repriceBudgetGuestItems, useBudgetStore } from "@/lib/planner-budget";
+import { budgetContext, formatBudgetMoney, repriceBudgetGuestItems, useBudgetStore } from "@/lib/planner-budget";
 import { perGuestItemCount, repriceProposalGuestItems } from "@/lib/event-guest-pricing";
 import { addPlannerClient, usePlannerClients } from "@/lib/planner-clients";
 import { Input } from "@/components/ui/input";
@@ -116,7 +116,7 @@ export function EventDetailsEditor({ event, className, open: controlledOpen, onO
         <Input label="Event name" required value={details.name} onChange={(change) => setField("name", change.target.value)} />
         <div className="grid gap-5 sm:grid-cols-2"><Select label="Event type" options={eventTypes} value={knownTypes.includes(details.type) ? details.type : "Other event"} onValueChange={(value) => setField("type", value)} required /><Input label="Event date" type="date" required value={details.date} onChange={(change) => setField("date", change.target.value)} /></div>
         {(details.type === "Other event" || !knownTypes.includes(details.type)) && <Input label="What kind of event?" placeholder="e.g. Product launch" required value={otherType} onChange={(change) => setOtherType(change.target.value)} />}
-        <div className="grid gap-5 sm:grid-cols-2"><Input label="City" optional placeholder="e.g. Lagos" value={details.city || ""} onChange={(change) => setField("city", change.target.value)} /><Select label="Event currency" options={currencies.map((currency) => ({ label: currency.label, value: currency.code }))} value={details.currency || "NGN"} onValueChange={(value) => setField("currency", value)} /></div>
+        <div className="grid gap-5 sm:grid-cols-2"><Input label="City" optional placeholder="e.g. Lagos" value={details.city || ""} onChange={(change) => setField("city", change.target.value)} /><div><p className="type-label">Event currency</p><div className="mt-2 flex min-h-10 items-center justify-between gap-3 rounded-lg border border-border-subtle bg-[#f4f6f4] px-3 text-sm"><span className="font-semibold">{currency}</span><Link href={budgetHref} className="text-xs font-semibold text-brand-primary hover:underline">Change in Budget</Link></div></div></div>
         <Input label="Venue" optional placeholder="Where is it happening?" value={details.location} onChange={(change) => setField("location", change.target.value)} />
         <div className="grid gap-5 sm:grid-cols-2"><Input label="Start time" type="time" optional value={details.startTime} onChange={(change) => setField("startTime", change.target.value)} /><Input label="End time" type="time" optional value={details.endTime} onChange={(change) => setField("endTime", change.target.value)} /></div>
         <EventTimeZonePicker id="edit-event-time-zone" value={details.timeZone || "Africa/Lagos"} onChange={(value) => setField("timeZone", value)} />

@@ -31,6 +31,8 @@ type SelectProps = {
   onValueChange?: (value: string) => void;
   options: SelectOption[];
   className?: string;
+  contentClassName?: string;
+  indicatorPosition?: "start" | "end";
 };
 
 export function Select({
@@ -51,6 +53,8 @@ export function Select({
   onValueChange,
   options,
   className,
+  contentClassName,
+  indicatorPosition = "end",
 }: SelectProps) {
   const generatedId = useId();
   const selectId = id ?? generatedId;
@@ -97,7 +101,7 @@ export function Select({
           <SelectPrimitive.Content
             position="popper"
             sideOffset={6}
-            className="z-50 max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-[var(--radius-md)] border border-border-default bg-surface p-1 shadow-[var(--shadow-md)]"
+            className={cn("z-[90] max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-[var(--radius-md)] border border-border-default bg-surface p-1 shadow-[var(--shadow-md)]", contentClassName)}
           >
             <SelectPrimitive.Viewport>
               {options.map((option) => (
@@ -105,10 +109,10 @@ export function Select({
                   key={option.value}
                   value={option.value}
                   disabled={option.disabled}
-                  className="relative flex cursor-default select-none items-center rounded-[var(--radius-sm)] py-2 pr-8 pl-3 text-sm text-text-primary outline-none data-[disabled]:pointer-events-none data-[highlighted]:bg-surface-selected data-[disabled]:text-text-disabled"
+                  className={cn("relative flex cursor-default select-none items-center rounded-[var(--radius-sm)] py-2 text-sm text-text-primary outline-none data-[disabled]:pointer-events-none data-[highlighted]:bg-surface-selected data-[disabled]:text-text-disabled", indicatorPosition === "start" ? "pr-3 pl-8 data-[state=checked]:bg-[#ebecef]" : "pr-8 pl-3")}
                 >
                   <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
-                  <SelectPrimitive.ItemIndicator className="absolute right-2.5 text-brand-primary">
+                  <SelectPrimitive.ItemIndicator className={cn("absolute", indicatorPosition === "start" ? "left-2.5 text-text-primary" : "right-2.5 text-brand-primary")}>
                     <Check aria-hidden="true" className="size-4" />
                   </SelectPrimitive.ItemIndicator>
                 </SelectPrimitive.Item>

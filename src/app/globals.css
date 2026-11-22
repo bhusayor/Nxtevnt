@@ -33,6 +33,21 @@ body, .app-canvas {
 
 .otp-digit-filled { animation: otp-pop 220ms var(--ease-emphasized); }
 
+@keyframes create-event-flow {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+.create-event-live,
+.create-event-live:hover {
+  background-image: linear-gradient(115deg, #174a37, #4b8268, #256449, #153e30);
+  background-size: 300% 300%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .create-event-live { animation: create-event-flow 6s ease-in-out infinite; }
+}
+
 @keyframes metric-card-enter {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }

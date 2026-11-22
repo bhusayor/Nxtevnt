@@ -4,10 +4,11 @@ const React = require('react'), { renderToStaticMarkup } = require('react-dom/se
 let slots = [], cursor = 0, inquiries = [], saved = [], failSave = false, resolved = [];
 const stubs = {}, stub = name => stubs[name] ||= ({ children, open, ...props }) => React.createElement('div', { 'data-component':name }, children);
 Module._load = function(id, parent, main) {
+  if (id === 'next/navigation') return { useRouter: () => ({ push() {} }) };
   if (id === '@radix-ui/react-dialog') return new Proxy({}, { get: (_, name) => stub(`Dialog.${name}`) });
   if (id === 'next/link') return ({ children, ...props }) => React.createElement('a', props, children);
   if (id === '@/components/ui/icons') return new Proxy({}, { get: () => ({ weight, ...props }) => React.createElement('svg', props) });
-  if (id === '@/lib/planner-business') return { usePlannerInquiries: () => inquiries, savePlannerInquiry: value => { if (failSave) throw Error('Storage unavailable'); saved.push(value); }, resolvePlannerInquiry: id => { if (failSave) throw Error('Storage unavailable'); resolved.push(id); inquiries = inquiries.map(i => i.id === id ? {...i, status:'closed'} : i); } };
+  if (id === '@/lib/planner-business') return { ...original.call(this, path.join(root, 'src/lib/planner-business.ts'), parent, main), usePlannerInquiries: () => inquiries, savePlannerInquiry: value => { if (failSave) throw Error('Storage unavailable'); saved.push(value); }, resolvePlannerInquiry: id => { if (failSave) throw Error('Storage unavailable'); resolved.push(id); inquiries = inquiries.map(i => i.id === id ? {...i, status:'closed'} : i); } };
   if (id === '@/lib/planner-events') return {...original.call(this, path.join(root,'src/lib/planner-events.ts'), parent, main), usePlannerEvents: () => []};
   if (id === '@/lib/planner-budget') return {...original.call(this, path.join(root,'src/lib/planner-budget.ts'), parent, main), useBudgetStore: () => ({items:[],groups:[]}), legacyBudgetItems: () => []};
   if (id === '@/lib/planner-vendor-replies') return {usePlannerVendorReplies: () => [], markVendorReplyRead() { throw Error('Not an inquiry'); }};
@@ -41,7 +42,7 @@ const prepared=details.prepareInquiryDetails(base); assert.equal(prepared.locati
 for(const change of [{eventDate:'2099-02-30'},{guestCount:'2.5'},{guestCount:'-1'},{budgetMin:'Infinity'},{budgetMax:'1'},{phone:'12345'},{currency:'INVALID'}]) assert.throws(()=>details.prepareInquiryDetails({...base,...change}));
 assert.equal(details.prepareInquiryDetails({...base,eventDate:'',location:'',phone:'',guestCount:'',budgetMin:'',budgetMax:'',services:[]}).guestCount,undefined);
 let opened=0; const row=InquiryRow({inquiry,onOpen:()=>opened++}); assert.equal(row.type,'article'); assert.equal(row.props.onClick,undefined); const rowAction=row.props.children[1].props.children[0].props.children[1]; rowAction.props.onClick(); assert.equal(opened,1);
-const rowHtml=renderToStaticMarkup(row); for(const value of [facts.eventType,facts.eventDate,facts.location]) assert(rowHtml.includes(value)); assert(rowHtml.startsWith('<article')); assert.equal((rowHtml.match(/<button/g)||[]).length,1); assert(!rowHtml.includes('Expected guests')); assert(!rowHtml.includes('Received '));
+const rowHtml=renderToStaticMarkup(row); for(const value of [facts.eventType,facts.eventDate,facts.location,facts.guests,`Received ${facts.received}`]) assert(rowHtml.includes(value)); assert(rowHtml.startsWith('<article')); assert.equal((rowHtml.match(/<button/g)||[]).length,1);
 const dialogProps={inquiry,error:'',onClose(){},onResolve(){}};
 const html=renderToStaticMarkup(React.createElement(InquiryDetailDialog,dialogProps));
 for(const value of [inquiry.name,facts.eventDate,facts.location,facts.guests,'Preferred by client · not yet agreed','NXTEVNT profile','₦25,000,000 – ₦30,000,000','For the whole event, not just your planning fee.','Full planning','Mark resolved','Reply by email','WhatsApp','Your reply','Save reply draft']) assert(html.includes(value),value);
@@ -66,7 +67,7 @@ assert.equal(draftMemory.get('nxtevnt.planner.inquiry-reply.fixture'),'Thanks, N
 assert(replyDialog().some(n=>n.type==='a'&&n.props.href?.includes('body=Thanks%2C%20Ngozi.')),'Email action carries the typed reply without sending it');
 slots=[]; delete global.window;
 const item={id:inquiry.id,title:inquiry.subject,context:inquiry.name,detail:'Received today',inquiry};
-const actionRowHtml=renderToStaticMarkup(React.createElement(AttentionActionRow,{item,tab:'inquiries',onOpen(){}})); assert(actionRowHtml.includes('View and respond'), 'Inquiry row shows the action text'); assert(!actionRowHtml.includes('Expected guests')); assert(!actionRowHtml.includes('Received '));
+const actionRowHtml=renderToStaticMarkup(React.createElement(AttentionActionRow,{item,tab:'inquiries',onOpen(){}})); assert(actionRowHtml.includes('View and respond'), 'Inquiry row shows the action text'); assert(actionRowHtml.includes(facts.guests)); assert(actionRowHtml.includes(`Received ${facts.received}`));
 assert(renderToStaticMarkup(React.createElement(AttentionActionRow,{item:{id:'reply',title:'Floral quote',context:'Bloomhouse NG',detail:'Received today'},tab:'vendors',onOpen(){}})).includes('View and respond'), 'Vendor reply uses the same action text');
 let nodes=draw(InquiryList,{items:[item],onOpen:()=>opened++}); assert(nodes.some(n=>n.type==='table'), 'Table is the default full-list view'); nodes.find(n=>n.type==='button'&&text(n).trim()==='Table').props.onClick(); nodes=draw(InquiryList,{items:[item],onOpen:()=>opened++});
 const table=renderToStaticMarkup(nodes.find(n=>n.type==='table')); for(const value of [facts.received,facts.eventType,facts.eventDate,facts.location,facts.guests]) assert(table.includes(value)); assert(table.includes('Preferred event date'));

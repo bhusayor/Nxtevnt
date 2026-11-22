@@ -48,6 +48,17 @@ const record = { id: 'manual', storageId: 'event-file:manual', folderId: 'system
 (async () => {
   try {
     assert.deepEqual(systemFileFolders.map(folder => folder.name), ['Moodboard images', 'Event pictures', 'Receipts', 'Budget attachments', 'Invoices']);
+    seed();
+    assert(button(draw(), 'List folder view').props['aria-pressed'], 'Folders default to list view');
+    assert(text(draw()).includes('Last updated')); assert(text(draw()).includes('Size'));
+    button(draw(), 'Cards folder view').props.onClick(); assert(button(draw(), 'Cards folder view').props['aria-pressed']);
+    button(draw(), 'List folder view').props.onClick(); assert(button(draw(), 'List folder view').props['aria-pressed']);
+    const { folderStorageSummary } = require('../src/lib/event-folder-storage.ts');
+    const usageFixture = { files: [{ size: 1024, location: { kind: 'document', value: 'doc' } }, { location: { kind: 'image', value: 'data:image/png;base64,YWJj' } }, { location: { kind: 'image', value: 'nxtevnt-moodboard:measured' } }, { location: { kind: 'link', value: 'https://example.test' } }] };
+    const measured = folderStorageSummary(usageFixture, new Map([['nxtevnt-moodboard:measured', 2048]]));
+    assert.equal(measured.bytes, 3075); assert.equal(measured.unknown, 0);
+    assert.equal(folderStorageSummary(usageFixture).unknown, 1, 'Unknown local payloads are reported, not silently counted as zero');
+    assert.equal(folderStorageSummary({ files: [] }).label, '0 B');
     const snapshot = JSON.stringify(fixture);
     budgetItems = [{ id: 'b', eventId: 'e', name: 'Catering', createdAt: '2026-09-01', attachments: [{ id: 'doc', name: 'contract.pdf', type: 'application/pdf', size: 2048, sourceUrl: '/quotes/contract.pdf' }, { id: 'inv', name: 'invoice.pdf', category: 'invoice', type: 'application/pdf', size: 4096 }], payments: [{ id: 'p', createdAt: '2026-10-15', receipt: { id: 'receipt', name: 'receipt.png', type: 'image/png', size: 512 } }] }, { id: 'private', eventId: 'other', name: 'Other event', attachments: [{ id: 'private', name: 'private.pdf' }] }];
     const folders = eventFileFolders(fixture, budgetItems), folder = id => folders.find(entry => entry.id === id);

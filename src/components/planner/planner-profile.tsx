@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { ArrowUpRight, Building2, Check, Copy, Globe2, Instagram, MapPin, Star } from "@/components/ui/icons";
 import { VerificationBadge } from "@/components/ui/verification-badge";
 import { usePlannerProfile, usePlannerVerified } from "@/lib/planner-business";
@@ -15,13 +15,13 @@ export { ProfileEditor as PlannerProfilePage } from "./profile/profile-editor";
 export function PlannerProfileCard() {
   const profile = usePlannerProfile();
   const verified = usePlannerVerified();
-  const [copied, setCopied] = useState(false), [copyError, setCopyError] = useState("");
-  const slugRef = useRef(profile.slug); slugRef.current = profile.slug;
-  useEffect(() => { setCopied(false); setCopyError(""); }, [profile.slug]);
+  const [copyResult, setCopyResult] = useState<{ slug: string; error?: string } | null>(null);
+  const copied = copyResult?.slug === profile.slug && !copyResult.error;
+  const copyError = copyResult?.slug === profile.slug ? copyResult.error : undefined;
   const reviews = profile.reviews.filter((review) => Number.isFinite(review.rating) && review.rating >= 1 && review.rating <= 5);
   const rating = reviews.length ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length : null;
-  async function copyProfile() { if (!profile.slug) return; const slug = profile.slug; try { await navigator.clipboard.writeText(`${window.location.origin}/planners/${encodeURIComponent(slug)}`); if (slugRef.current === slug) { setCopied(true); setCopyError(""); } } catch { if (slugRef.current === slug) setCopyError("Copy is unavailable. Open your profile to select and copy the link."); } }
-  return <section className="flex min-h-[680px] min-w-0 flex-col overflow-hidden rounded-2xl border border-[#e0e7df] bg-white" aria-label="Planner business profile">
+  async function copyProfile() { if (!profile.slug) return; const slug = profile.slug; try { await navigator.clipboard.writeText(`${window.location.origin}/planners/${encodeURIComponent(slug)}`); setCopyResult({ slug }); } catch { setCopyResult({ slug, error: "Copy is unavailable. Open your profile to select and copy the link." }); } }
+  return <section className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#e0e7df] bg-white" aria-label="Planner business profile">
     <div className="relative h-36 shrink-0 bg-[#dce7cf]">{profile.banner && <Image src={profile.banner} alt={`${profile.brand} banner`} fill unoptimized sizes="(min-width: 1280px) 360px, 100vw" className="object-cover" />}<div className="absolute inset-0 bg-linear-to-b from-black/30 via-transparent to-black/15" aria-hidden="true" /><span className="absolute left-5 top-5 text-xs font-semibold uppercase tracking-[.13em] text-white">Your planner profile</span></div>
     <div className="flex min-h-0 flex-1 flex-col px-5 pb-5"><div className="relative z-10 -mt-10 mb-2 size-20 shrink-0 overflow-hidden rounded-2xl border-4 border-white bg-[#345d49] text-2xl font-semibold text-white shadow-sm">{profile.logo ? <Image src={profile.logo} alt={`${profile.brand} logo`} fill unoptimized sizes="80px" className="bg-white object-contain" /> : <span className="flex size-full items-center justify-center">{profile.brand ? profile.brand.split(/\s+/).filter((word) => /^[a-z]/i.test(word)).slice(0, 2).map((word) => word[0]).join("").toUpperCase() : <Building2 className="size-8" aria-hidden="true" />}</span>}</div>
       <div className="flex items-center gap-1.5"><h2 className="min-w-0 truncate text-lg font-semibold tracking-tight" title={profile.brand}>{profile.brand || "Your planning brand"}</h2>{verified && <VerificationBadge />}</div>

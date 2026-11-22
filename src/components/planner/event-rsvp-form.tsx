@@ -11,13 +11,14 @@ import type { GuestWorkspaceData, RsvpForm, RsvpFormQuestion } from "@/lib/event
 
 type Props = {
   event: PlannerEvent;
+  onCollect?: () => void;
   data: GuestWorkspaceData;
   save: (recipe: (current: GuestWorkspaceData) => GuestWorkspaceData) => void;
 };
 
 const questionTypes: RsvpFormQuestion["type"][] = ["Short answer", "Long answer", "Yes or no", "Number"];
 
-export function EventRsvpForm({ event, data, save }: Props) {
+export function EventRsvpForm({ event, data, save, onCollect }: Props) {
   const [shareOpen, setShareOpen] = useState(false);
   const form = data.rsvpForm;
   const patchForm = (recipe: (current: RsvpForm) => RsvpForm) =>
@@ -56,25 +57,7 @@ export function EventRsvpForm({ event, data, save }: Props) {
   }
 
   return <div className="space-y-4">
-    <section className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-xl border border-[#dce7df] bg-[#f7faf8] px-4 py-3">
-      <div className="min-w-0 flex-1">
-        <h4 className="text-sm font-semibold text-text-primary">Who can RSVP?</h4>
-        <p className="mt-0.5 text-xs leading-5 text-text-secondary">{form.allowSelfAdded ? "Anyone with the link can respond. New guests wait for your approval." : "Only people already on your guest list can respond."}</p>
-      </div>
-      <div className="flex shrink-0 items-center gap-3">
-        <span className="text-xs font-medium text-text-primary">Allow new guests</span>
-        <button
-          type="button"
-          role="switch"
-          aria-label="Allow new guests to RSVP"
-          aria-checked={form.allowSelfAdded}
-          onClick={() => patchForm((current) => ({ ...current, allowSelfAdded: !current.allowSelfAdded }))}
-          className={cn("relative h-6 w-11 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary", form.allowSelfAdded ? "bg-brand-primary" : "bg-[#dfe5e4]")}
-        >
-          <span className={cn("absolute left-0.5 top-0.5 size-5 rounded-full bg-white shadow-sm transition-transform", form.allowSelfAdded && "translate-x-5")} />
-        </button>
-      </div>
-    </section>
+    <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#dce7df] bg-[#f7faf8] px-4 py-3"><div><h4 className="text-sm font-semibold">For invited guests</h4><p className="mt-1 text-xs text-text-secondary">Only people already on your guest list can RSVP.</p></div><p className="text-xs text-text-secondary">Need a public form? <button type="button" onClick={onCollect} className="font-semibold text-brand-primary underline">Use Collect</button></p></section>
 
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_290px]">
       <section className="min-w-0 space-y-4">
@@ -137,6 +120,6 @@ export function EventRsvpForm({ event, data, save }: Props) {
         </div>
       </aside>
     </div>
-    <EventFormShareDialog event={event} kind="rsvp" open={shareOpen} onOpenChange={setShareOpen} />
+    <EventFormShareDialog event={event} kind="rsvp" onCollect={onCollect} open={shareOpen} onOpenChange={setShareOpen} />
   </div>;
 }
