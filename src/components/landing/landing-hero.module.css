@@ -1,0 +1,167 @@
+.hero {
+  --hero-paper: #101d18;
+  --hero-ink: #fcf8ee;
+  --hero-accent: #efc88f;
+  --hero-muted: #f1eee4;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  min-height: clamp(620px, 91svh, 900px);
+  grid-template-areas: "stage";
+  background: var(--hero-paper);
+  color: var(--hero-ink);
+  overflow: hidden;
+}
+
+.media {
+  position: relative;
+  grid-area: stage;
+  align-self: stretch;
+  background: var(--hero-paper);
+  overflow: hidden;
+}
+
+.video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 38%;
+}
+
+.media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #0b181342, #0b181302 23%, #0b18131c 34%, #0b1813aa 62%, #0b1813ed 100%);
+  pointer-events: none;
+}
+
+.inner {
+  z-index: 1;
+  grid-area: stage;
+  align-self: end;
+  width: min(1120px, calc(100% - clamp(40px, 10vw, 144px)));
+  margin-inline: auto;
+  padding: 116px 0 clamp(50px, 8.5svh, 88px);
+  pointer-events: none;
+}
+
+.copy { width: fit-content; max-width: 100%; pointer-events: auto; }
+.headline {
+  display: block;
+  font-size: clamp(52px, 6.1vw, 96px);
+  text-shadow: 0 2px 24px #08161152;
+  line-height: .99;
+  letter-spacing: -.07em;
+  font-weight: 620;
+}
+
+.word {
+  display: block;
+  height: 1.13em;
+  margin-top: .035em;
+  padding-bottom: .12em;
+  overflow: hidden;
+  color: var(--hero-accent);
+}
+
+.word > span { display: block; }
+
+.copy > p {
+  max-width: 29ch;
+  margin-top: 14px;
+  color: var(--hero-muted);
+  font-size: clamp(17px, 1.5vw, 21px);
+  line-height: 1.52;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 26px;
+}
+
+.actions .primary, .secondary {
+  min-height: 49px;
+  border-radius: 30px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.actions .primary {
+  border-color: #f6ead8;
+  background: #f6ead8;
+  color: #1a3328;
+}
+.actions .primary:is(:hover, :focus-visible) { background: #fff5e7; border-color: #fff5e7; }
+.actions .primary::before { background: #e7d6bc; }
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 20px;
+  color: var(--hero-ink);
+  border: 1px solid #fff7e378;
+  background: #12241c5c;
+  transition: background .2s, border-color .2s;
+}
+
+.secondary:is(:hover, :focus-visible) { background: #254337; border-color: var(--hero-ink); }
+.hero :is(a, button):focus-visible { outline: 2px solid var(--hero-accent); outline-offset: 4px; }
+
+.motionControl {
+  position: absolute;
+  z-index: 2;
+  right: clamp(16px, 3.4vw, 54px);
+  bottom: clamp(16px, 3vw, 42px);
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid #ffffff75;
+  border-radius: 50%;
+  color: #fff;
+  background: #12241dcc;
+  cursor: pointer;
+}
+
+.motionControl:hover { background: #14241a; }
+.motionControl svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .word > span[data-changed=true] { animation: word-in .42s cubic-bezier(.16,.7,.27,1) both; }
+  @keyframes word-in {
+    from { transform: translateY(.38em); opacity: .16; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+}
+
+@media (max-width: 760px) {
+  .hero {
+    min-height: 0;
+    grid-template-areas: "stage" "film";
+  }
+
+  .inner { width: calc(100% - 40px); padding: 107px 0 24px; }
+  .headline { font-size: clamp(40px, 11.2vw, 68px); letter-spacing: -.065em; text-shadow: none; }
+  .copy > p { margin-top: 5px; }
+  .actions { margin-top: 19px; }
+  .actions .primary, .secondary { min-height: 46px; font-size: 13px; }
+  .secondary { padding-inline: 14px; }
+  .media {
+    grid-area: film;
+    aspect-ratio: 1.3;
+    max-height: 350px;
+    margin: 0 14px 14px;
+    border: 1px solid #fff6df30;
+    border-radius: 14px;
+  }
+  .video { object-position: 56% 47%; }
+  .media::after { content: none; }
+  .motionControl { right: 25px; bottom: 25px; }
+}

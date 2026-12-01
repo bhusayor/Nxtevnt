@@ -19,6 +19,7 @@ type SelectProps = {
   label?: string;
   ariaLabel?: string;
   placeholder?: string;
+  displayValue?: string;
   helperText?: string;
   error?: string;
   success?: string;
@@ -41,6 +42,7 @@ export function Select({
   label,
   ariaLabel,
   placeholder = "Select an option",
+  displayValue,
   helperText,
   error,
   success,
@@ -92,7 +94,7 @@ export function Select({
             className,
           )}
         >
-          <SelectPrimitive.Value placeholder={placeholder} />
+          <SelectPrimitive.Value placeholder={placeholder}>{displayValue}</SelectPrimitive.Value>
           <SelectPrimitive.Icon asChild>
             <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-text-tertiary" />
           </SelectPrimitive.Icon>

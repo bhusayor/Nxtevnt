@@ -43,45 +43,9 @@ export function useLandingMotion(page: RefObject<HTMLDivElement | null>, paused:
         });
       });
 
-      const heading = root.querySelector("[data-hero-copy]");
-      if (heading && heading.getBoundingClientRect().top >= 0) gsap.fromTo(heading.children, { y: 24, autoAlpha: 0 }, { y: 0, autoAlpha: 1, stagger: .12, duration: 1, ease: "power3.out" });
-
-      const hero = root.querySelector<HTMLElement>("[data-hero-stage]");
-      const positions = root.querySelectorAll<HTMLElement>("[data-orbit-position]");
-      if (hero) {
-        // Idle drift lives on the image; scroll and pointer depth have their own layers.
-        positions.forEach((position, index) => {
-          const photo = position.querySelector("[data-orbit-photo]");
-          gsap.to(photo, { y: index % 2 ? 9 : -10, rotation: `+=${index % 2 ? 3 : -3}`, duration: 3.8 + index * .24, ease: "sine.inOut", repeat: -1, yoyo: true,
-            scrollTrigger: { trigger: hero, start: "top bottom", end: "bottom top", toggleActions: "play pause resume pause" } });
-          gsap.to(position, { y: -70 - index * 9, x: index % 2 ? 35 : -35, autoAlpha: .12, ease: "none",
-            scrollTrigger: { trigger: hero, start: "top top", end: "bottom 15%", scrub: 1.1 } });
-        });
-        if (desktop && window.matchMedia("(pointer: fine)").matches) {
-          const layers = Array.from(root.querySelectorAll<HTMLElement>("[data-orbit-depth]"));
-          const setters = layers.map((layer, index) => ({ x: gsap.quickTo(layer, "x", { duration: 1.1, ease: "power2.out" }), y: gsap.quickTo(layer, "y", { duration: 1.1, ease: "power2.out" }), depth: 8 + index % 4 * 4 }));
-          const move = (event: PointerEvent) => {
-            const bounds = hero.getBoundingClientRect();
-            setters.forEach(({x,y,depth}) => { x((event.clientX / bounds.width - .5) * depth); y(((event.clientY - bounds.top) / bounds.height - .5) * depth); });
-          };
-          const reset = () => setters.forEach(({x,y}) => { x(0); y(0); });
-          hero.addEventListener("pointermove", move);
-          hero.addEventListener("pointerleave", reset);
-          context.add(() => () => { hero.removeEventListener("pointermove", move); hero.removeEventListener("pointerleave", reset); });
-        }
-      }
-      const film = root.querySelector("[data-film-expand]");
-      if (film) gsap.fromTo(film, { scale: desktop ? .76 : .9, y: desktop ? 45 : 24, borderRadius: 32 }, { scale: 1, y: 0, borderRadius: desktop ? 20 : 15, ease: "none",
-        scrollTrigger: { trigger: film.parentElement, start: "top bottom", end: "top 18%", scrub: .8 } });
-
       if (desktop) root.querySelectorAll<HTMLElement>("[data-event-photo]").forEach(photo => {
         gsap.fromTo(photo, { yPercent: -2, scale: 1.07 }, { yPercent: 2, scale: 1.07, ease: "none", scrollTrigger: { trigger: photo.parentElement, start: "top bottom", end: "bottom top", scrub: 1.2 } });
       });
-
-      if (desktop) {
-        const photo = root.querySelector("[data-cta-photo]");
-        if (photo) gsap.fromTo(photo, { scale: 1.12, yPercent: -4 }, { scale: 1.04, yPercent: 3, ease: "none", scrollTrigger: { trigger: photo.parentElement, start: "top bottom", end: "bottom top", scrub: 1.3 } });
-      }
 
       const scene = root.querySelector("[data-footer-scene]");
       if (scene) {

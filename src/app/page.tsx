@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { LandingPage } from "@/components/landing/landing-page";
 
-const title = "NXTEVNT | Event planning for planners, clients, vendors and guests";
-const description = "Explore the NXTEVNT workspaces. Manage events as a planner, review designs as a client and share your services as a vendor or RSVP as a guest.";
+const title = "NXTEVNT | Event planning software";
+const description = "Manage event budgets, vendor bookings and RSVPs in one place with NXTEVNT.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://thenxtevnt.com"),

@@ -13,7 +13,16 @@ const roles = [
   { id: "guests", name: "Guest", detail: "Open your invite and get ready for the day.", image: "/images/auth/nigerian-wedding-party.jpg", alt: "Guests dancing together at a wedding celebration" },
 ];
 
-export function LandingNavigation({ brand, currentPage = "home" }: { brand: ReactNode; currentPage?: "home" | "directory" | "cost-guide" }) {
+const publicLinks = [
+  { page: "directory", href: "/directory", label: "Directory" },
+  { page: "cost-guide", href: "/cost-guide", label: "Cost guide" },
+  { page: "pricing", href: "/pricing", label: "Pricing" },
+  { page: "blog", href: "/blog", label: "Blog" },
+] as const;
+
+export type PublicPage = (typeof publicLinks)[number]["page"] | "information";
+
+export function LandingNavigation({ brand, currentPage = "home" }: { brand: ReactNode; currentPage?: PublicPage | "home" }) {
   const root = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const mobileTrigger = useRef<HTMLButtonElement>(null);
@@ -59,8 +68,17 @@ export function LandingNavigation({ brand, currentPage = "home" }: { brand: Reac
       </a>)}
     </div>;
   }
+  function pageLinks(compact = false) {
+    return publicLinks.map(({ page, href, label }) => <Link
+      key={page}
+      href={href}
+      aria-current={currentPage === page ? "page" : undefined}
+      onPointerEnter={compact ? undefined : () => setOpen(false)}
+      onClick={close}
+    >{label}</Link>);
+  }
 
-  return <><header ref={root} className={styles.header} data-audience-open={open && !mobile} onPointerEnter={cancelClose} onPointerLeave={event => { if (event.pointerType === "mouse" && open) closeTimer.current = setTimeout(() => setOpen(false), 160); }} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) close(); }} onKeyDown={event => {
+  return <><header ref={root} className={currentPage === "home" ? `${styles.header} ${styles.filmHeader}` : styles.header} data-audience-open={open && !mobile} onPointerEnter={cancelClose} onPointerLeave={event => { if (event.pointerType === "mouse" && open) closeTimer.current = setTimeout(() => setOpen(false), 160); }} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) close(); }} onKeyDown={event => {
     if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); const focus = mobile ? mobileTrigger.current : trigger.current; close(); focus?.focus(); }
   }}>
     <div className={styles.headerInner}>
@@ -79,7 +97,7 @@ export function LandingNavigation({ brand, currentPage = "home" }: { brand: Reac
         }} onKeyDown={event => {
           if (event.key === "ArrowDown") { event.preventDefault(); setOpen(true); requestAnimationFrame(() => root.current?.querySelector<HTMLAnchorElement>("#audience-navigation a")?.focus()); }
         }}>Who is it for <ChevronDown aria-hidden="true" /></button>
-        <Link href="/directory" aria-current={currentPage === "directory" ? "page" : undefined} onPointerEnter={() => setOpen(false)} onClick={close}>Directory</Link><Link href="/cost-guide" aria-current={currentPage === "cost-guide" ? "page" : undefined} onPointerEnter={() => setOpen(false)} onClick={close}>Cost guide</Link>
+        {pageLinks()}
       </nav>
       <div className={styles.account}><Link href="/login">Log in</Link><Link href="/signup" className={styles.button}>Sign up</Link></div>
       <button ref={mobileTrigger} type="button" aria-label={mobile ? "Close navigation" : "Open navigation"} aria-expanded={mobile} aria-controls="mobile-navigation" className={styles.menuButton} onClick={() => { setMobile(!mobile); setOpen(false); }}>{mobile ? <X /> : <Menu />}</button>
@@ -93,6 +111,11 @@ export function LandingNavigation({ brand, currentPage = "home" }: { brand: Reac
         <figcaption>For the {role.name.toLowerCase()}</figcaption>
       </figure>
     </div>}
-    {mobile && <nav id="mobile-navigation" className={styles.mobileNav} aria-label="Mobile navigation"><button type="button" className={styles.audienceTrigger} aria-expanded={open} aria-controls="mobile-audiences" onClick={() => setOpen(!open)}>Who is it for <ChevronDown aria-hidden="true" /></button>{open && <div id="mobile-audiences">{roleLinks(true)}</div>}<Link href="/directory" aria-current={currentPage === "directory" ? "page" : undefined} onClick={close}>Directory</Link><Link href="/cost-guide" aria-current={currentPage === "cost-guide" ? "page" : undefined} onClick={close}>Cost guide</Link><div className={styles.mobileAccount}><Link href="/login" onClick={close}>Log in</Link><Link href="/signup" className={styles.button} onClick={close}>Sign up</Link></div></nav>}
+    {mobile && <nav id="mobile-navigation" className={styles.mobileNav} aria-label="Mobile navigation">
+      <button type="button" className={styles.audienceTrigger} aria-expanded={open} aria-controls="mobile-audiences" onClick={() => setOpen(!open)}>Who is it for <ChevronDown aria-hidden="true" /></button>
+      {open && <div id="mobile-audiences">{roleLinks(true)}</div>}
+      {pageLinks(true)}
+      <div className={styles.mobileAccount}><Link href="/login" onClick={close}>Log in</Link><Link href="/signup" className={styles.button} onClick={close}>Sign up</Link></div>
+    </nav>}
   </header></>;
 }
