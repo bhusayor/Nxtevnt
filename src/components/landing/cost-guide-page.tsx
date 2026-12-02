@@ -7,6 +7,8 @@ import { ArrowDown, ArrowUpRight, Download, Plus } from "@/components/ui/icons";
 import { Select } from "@/components/ui/select";
 import { LandingFaq } from "./landing-faq";
 import { PublicPageShell } from "./public-page-shell";
+import { SaveStartingBudget } from "./save-starting-budget";
+import { budgetCsv, startingBudgetCsv, type StartingBudget } from "@/lib/starting-budget";
 import {
   cityOptions, comparisonLines, costStyles, estimateEventCost, eventTypeOptions, formatCostRange,
   type CostCity, type CostEventType, type CostRange, type CostStyle,
@@ -23,12 +25,6 @@ const money = new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN
 const midpoint = ({ low, high }: CostRange) => Math.round((low + high) / 2);
 const planningGroup = "Planning & contingency";
 
-function budgetCsv(rows: (string | number)[][]) {
-  const header = ["Budget Group", "Budget Item", "Budgeted Amount", "Low estimate (NGN)", "High estimate (NGN)", "Notes"];
-  const csv = [header, ...rows].map(row => row.map(value => `"${String(value).replaceAll('"', '""')}"`).join(",")).join("\r\n");
-  return `data:text/csv;charset=utf-8,${encodeURIComponent("\uFEFF" + csv)}`;
-}
-
 export function CostGuidePage() {
   const [guests, setGuests] = useState(300);
   const [eventType, setEventType] = useState<CostEventType>("Wedding");
@@ -43,9 +39,13 @@ export function CostGuidePage() {
   const comparisonLevel = comparison ?? level;
   const guestCount = `${guests.toLocaleString("en-NG")} guests`;
   const scenario = `${eventType} in ${city} · ${guestCount}`;
-  const startingBudget = estimate.groups.flatMap(group => group.items.map(item => [
-    group.name, item.name, midpoint(item), item.low, item.high, `Illustrative ${level.toLowerCase()} estimate. ${scenario}`,
-  ]));
+  const startingBudget: StartingBudget = {
+    eventType, city, level, guests, low: estimate.low, high: estimate.high,
+    lines: estimate.groups.flatMap(group => group.items.map(item => ({
+      group: group.name, name: item.name, amount: midpoint(item), low: item.low, high: item.high,
+      notes: `Illustrative ${level.toLowerCase()} estimate. ${scenario}`,
+    }))),
+  };
   const worksheetRows = [
     ...estimate.groups.map(group => ({ name: group.name, amount: overrides[group.name] ?? midpoint(group) })),
     { name: planningGroup, amount: overrides[planningGroup] ?? 0 },
@@ -95,9 +95,6 @@ export function CostGuidePage() {
               <p className={styles.range}>{formatCostRange(estimate)}</p>
               <p className={styles.scenario}>{level} · {scenario}</p>
             </div>
-            <a href={budgetCsv(startingBudget)} download="nxtevnt-starting-budget.csv" className={styles.download}>
-              <Download aria-hidden="true" /> Download starting budget
-            </a>
           </div>
           <div className={styles.breakdown}>
             <h3>Where the money goes</h3>
@@ -110,9 +107,15 @@ export function CostGuidePage() {
             </dl>
           </div>
         </div>
+        <div className={styles.estimateCtas}>
+          <SaveStartingBudget budget={startingBudget} />
+          <Link className={styles.findPlanner} href={`/directory?type=planners&level=${level.toLowerCase()}#directory-results`}>
+            Find a planner at this level
+          </Link>
+        </div>
         <div className={styles.estimateActions}>
           <a href="#budget-worksheet" onClick={() => { if (worksheet.current) worksheet.current.open = true; }}>Edit the starting budget <ArrowDown aria-hidden="true" /></a>
-          <Link href="/directory">Find a planner or vendor <ArrowUpRight aria-hidden="true" /></Link>
+          <a href={startingBudgetCsv(startingBudget)} download="nxtevnt-starting-budget.csv">Download CSV <Download aria-hidden="true" /></a>
         </div>
       </section>
 

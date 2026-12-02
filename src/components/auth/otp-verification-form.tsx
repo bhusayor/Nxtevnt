@@ -8,6 +8,7 @@ import { AuthFormHeader } from "@/components/auth/auth-form-header";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils/cn";
 import { claimEnquiry } from "@/lib/planner-enquiry";
+import { finishStartingBudgetSignup, startingBudgetRoleFromSearch } from "@/lib/starting-budget";
 
 const otpLength = 6;
 
@@ -53,11 +54,24 @@ export function OtpVerificationForm({ mode = "signup" }: { mode?: "signup" | "re
     if (!complete) return;
     setSubmitting(true);
     timerRef.current = setTimeout(() => {
+      if (mode === "reset") {
+        router.push("/reset-password");
+        return;
+      }
+      const budgetRole = startingBudgetRoleFromSearch(window.location.search);
       try {
-        const enquiry = mode === "signup" ? window.sessionStorage.getItem("nxtevnt.signup.enquiry") : null;
+        if (budgetRole && finishStartingBudgetSignup(budgetRole)) {
+          window.sessionStorage.removeItem("nxtevnt.signup.enquiry");
+          router.push(`/${budgetRole}`);
+          return;
+        }
+        const enquiry = window.sessionStorage.getItem("nxtevnt.signup.enquiry");
         if (enquiry) { claimEnquiry(enquiry); window.sessionStorage.removeItem("nxtevnt.signup.enquiry"); router.push("/client"); }
-        else router.push(mode === "reset" ? "/reset-password" : "/account-type");
-      } catch { setSubmitting(false); setAnnouncement("Your enquiry could not be opened. Please try again."); }
+        else router.push("/account-type");
+      } catch {
+        setSubmitting(false);
+        setAnnouncement(budgetRole ? "Your budget could not be saved. Please try again." : "Your enquiry could not be opened. Please try again.");
+      }
     }, 550);
   }
 

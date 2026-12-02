@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const Module = require("node:module");
+const vm = require("node:vm");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const ts = require("typescript");
@@ -15,10 +16,14 @@ for (const ext of [".ts", ".tsx"]) Module._extensions[ext] = (module, file) => {
   module._compile(outputText, file);
 };
 const assets = [];
+let destination;
 Module._load = function (id, parent, main) {
   if (id.endsWith(".module.css")) return {};
   if (id === "next/image") return ({ src, alt }) => { assets.push(src); return React.createElement("img", { src, alt }); };
   if (id === "next/link") return ({ children, ...props }) => React.createElement("a", props, children);
+  if (id === "next/navigation" && parent.filename.endsWith("/save-starting-budget.tsx")) {
+    return { useRouter: () => ({ push: href => { destination = href; } }) };
+  }
   if (id.endsWith("/ui/icons")) return new Proxy({}, { get: () => () => null });
   if (id.endsWith("/brand-logo")) return { BrandMark: () => null };
   if (id.startsWith("@/")) id = path.join(root, "src", id.slice(2));
@@ -226,8 +231,46 @@ renderDirectory().find(node=>node.props.type==="date").props.onChange({target:{v
 assert.deepEqual(directoryProfiles(),["/vendors/directory-sugar"]);
 renderDirectory().find(node=>node.type==="button"&&words(node)==="Clear filters").props.onClick();
 assert.equal(directoryProfiles().length,6);
+for (const [startingLevel, price] of [["Standard", "750,000"], ["Premium", "1,500,000"], ["Luxury", "3,500,000"]]) {
+  slots=[];
+  const renderLevelDirectory=()=>render(()=>DirectoryPage({startingType:"planners", startingLevel}));
+  const listing=renderLevelDirectory().find(node=>node.props.href==="/planners/amara-co-events");
+  assert(listing, `Expected a planner with a ${startingLevel} package`);
+  assert(words(listing).includes(price));
+  assert(renderLevelDirectory().some(node=>node.props["aria-label"]===`Remove Service level: ${startingLevel} filter`));
+  assert(!renderLevelDirectory().some(node=>node.props.href?.startsWith("/vendors/")));
+}
 slots=[];
 const {CostGuidePage}=require("../src/components/landing/cost-guide-page.tsx");
+const {SaveStartingBudget}=require("../src/components/landing/save-starting-budget.tsx");
+const guidePlannerLink=() => render(CostGuidePage).find(node=>words(node).trim()==="Find a planner at this level" && node.props.href);
+const {budgetRoles, budgetRoleLabels, finishStartingBudgetSignup, readStartingBudget, startingBudgetRoleFromSearch}=require("../src/lib/starting-budget.ts");
+const store = () => {
+  const data = new Map();
+  return { getItem: key=>data.get(key) ?? null, setItem: (key,value)=>data.set(key,value), removeItem: key=>data.delete(key) };
+};
+global.window={sessionStorage:store(), localStorage:store()};
+for (const level of ["Standard", "Premium", "Luxury"]) {
+  const selector=render(CostGuidePage).find(node=>node.type==="fieldset");
+  walk(selector).find(node=>node.type==="button" && words(node)===level).props.onClick();
+  assert.equal(guidePlannerLink().props.href, `/directory?type=planners&level=${level.toLowerCase()}#directory-results`);
+  const {budget}=render(CostGuidePage).find(node=>node.type===SaveStartingBudget).props;
+  assert.equal(budget.level, level);
+  assert.equal(budget.guests, 300);
+  const roleChoices=render(()=>SaveStartingBudget({budget}));
+  for (const role of budgetRoles) {
+    roleChoices.find(node=>node.type==="button" && walk(node).some(child=>child.type==="strong" && words(child)===budgetRoleLabels[role])).props.onClick();
+    assert.equal(destination, `/signup?starting-budget=${role}`);
+    assert.equal(startingBudgetRoleFromSearch(`?starting-budget=${role}`),role);
+    assert.equal(startingBudgetRoleFromSearch("?starting-budget=unknown"),undefined);
+    assert.equal(finishStartingBudgetSignup(budgetRoles.find(other=>other!==role)),false);
+    assert.equal(finishStartingBudgetSignup(role),true);
+    assert.deepEqual(readStartingBudget(role),budget);
+    assert.equal(startingBudgetRoleFromSearch(`?starting-budget=${role}`),undefined);
+  }
+}
+global.window=originalWindow;
+slots=[];
 nodes=render(CostGuidePage);
 assert(words(nodes).includes("₦22.8m to ₦33.1m"));
 const exportedBudget = nodes.find(node=>node.props.download==="nxtevnt-starting-budget.csv");
@@ -313,6 +356,42 @@ assert(nodes.find(node=>node.props.type==="radio"&&node.props.value===5).props.c
 assert(words(nodes).includes("₦90,000 at the example promo rate"));
 assert(nodes.some(node=>node.props.href==="/signup"));
 React.useId=originalUseId;
+const {publicThemeKey, publicThemeScript}=require("../src/lib/public-theme.ts");
+const {PublicThemeMenu}=require("../src/components/landing/public-theme-menu.tsx");
+const appearanceStorage=store();
+const media=new EventTarget();
+media.matches=true;
+const themeWindow=Object.assign(new EventTarget(), {localStorage:appearanceStorage, matchMedia:()=>media});
+const themeDocument={documentElement:{dataset:{}}};
+const restoreTheme=()=>vm.runInNewContext(publicThemeScript, {document:themeDocument, localStorage:appearanceStorage, matchMedia:()=>media});
+restoreTheme();
+assert.equal(themeDocument.documentElement.dataset.publicTheme,undefined,"An OS set to Dark should still start in Light");
+const originalDocument=global.document;
+global.window=themeWindow;
+global.document=themeDocument;
+let unsubscribe;
+React.useSyncExternalStore=(subscribe,read)=>{
+  unsubscribe ??= subscribe(()=>{});
+  return read();
+};
+const themeControl=()=>render(()=>PublicThemeMenu({onOpen(){}}))[0];
+assert.equal(themeControl().props.value,"light");
+themeControl().props.onValueChange("dark");
+assert.equal(appearanceStorage.getItem(publicThemeKey),"dark");
+themeDocument.documentElement.dataset={};
+restoreTheme();
+assert.equal(themeDocument.documentElement.dataset.publicTheme,"dark");
+themeControl().props.onValueChange("auto");
+assert.equal(themeDocument.documentElement.dataset.publicTheme,"dark");
+media.matches=false;
+media.dispatchEvent(new Event("change"));
+assert.equal(themeDocument.documentElement.dataset.publicTheme,"light");
+themeControl().props.onValueChange("light");
+media.matches=true;
+media.dispatchEvent(new Event("change"));
+assert.equal(themeDocument.documentElement.dataset.publicTheme,"light");
+unsubscribe();
+global.document=originalDocument;
 React.useSyncExternalStore=originalStore;
 global.window=originalWindow;
 React.useRef=originalRef;
@@ -320,4 +399,4 @@ global.requestAnimationFrame=originalFrame;
 React.useEffect=originalEffect;
 React.useState=originalState;
 Module._load = originalLoad;
-console.log("PASS: landing navigation, audience previews, event journey, FAQ chat, Nimi drafts, guest RSVP, directory filters, budget worksheet, blog filters and pricing.");
+console.log("PASS: landing navigation, audience previews, event journey, FAQ chat, Nimi drafts, guest RSVP, directory filters, budget worksheet, blog filters, pricing and appearance.");

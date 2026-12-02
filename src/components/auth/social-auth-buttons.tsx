@@ -16,7 +16,11 @@ function GoogleIcon() {
   );
 }
 
-export function SocialAuthButtons({ mode, disabled = false }: { mode: "signup" | "login"; disabled?: boolean }) {
+export function SocialAuthButtons({ mode, disabled = false, verificationHref = "/verify-otp" }: {
+  mode: "signup" | "login";
+  disabled?: boolean;
+  verificationHref?: string;
+}) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -29,7 +33,7 @@ export function SocialAuthButtons({ mode, disabled = false }: { mode: "signup" |
     setLoading(true);
     timerRef.current = setTimeout(() => {
       if (mode === "signup") {
-        router.push("/verify-otp");
+        router.push(verificationHref);
         return;
       }
       router.push("/planner");

@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight, ChevronDown, Menu, X } from "@/components/ui/icons";
+import { PublicThemeMenu } from "./public-theme-menu";
 import styles from "./landing.module.css";
 
 const roles = [
@@ -79,7 +80,7 @@ export function LandingNavigation({ brand, currentPage = "home" }: { brand: Reac
   }
 
   return <><header ref={root} className={currentPage === "home" ? `${styles.header} ${styles.filmHeader}` : styles.header} data-audience-open={open && !mobile} onPointerEnter={cancelClose} onPointerLeave={event => { if (event.pointerType === "mouse" && open) closeTimer.current = setTimeout(() => setOpen(false), 160); }} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) close(); }} onKeyDown={event => {
-    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); const focus = mobile ? mobileTrigger.current : trigger.current; close(); focus?.focus(); }
+    if (event.key === "Escape" && (open || mobile)) { event.preventDefault(); event.stopPropagation(); const focus = mobile ? mobileTrigger.current : trigger.current; close(); focus?.focus(); }
   }}>
     <div className={styles.headerInner}>
       {brand}
@@ -99,8 +100,11 @@ export function LandingNavigation({ brand, currentPage = "home" }: { brand: Reac
         }}>Who is it for <ChevronDown aria-hidden="true" /></button>
         {pageLinks()}
       </nav>
-      <div className={styles.account}><Link href="/login">Log in</Link><Link href="/signup" className={styles.button}>Sign up</Link></div>
-      <button ref={mobileTrigger} type="button" aria-label={mobile ? "Close navigation" : "Open navigation"} aria-expanded={mobile} aria-controls="mobile-navigation" className={styles.menuButton} onClick={() => { setMobile(!mobile); setOpen(false); }}>{mobile ? <X /> : <Menu />}</button>
+      <div className={styles.headerActions}>
+        <PublicThemeMenu onOpen={close} />
+        <div className={styles.account}><Link href="/login">Log in</Link><Link href="/signup" className={styles.button}>Sign up</Link></div>
+        <button ref={mobileTrigger} type="button" aria-label={mobile ? "Close navigation" : "Open navigation"} aria-expanded={mobile} aria-controls="mobile-navigation" className={styles.menuButton} onClick={() => { setMobile(!mobile); setOpen(false); }}>{mobile ? <X /> : <Menu />}</button>
+      </div>
     </div>
     {open && !mobile && <div className={styles.audiencePanel} id="audience-navigation">
       {roleLinks()}

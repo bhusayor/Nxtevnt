@@ -21,9 +21,9 @@ export function isBudgetRole(value: string | null): value is BudgetRole {
   return budgetRoles.some(role => value === role);
 }
 
-function readBudget(key: string) {
+function readBudget(key: string, storage: "sessionStorage" | "localStorage" = "sessionStorage") {
   try {
-    const data = JSON.parse(window.sessionStorage.getItem(key) || "null") as { role: BudgetRole; budget: StartingBudget } | null;
+    const data = JSON.parse(window[storage].getItem(key) || "null") as { role: BudgetRole; budget: StartingBudget } | null;
     if (data && isBudgetRole(data.role) && data.budget && Array.isArray(data.budget.lines)) return data;
   } catch { /* The signup preview can run with browser storage disabled. */ }
   return null;
@@ -37,17 +37,22 @@ export function hasStagedStartingBudget(role: BudgetRole) {
   return readBudget(pendingKey)?.role === role;
 }
 
+export function startingBudgetRoleFromSearch(search: string) {
+  const role = new URLSearchParams(search).get("starting-budget");
+  return isBudgetRole(role) && hasStagedStartingBudget(role) ? role : undefined;
+}
+
 export function finishStartingBudgetSignup(role: BudgetRole) {
   const pending = readBudget(pendingKey);
   if (!pending || pending.role !== role) return false;
-  window.sessionStorage.setItem(savedKey(role), JSON.stringify(pending));
+  window.localStorage.setItem(savedKey(role), JSON.stringify(pending));
   window.sessionStorage.setItem("nxtevnt-account-type", role);
   window.sessionStorage.removeItem(pendingKey);
   return true;
 }
 
 export function readStartingBudget(role: BudgetRole) {
-  return readBudget(savedKey(role))?.budget ?? null;
+  return (readBudget(savedKey(role), "localStorage") ?? readBudget(savedKey(role)))?.budget ?? null;
 }
 
 export function budgetCsv(rows: (string | number)[][]) {

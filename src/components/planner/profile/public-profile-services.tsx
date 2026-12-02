@@ -36,8 +36,8 @@ export function PublicProfileServices({ profile, onInquire }: { profile: Planner
     <p className="mt-2 text-sm leading-6 text-text-secondary">A starting point for your plans. Ask about a package to explore the details.</p>
     {packages.length > 0 && <p className="mt-3 text-xs leading-5 text-text-tertiary">{packages.length} {packages.length === 1 ? "package" : "packages"}{packages.length > 4 && " · Scroll below to explore all packages"}</p>}
     <PublicServiceViewport packageCount={packages.length}>
-    {packages.length > 0 && <div className="grid gap-4 sm:grid-cols-2">{packages.map((item, index) => <article key={item.id} data-service-package className="flex min-w-0 flex-col rounded-2xl border border-border-default bg-white p-5 transition-shadow hover:shadow-[0_8px_24px_-16px_rgba(28,41,36,.25)]">
-      <span aria-hidden="true" className="text-[0.625rem] font-semibold tracking-[0.15em] text-text-tertiary">{String(index + 1).padStart(2, "0")} / THE PACKAGE</span>
+    {packages.length > 0 && <div className="grid gap-4 sm:grid-cols-2">{packages.map((item) => <article key={item.id} data-service-package className="flex min-w-0 flex-col rounded-2xl border border-border-default bg-white p-5 transition-shadow hover:shadow-[0_8px_24px_-16px_rgba(28,41,36,.25)]">
+      {item.serviceLevel && <span className="text-[0.625rem] font-semibold uppercase tracking-[0.15em] text-text-tertiary">{item.serviceLevel}</span>}
       <h3 className="mt-4 break-words text-lg font-semibold tracking-tight">{item.title}</h3>
       <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-text-secondary">{item.description}</p>
       <div className="mt-auto pt-7"><p className="text-[0.6875rem] text-text-tertiary">{item.startingFrom ? "Starting from" : "Package price"}</p><p className="mt-1 break-words text-2xl font-semibold tracking-tight">{hasPrice(item.price) ? formatBudgetMoney(Number(item.price), item.currency) : "Let’s discuss"}</p><p className="mt-1 text-[0.625rem] text-text-tertiary">{hasPrice(item.price) ? item.currency : "Pricing tailored to your event"}</p>

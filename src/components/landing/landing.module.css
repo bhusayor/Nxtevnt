@@ -1,4 +1,5 @@
 .page {
+  color-scheme: light;
   --ink: #1c3028;
   --green: #254e3f;
   --cream: #f8f7f2;
@@ -371,7 +372,17 @@
 .audienceTrigger svg { width: 13px; height: 13px; transition: transform .2s; }
 .audienceTrigger:hover, .audienceTrigger[aria-expanded=true] { background: var(--brand-secondary); }
 .audienceTrigger[aria-expanded=true] svg { transform: rotate(180deg); }
-.account { justify-self: end; }
+.headerActions { display: flex; align-items: center; justify-self: end; gap: 10px; }
+.themeTrigger { display: grid; width: 42px; height: 42px; flex: none; place-items: center; border: 1px solid currentColor; border-color: color-mix(in srgb, currentColor 18%, transparent); border-radius: 50%; color: inherit; cursor: pointer; }
+.themeTrigger svg { width: 18px; height: 18px; }
+.themeTrigger:is(:hover, [data-state=open]) { background: color-mix(in srgb, currentColor 10%, transparent); }
+.themeTrigger:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.themeMenu { z-index: 90; min-width: 144px; padding: 5px; border: 1px solid #dce4d6; border-radius: 14px; background: #fffef9; color: #1c3028; box-shadow: 0 12px 28px #15271b26; }
+.themeOption { display: grid; grid-template-columns: 18px 1fr 16px; align-items: center; gap: 10px; min-height: 42px; padding: 7px 10px; border-radius: 9px; font-size: 14px; outline: none; cursor: pointer; }
+.themeOption svg { display: block; width: 16px; height: 16px; }
+.themeOption[data-highlighted], .themeOption[data-state=checked] { background: #eaf0e6; }
+:where(:global(html[data-public-theme="dark"])) .themeMenu { background: #202922; color: #f0f1e8; border-color: #435448; }
+:where(:global(html[data-public-theme="dark"])) .themeOption:is([data-highlighted], [data-state=checked]) { background: #354338; }
 .header[data-audience-open=true] { border-radius: 26px 26px 0 0; box-shadow: 0 12px 28px #1d3a2717; background: #fffef9; }
 .audiencePanel { position: absolute; top: calc(100% - 2px); left: -1px; right: -1px; display: grid; grid-template-columns: 1fr 1.15fr; gap: 26px; padding: 24px 27px 27px; border: 1px solid #e2e5da; border-top: 0; border-radius: 0 0 26px 26px; background: #fffef9; box-shadow: 0 25px 35px -20px #203d3540; }
 .audienceLinks { display: grid; gap: 5px; }
@@ -407,7 +418,7 @@
 .heroLink:hover > span { background: #fffef5; color: #254e3f; transform: translate(2px,-2px); }
 .hero h1 { font-size: clamp(46px,4.45vw,64px); }
 .heroDescription { max-width: 44ch; text-wrap: pretty; }
-@media(max-width:960px) {
+@media(max-width:1050px) {
   .headerInner { display: flex; gap: 16px; }
   .headerInner > a { margin-right: auto; }
   .desktopNav, .audiencePanel { display: none; }
@@ -684,9 +695,10 @@
 .page .account .button:is(:hover, :focus-visible) { padding-right: 43px; }
 .page .heroCentre .button { padding-inline: 26px; }
 .page .heroCentre .button:is(:hover, :focus-visible) { padding-right: 49px; }
-@media (min-width: 961px) { .mobileNav { display: none; } }
-@media (max-width: 960px) {
-  .headerInner > .account { display: none; }
+@media (min-width: 1051px) { .mobileNav { display: none; } }
+@media (max-width: 1050px) {
+  .headerActions { margin-left: auto; }
+  .headerActions > .account { display: none; }
   .mobileNav { overscroll-behavior: contain; }
   .mobileNav .audienceLinks > a { grid-template-columns: 48px 1fr 24px; min-height: 73px; gap: 12px; }
   .mobileNav .audienceThumbnail { width: 48px; height: 48px; border-radius: 8px; }
@@ -721,63 +733,106 @@
   .helpReply { max-width: 100%; }
 }
 
-@media (prefers-color-scheme: dark) {
-  .page {
-    color-scheme: dark;
-    --ink: #f0f1e8;
-    --cream: #151c18;
-    --line: #34443a;
-    --site-surface: #202922;
-    --site-tint: #2a382e;
-    --site-border: #435448;
-    --site-muted: #b1c0b3;
-    --site-link: #b9d4b9;
-  }
-  .header, .header[data-audience-open=true], .header:has(.mobileNav) { background: #202922f2; border-color: var(--site-border); box-shadow: 0 14px 35px #070e0a38; }
-  .audiencePanel, .mobileNav { background: var(--site-surface); border-color: var(--site-border); }
-  .audiencePreview { background: var(--site-tint); border-color: var(--site-border); }
-  .audienceLinks > a[data-active=true], .audienceLinks > a:focus-visible, .audienceTrigger:hover, .audienceTrigger[aria-expanded=true], .desktopNav > a:hover, .desktopNav > a[aria-current=page], .mobileNav > a:hover, .mobileNav > a[aria-current=page] { background: var(--site-tint); border-color: var(--site-border); }
-  .audienceLinks strong + span { color: var(--site-muted); }
-  .mobileAccount, .client .sectionHeading { border-color: var(--line); }
-  .skip { background: var(--site-surface); color: var(--ink); }
-  .wordmark img { border-radius: 4px; }
-  .quietButton { color: var(--site-link); border-color: var(--site-border); }
-  .quietButton:hover { background: var(--site-tint); }
-  .orbitHero { background: #151d18; }
-  .heroCentre h1 { color: #ecf4e5; }
-  .heroCentre h1 span { color: #aac3a9; }
-  .hero .heroCentre .eyebrow, .heroCentre .heroDescription, .heroCentre .heroNote, .exploreFilm { color: var(--site-muted); }
-  .heroCentre .heroLink { color: var(--site-link); }
-  .exploreFilm span { border-color: var(--site-border); }
-  .planner { background: #202b23; }
-  .client { background: #28231f; }
-  .vendor, .eventJourney { background: #181f1b; }
-  .guest { background: #19382b; }
-  .roleCopy > p, .sectionHeading > span, .journeyIntro > p:last-child { color: var(--site-muted); }
-  .experiencePanel, .faqSurface, .priceCard, .testimonialCard { color: var(--ink); background: var(--site-surface); border-color: var(--site-border); }
-  .experienceTabs, .priceCard .features { border-color: var(--line); }
-  .experienceTabs button, .previewRows small, .previewAmount small, .previewFootnote, .previewNumbers span, .previewText, .previewRating > span, .previewInvite > p, .experienceDemo { color: var(--site-muted); }
-  .experienceTabs button[aria-selected=true], .previewTitle > span, .previewAction[aria-pressed=true], .previewMessage { background: var(--site-tint); color: var(--site-link); }
-  .previewRows i { color: var(--site-link); }
-  .previewBar { background: var(--line); }
-  .previewInvite > span, .previewRating { color: #e2b778; }
-  .premiumPrice { background: var(--site-tint); color: var(--site-link); border-color: var(--site-border); }
-  .pricingIntro > p:last-child, .priceCard > span, .creditNote { color: var(--site-muted); }
-  .testimonials { background: #212c24; }
-  .testimonialIntro > p:last-child, .testimonialCopy > .eyebrow, .quoteDetail, .quoteControls > span { color: var(--site-muted); }
-  .quoteControls button { border-color: var(--site-border); }
-  .quoteControls button:hover { background: var(--site-tint); }
-  .faqIntro > p:not(.eyebrow), .faqCategories button, .faqAnswer p { color: var(--site-muted); }
-  .faqItem, .faqItem[data-open=true] { border-color: var(--site-border); }
-  .faqItem[data-open=true], .faqCategories button[aria-pressed=true] { background: var(--site-tint); color: var(--site-link); }
-  .faqItem svg { color: var(--site-link); }
-  .footer { background: #1b2820; color: var(--ink); }
-  .footerBrand > span, .footerLinks a, .footerBottom { color: var(--site-muted); }
-  .footerSignoff, .footerBottom { border-color: var(--line); }
-  .footerSignoff h2 { color: #c1d7bb; }
-  .footerScene :is([data-scene-layer],[data-footer-ground]) { filter: brightness(.78) saturate(.85); }
-  .footerScene [data-footer-bulb] > path:nth-last-child(2) { filter: drop-shadow(0 0 3px #ffbe63); }
+:where(:global(html[data-public-theme="dark"])) .page {
+  color-scheme: dark;
+  --ink: #f0f1e8;
+  --cream: #151c18;
+  --line: #34443a;
+  --site-surface: #202922;
+  --site-tint: #2a382e;
+  --site-border: #435448;
+  --site-muted: #b1c0b3;
+  --site-link: #b9d4b9;
 }
+:where(:global(html[data-public-theme="dark"])) .header,
+:where(:global(html[data-public-theme="dark"])) .header[data-audience-open=true],
+:where(:global(html[data-public-theme="dark"])) .header:has(.mobileNav) { background: #202922f2; border-color: var(--site-border); box-shadow: 0 14px 35px #070e0a38; }
+:where(:global(html[data-public-theme="dark"])) .audiencePanel,
+:where(:global(html[data-public-theme="dark"])) .mobileNav { background: var(--site-surface); border-color: var(--site-border); }
+:where(:global(html[data-public-theme="dark"])) .audiencePreview { background: var(--site-tint); border-color: var(--site-border); }
+:where(:global(html[data-public-theme="dark"])) .audienceLinks > a[data-active=true],
+:where(:global(html[data-public-theme="dark"])) .audienceLinks > a:focus-visible,
+:where(:global(html[data-public-theme="dark"])) .audienceTrigger:hover,
+:where(:global(html[data-public-theme="dark"])) .audienceTrigger[aria-expanded=true],
+:where(:global(html[data-public-theme="dark"])) .desktopNav > a:hover,
+:where(:global(html[data-public-theme="dark"])) .desktopNav > a[aria-current=page],
+:where(:global(html[data-public-theme="dark"])) .mobileNav > a:hover,
+:where(:global(html[data-public-theme="dark"])) .mobileNav > a[aria-current=page] { background: var(--site-tint); border-color: var(--site-border); }
+:where(:global(html[data-public-theme="dark"])) .audienceLinks strong + span { color: var(--site-muted); }
+:where(:global(html[data-public-theme="dark"])) .mobileAccount,
+:where(:global(html[data-public-theme="dark"])) .client .sectionHeading { border-color: var(--line); }
+:where(:global(html[data-public-theme="dark"])) .skip { background: var(--site-surface); color: var(--ink); }
+:where(:global(html[data-public-theme="dark"])) .wordmark img { border-radius: 4px; }
+:where(:global(html[data-public-theme="dark"])) .quietButton { color: var(--site-link); border-color: var(--site-border); }
+:where(:global(html[data-public-theme="dark"])) .quietButton:hover { background: var(--site-tint); }
+:where(:global(html[data-public-theme="dark"])) .orbitHero { background: #151d18; }
+:where(:global(html[data-public-theme="dark"])) .heroCentre h1 { color: #ecf4e5; }
+:where(:global(html[data-public-theme="dark"])) .heroCentre h1 span { color: #aac3a9; }
+:where(:global(html[data-public-theme="dark"])) .hero .heroCentre .eyebrow,
+:where(:global(html[data-public-theme="dark"])) .heroCentre .heroDescription,
+:where(:global(html[data-public-theme="dark"])) .heroCentre .heroNote,
+:where(:global(html[data-public-theme="dark"])) .exploreFilm { color: var(--site-muted); }
+:where(:global(html[data-public-theme="dark"])) .heroCentre .heroLink { color: var(--site-link); }
+:where(:global(html[data-public-theme="dark"])) .exploreFilm span { border-color: var(--site-border); }
+:where(:global(html[data-public-theme="dark"])) .planner { background: #202b23; }
+:where(:global(html[data-public-theme="dark"])) .client { background: #28231f; }
+:where(:global(html[data-public-theme="dark"])) .vendor,
+:where(:global(html[data-public-theme="dark"])) .eventJourney { background: #181f1b; }
+:where(:global(html[data-public-theme="dark"])) .guest { background: #19382b; }
+:where(:global(html[data-public-theme="dark"])) .roleCopy > p,
+:where(:global(html[data-public-theme="dark"])) .sectionHeading > span,
+:where(:global(html[data-public-theme="dark"])) .journeyIntro > p:last-child { color: var(--site-muted); }
+:where(:global(html[data-public-theme="dark"])) .experiencePanel,
+:where(:global(html[data-public-theme="dark"])) .faqSurface,
+:where(:global(html[data-public-theme="dark"])) .priceCard,
+:where(:global(html[data-public-theme="dark"])) .testimonialCard { color: var(--ink); background: var(--site-surface); border-color: var(--site-border); }
+:where(:global(html[data-public-theme="dark"])) .experienceTabs,
+:where(:global(html[data-public-theme="dark"])) .priceCard .features { border-color: var(--line); }
+:where(:global(html[data-public-theme="dark"])) .experienceTabs button,
+:where(:global(html[data-public-theme="dark"])) .previewRows small,
+:where(:global(html[data-public-theme="dark"])) .previewAmount small,
+:where(:global(html[data-public-theme="dark"])) .previewFootnote,
+:where(:global(html[data-public-theme="dark"])) .previewNumbers span,
+:where(:global(html[data-public-theme="dark"])) .previewText,
+:where(:global(html[data-public-theme="dark"])) .previewRating > span,
+:where(:global(html[data-public-theme="dark"])) .previewInvite > p,
+:where(:global(html[data-public-theme="dark"])) .experienceDemo { color: var(--site-muted); }
+:where(:global(html[data-public-theme="dark"])) .experienceTabs button[aria-selected=true],
+:where(:global(html[data-public-theme="dark"])) .previewTitle > span,
+:where(:global(html[data-public-theme="dark"])) .previewAction[aria-pressed=true],
+:where(:global(html[data-public-theme="dark"])) .previewMessage { background: var(--site-tint); color: var(--site-link); }
+:where(:global(html[data-public-theme="dark"])) .previewRows i { color: var(--site-link); }
+:where(:global(html[data-public-theme="dark"])) .previewBar { background: var(--line); }
+:where(:global(html[data-public-theme="dark"])) .previewInvite > span,
+:where(:global(html[data-public-theme="dark"])) .previewRating { color: #e2b778; }
+:where(:global(html[data-public-theme="dark"])) .premiumPrice { background: var(--site-tint); color: var(--site-link); border-color: var(--site-border); }
+:where(:global(html[data-public-theme="dark"])) .pricingIntro > p:last-child,
+:where(:global(html[data-public-theme="dark"])) .priceCard > span,
+:where(:global(html[data-public-theme="dark"])) .creditNote { color: var(--site-muted); }
+:where(:global(html[data-public-theme="dark"])) .testimonials { background: #212c24; }
+:where(:global(html[data-public-theme="dark"])) .testimonialIntro > p:last-child,
+:where(:global(html[data-public-theme="dark"])) .testimonialCopy > .eyebrow,
+:where(:global(html[data-public-theme="dark"])) .quoteDetail,
+:where(:global(html[data-public-theme="dark"])) .quoteControls > span { color: var(--site-muted); }
+:where(:global(html[data-public-theme="dark"])) .quoteControls button { border-color: var(--site-border); }
+:where(:global(html[data-public-theme="dark"])) .quoteControls button:hover { background: var(--site-tint); }
+:where(:global(html[data-public-theme="dark"])) .faqIntro > p:not(.eyebrow),
+:where(:global(html[data-public-theme="dark"])) .faqCategories button,
+:where(:global(html[data-public-theme="dark"])) .faqAnswer p { color: var(--site-muted); }
+:where(:global(html[data-public-theme="dark"])) .faqItem,
+:where(:global(html[data-public-theme="dark"])) .faqItem[data-open=true] { border-color: var(--site-border); }
+:where(:global(html[data-public-theme="dark"])) .faqItem[data-open=true],
+:where(:global(html[data-public-theme="dark"])) .faqCategories button[aria-pressed=true] { background: var(--site-tint); color: var(--site-link); }
+:where(:global(html[data-public-theme="dark"])) .faqItem svg { color: var(--site-link); }
+:where(:global(html[data-public-theme="dark"])) .footer { background: #1b2820; color: var(--ink); }
+:where(:global(html[data-public-theme="dark"])) .footerBrand > span,
+:where(:global(html[data-public-theme="dark"])) .footerLinks a,
+:where(:global(html[data-public-theme="dark"])) .footerBottom { color: var(--site-muted); }
+:where(:global(html[data-public-theme="dark"])) .footerSignoff,
+:where(:global(html[data-public-theme="dark"])) .footerBottom { border-color: var(--line); }
+:where(:global(html[data-public-theme="dark"])) .footerSignoff h2 { color: #c1d7bb; }
+:where(:global(html[data-public-theme="dark"])) .footerScene :is([data-scene-layer],[data-footer-ground]) { filter: brightness(.78) saturate(.85); }
+:where(:global(html[data-public-theme="dark"])) .footerScene [data-footer-bulb] > path:nth-last-child(2) { filter: drop-shadow(0 0 3px #ffbe63); }
 
 .filmHeader,
 .filmHeader[data-audience-open=true],

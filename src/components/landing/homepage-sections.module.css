@@ -125,7 +125,9 @@
   .bundles { gap: 12px; }
 }
 @media(prefers-reduced-motion:reduce) { .rolePhoto img, .primary, .secondary { transition: none; } }
-@media(prefers-color-scheme:dark) { .primary { background: #cce3b3; color: #1c3028; border-color: #cce3b3; } .primary:hover { background: #e1efca; } .rolePhoto > span { background: #25372fe8; color: #f2f5ec; } }
+:where(:global(html[data-public-theme="dark"])) .primary { background: #cce3b3; color: #1c3028; border-color: #cce3b3; }
+:where(:global(html[data-public-theme="dark"])) .primary:hover { background: #e1efca; }
+:where(:global(html[data-public-theme="dark"])) .rolePhoto > span { background: #25372fe8; color: #f2f5ec; }
 
 /* Shared planning, with a clear place for each role. */
 .roleGrid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 28px; }
@@ -391,5 +393,5 @@
 @media(max-width:900px) { .guestLayout { gap: 30px; } }
 @media(max-width:760px) { .guestLayout { grid-template-columns: 1fr; gap: 35px; } .invitationPhoto { height: 220px; } .invitationBody { padding: 24px 18px; } .guestTabs { padding-inline: 6px; } .guestTabs button { font-size: 11px; } .directoryCard > .discoveryBody, .costCard { padding: 25px; } }
 @media(max-width:380px) { .profileRow { gap: 7px; } .profileList img { width: 36px; height: 36px; } .profileList strong { font-size: 14px; } .profileList p { font-size: 12px; } }
-@media(prefers-color-scheme:dark) { .profileRating svg { color: #efbc78; } }
+:where(:global(html[data-public-theme="dark"])) .profileRating svg { color: #efbc78; }
 @media(prefers-reduced-motion:reduce) { .invitationBody { animation: none; } .invitation { transition: none; } }

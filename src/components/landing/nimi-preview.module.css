@@ -174,23 +174,20 @@
   .options button { transition: none; }
 }
 
-@media (prefers-color-scheme: dark) {
-  .section {
-    --paper: #23372c;
-    --ink: #f2f4e8;
-    --muted: #c4d3ba;
-    --line: #587052;
-    --tint: #31473b;
-    --active: #d6e8ae;
-    --active-ink: #263c2d;
-    background: radial-gradient(ellipse at 15% -12%, #436338 0%, transparent 68%),
-      radial-gradient(ellipse at 92% 62%, #34482e 0%, transparent 59%), #21382b;
-  }
-
-  .options button { background: #20372a54; }
-  .options button:hover { background: var(--paper); }
-  .options button[aria-pressed=true] { background: var(--active); }
+:where(:global(html[data-public-theme="dark"])) .section {
+  --paper: #23372c;
+  --ink: #f2f4e8;
+  --muted: #c4d3ba;
+  --line: #587052;
+  --tint: #31473b;
+  --active: #d6e8ae;
+  --active-ink: #263c2d;
+  background: radial-gradient(ellipse at 15% -12%, #436338 0%, transparent 68%),
+    radial-gradient(ellipse at 92% 62%, #34482e 0%, transparent 59%), #21382b;
 }
+:where(:global(html[data-public-theme="dark"])) .options button { background: #20372a54; }
+:where(:global(html[data-public-theme="dark"])) .options button:hover { background: var(--paper); }
+:where(:global(html[data-public-theme="dark"])) .options button[aria-pressed=true] { background: var(--active); }
 .details { min-height: 345px; animation: nimiEnter .3s ease both; }
 .request, .reply { font-size: 14px; line-height: 1.65; }
 .reply { margin-block: 16px; }

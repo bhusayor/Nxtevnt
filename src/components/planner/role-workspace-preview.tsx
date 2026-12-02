@@ -11,6 +11,7 @@ import { ClientGuestAccess } from "@/components/planner/client-guest-access";
 import { VendorWorkspaceMessages } from "@/components/planner/vendor-workspace-messages";
 import { ClientEnquiryWorkspace } from "@/components/planner/client-enquiry-workspace";
 import { RecipientAgendaPreview } from "@/components/planner/agenda/recipient-agenda-preview";
+import { SavedStartingBudget } from "@/components/planner/saved-starting-budget";
 
 export function RoleWorkspacePreview({ role }: { role: "client" | "vendor" }) {
   const vendor = role === "vendor";
@@ -18,6 +19,7 @@ export function RoleWorkspacePreview({ role }: { role: "client" | "vendor" }) {
   return (
     <Suspense fallback={<div className="min-h-screen bg-background" />}>
       <PlannerShell role={role}>
+        <SavedStartingBudget role={role} />
         <RecipientAgendaPreview role={role} />
         {vendor && <VendorWorkspaceMessages />}
         {!vendor ? <><ClientEnquiryWorkspace /><ClientMoodboards /><ClientDesignDecisions /><ClientGuestAccess /><ClientQuestionnaires /></> :

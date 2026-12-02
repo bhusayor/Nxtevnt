@@ -128,20 +128,31 @@
   .providerCover { height: 225px; }
 }
 
-@media (prefers-color-scheme: dark) {
-  .main h1 span, .eyebrow { color: var(--site-link); }
-  .directoryHero p:not(.eyebrow), .previewNote, .heroPhotos > span, .providerBody > p, .providerBottom > span, .empty p, .bottomCta p:not(.eyebrow), .footer p, .footer nav { color: var(--site-muted); }
-  .heroPhotos img:nth-child(2) { border-color: var(--cream); }
-  .footer { background: var(--cream); }
-  .bottomCta { background: var(--site-tint); }
-  .provider, .providerCover > span { background: var(--site-surface); }
-  .provider, .providerBottom, .empty { border-color: var(--site-border); }
-  .providerCover > span { color: var(--ink); }
-  .providerLogo { border-color: var(--site-surface); }
-  .providerRating svg { color: #efbc78; }
-  .providerLogo > span, .serviceChips > span { background: var(--site-tint); color: var(--site-link); }
-  .costSelectMenu { background: #202922; border-color: #435448; }
-  .costSelectMenu [role=option] { color: #f1f3e9; }
-  .costSelectMenu [role=option][data-highlighted] { background: #354338; }
-  .costSelectMenu [role=option] svg { color: #b9d4b9; }
-}
+:where(:global(html[data-public-theme="dark"])) .main h1 span,
+:where(:global(html[data-public-theme="dark"])) .eyebrow { color: var(--site-link); }
+:where(:global(html[data-public-theme="dark"])) .directoryHero p:not(.eyebrow),
+:where(:global(html[data-public-theme="dark"])) .previewNote,
+:where(:global(html[data-public-theme="dark"])) .heroPhotos > span,
+:where(:global(html[data-public-theme="dark"])) .providerBody > p,
+:where(:global(html[data-public-theme="dark"])) .providerBottom > span,
+:where(:global(html[data-public-theme="dark"])) .empty p,
+:where(:global(html[data-public-theme="dark"])) .bottomCta p:not(.eyebrow),
+:where(:global(html[data-public-theme="dark"])) .footer p,
+:where(:global(html[data-public-theme="dark"])) .footer nav { color: var(--site-muted); }
+:where(:global(html[data-public-theme="dark"])) .heroPhotos img:nth-child(2) { border-color: var(--cream); }
+:where(:global(html[data-public-theme="dark"])) .footer { background: var(--cream); }
+:where(:global(html[data-public-theme="dark"])) .bottomCta { background: var(--site-tint); }
+:where(:global(html[data-public-theme="dark"])) .provider,
+:where(:global(html[data-public-theme="dark"])) .providerCover > span { background: var(--site-surface); }
+:where(:global(html[data-public-theme="dark"])) .provider,
+:where(:global(html[data-public-theme="dark"])) .providerBottom,
+:where(:global(html[data-public-theme="dark"])) .empty { border-color: var(--site-border); }
+:where(:global(html[data-public-theme="dark"])) .providerCover > span { color: var(--ink); }
+:where(:global(html[data-public-theme="dark"])) .providerLogo { border-color: var(--site-surface); }
+:where(:global(html[data-public-theme="dark"])) .providerRating svg { color: #efbc78; }
+:where(:global(html[data-public-theme="dark"])) .providerLogo > span,
+:where(:global(html[data-public-theme="dark"])) .serviceChips > span { background: var(--site-tint); color: var(--site-link); }
+:where(:global(html[data-public-theme="dark"])) .costSelectMenu { background: #202922; border-color: #435448; }
+:where(:global(html[data-public-theme="dark"])) .costSelectMenu [role=option] { color: #f1f3e9; }
+:where(:global(html[data-public-theme="dark"])) .costSelectMenu [role=option][data-highlighted] { background: #354338; }
+:where(:global(html[data-public-theme="dark"])) .costSelectMenu [role=option] svg { color: #b9d4b9; }

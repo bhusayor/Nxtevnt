@@ -44,9 +44,32 @@
 .resultLabel, .comparisonLabel { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
 .range { margin-top: 6px; font-size: clamp(31px,4vw,54px); line-height: 1.06; letter-spacing: -.05em; font-weight: 580; font-variant-numeric: tabular-nums; }
 .scenario { margin-top: 7px; color: var(--site-muted); font-size: 14px; line-height: 1.4; }
-.download { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 7px 13px; border-radius: 8px; background: #254e3f; color: #fffaf0; font-size: 13px; font-weight: 650; }
-.download:hover { background: #173e2c; }
-.download svg { width: 16px; height: 16px; flex: none; }
+.estimateCtas { display: flex; flex-wrap: wrap; gap: 10px 12px; margin-top: 24px; }
+.saveBudget, .findPlanner { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 9px 21px; border: 1px solid transparent; border-radius: 999px; font-size: 14px; font-weight: 650; text-align: center; cursor: pointer; }
+.saveBudget { background: #254e3f; color: #fffaf0; box-shadow: 0 9px 18px -12px #254e3f; }
+.saveBudget:hover { background: #173e2c; }
+.findPlanner { border-color: var(--site-link); color: var(--site-link); }
+.findPlanner:hover { background: var(--site-tint); }
+.budgetOverlay { position: fixed; z-index: 100; inset: 0; background: #16281f82; backdrop-filter: blur(3px); }
+div.budgetDialog { position: fixed; z-index: 101; top: 50%; left: 50%; width: min(450px, calc(100% - 28px)); min-height: 0; max-height: calc(100dvh - 28px); overflow: auto; transform: translate(-50%, -50%); padding: clamp(19px,4vw,27px); border: 1px solid var(--site-border); border-radius: 19px; background: var(--site-surface); box-shadow: 0 24px 55px #1233233b; }
+.budgetDialog h2 { padding-right: 30px; font-size: clamp(22px,4.5vw,27px); line-height: 1.15; font-weight: 650; letter-spacing: -.04em; }
+.budgetDialog > p { margin-top: 8px; color: var(--site-muted); font-size: 13px; line-height: 1.55; }
+.budgetClose { position: absolute; top: 13px; right: 13px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--site-link); cursor: pointer; }
+.budgetClose:hover { background: var(--site-tint); }
+.budgetClose svg { width: 18px; height: 18px; }
+.budgetPreview { display: grid; gap: 3px; padding: 12px 14px; margin-block: 15px; border-radius: 10px; background: var(--site-tint); }
+.budgetPreview strong { color: var(--site-link); font-size: 18px; font-weight: 680; }
+.budgetPreview span { color: var(--site-muted); font-size: 12px; }
+.budgetRoles { display: grid; gap: 7px; }
+.budgetRoles button { display: grid; align-items: center; grid-template-columns: 36px minmax(0,1fr) auto; gap: 10px; min-height: 62px; padding: 7px 10px; border: 1px solid var(--site-border); border-radius: 10px; text-align: left; cursor: pointer; }
+.budgetRoles button:hover { border-color: var(--site-link); background: var(--site-tint); }
+.budgetRoles strong, .budgetRoles small { display: block; }
+.budgetRoles strong { font-size: 14px; font-weight: 670; }
+.budgetRoles small { margin-top: 2px; color: var(--site-muted); font-size: 12px; }
+.budgetRoleIcon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; background: var(--site-tint); color: var(--site-link); }
+.budgetRoleIcon svg, .budgetRoleArrow { width: 16px; height: 16px; color: var(--site-link); }
+.budgetDialog :is(a,button):focus-visible { outline: 2px solid var(--site-link); outline-offset: 2px; }
+.budgetDialog > .budgetError { color: #a53730; }
 .breakdown { margin-top: 21px; }
 .breakdown h3 { margin-bottom: 12px; font-size: 15px; font-weight: 700; }
 .breakdown dl { display: grid; gap: 11px; }
@@ -119,6 +142,7 @@
   .heroLink { margin-top: 17px; }
   .result { gap: 12px; }
   .range { font-size: clamp(27px,8vw,44px); }
+  .estimateCtas { display: grid; gap: 8px; }
   .breakdownRow { grid-template-columns: minmax(0,1fr) auto; }
   .breakdownAmount { grid-area: 1 / 2; }
   .bar { grid-column: 1 / -1; }
@@ -137,10 +161,10 @@
   .inputs { gap: 12px 8px; }
   .estimateActions { flex-direction: column; align-items: start; }
 }
-@media (prefers-color-scheme: dark) {
-  .comparisonLabel, .comparisonTable tbody th { color: #e0be82; }
-  .worksheetTotals [data-over=true] strong { color: #ffab9a; }
-}
+:where(:global(html[data-public-theme="dark"])) .comparisonLabel,
+:where(:global(html[data-public-theme="dark"])) .comparisonTable tbody th { color: #e0be82; }
+:where(:global(html[data-public-theme="dark"])) .worksheetTotals [data-over=true] strong { color: #ffab9a; }
+:where(:global(html[data-public-theme="dark"])) .budgetDialog > .budgetError { color: #ffab9a; }
 @media (prefers-reduced-motion: reduce) {
   .bar > span { transition: none; }
 }

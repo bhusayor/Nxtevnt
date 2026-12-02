@@ -35,7 +35,7 @@ export const costGuideQuestions = [
   },
   {
     id: "cost-download", title: "Can I download my estimate?",
-    answer: "Use Download starting budget to get a CSV of the estimate. Open the worksheet first if you want to replace the example amounts and download your own figures.",
+    answer: "Choose Download CSV to export the estimate, or save it as a starting budget when you sign up. Use the worksheet to enter and download your own figures.",
     terms: /\b(download|save|export|csv|spreadsheet|worksheet)\b/,
     href: "#cost-estimate", label: "Go to the estimate",
   },

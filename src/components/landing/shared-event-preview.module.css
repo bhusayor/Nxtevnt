@@ -238,14 +238,12 @@
   .metrics dt { min-height: 2.7em; }
 }
 
-@media (prefers-color-scheme: dark) {
-  .section {
-    --section-paper: #1e2b24;
-    --section-muted: #c8d3c8;
-    --section-accent: #edc48e;
-    --preview-paper: #25342b;
-    --preview-line: #485950;
-    --activity-paper: #384b40;
-    --activity-accent: #e1eddb;
-  }
+:where(:global(html[data-public-theme="dark"])) .section {
+  --section-paper: #1e2b24;
+  --section-muted: #c8d3c8;
+  --section-accent: #edc48e;
+  --preview-paper: #25342b;
+  --preview-line: #485950;
+  --activity-paper: #384b40;
+  --activity-accent: #e1eddb;
 }

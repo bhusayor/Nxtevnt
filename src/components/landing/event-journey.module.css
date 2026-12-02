@@ -93,6 +93,4 @@
   .stepStatus { display: none; }
   .controls button:last-child { margin-left: auto; }
 }
-@media (prefers-color-scheme: dark) {
-  .experience { --journey-accent: #eca676; }
-}
+:where(:global(html[data-public-theme="dark"])) .experience { --journey-accent: #eca676; }

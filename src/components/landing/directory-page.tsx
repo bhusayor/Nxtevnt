@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight, ChevronDown, MapPin, Search, Star, X } from "@/components/ui/icons";
 import { Select } from "@/components/ui/select";
-import { useDirectoryProviders } from "./directory-providers";
+import { plannerServiceLevels, type PlannerServiceLevel } from "@/lib/planner-profile-types";
+import { plannerPackageStartingPrice, useDirectoryProviders } from "./directory-providers";
 import { PublicPageShell } from "./public-page-shell";
 import landing from "./landing.module.css";
 import styles from "./public-pages.module.css";
@@ -37,6 +38,7 @@ const tiers = [
   { value: "elite", label: "Elite" },
 ];
 const tierNames = { standard: "Standard", premium: "Premium", elite: "Elite" };
+const serviceLevels = [{ value: any, label: "Any service level" }, ...plannerServiceLevels.map(level => ({ value: level, label: level }))];
 const emptyFilters = {
   categories: [] as string[],
   cities: [] as string[],
@@ -44,6 +46,7 @@ const emptyFilters = {
   clientRating: any,
   price: any,
   tier: any,
+  serviceLevel: any,
   date: "",
 };
 const dateLabel = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -137,28 +140,33 @@ function DirectoryChoices({ label, options, selected, onChange }: {
   </fieldset>;
 }
 
-export function DirectoryPage() {
+export function DirectoryPage({ startingType = "all", startingLevel }: { startingType?: ListingType; startingLevel?: PlannerServiceLevel } = {}) {
   const [query, setQuery] = useState("");
-  const [type, setType] = useState<ListingType>("all");
-  const [filters, setFilters] = useState(emptyFilters);
+  const [type, setType] = useState<ListingType>(startingType);
+  const [filters, setFilters] = useState({ ...emptyFilters, serviceLevel: startingLevel ?? any });
   const providers = useDirectoryProviders();
   const listings = providers.filter(provider => type === "all" || provider.type === type);
   const cities = [...new Set(listings.map(provider => provider.cityFilter).filter(Boolean))].sort();
   const categories = [...new Set(listings.flatMap(provider => provider.services).filter(Boolean))].sort();
   const searchTerm = query.trim().toLowerCase();
   const eventDay = filters.date ? new Date(`${filters.date}T00:00:00Z`) : null;
-  const matches = listings.filter(provider => {
+  const matches = listings.flatMap(provider => {
+    const level = provider.type === "planners" && filters.serviceLevel !== any ? filters.serviceLevel : undefined;
+    const matchingPackages = level && provider.type === "planners" ? provider.packages.filter(item => item.serviceLevel === level) : undefined;
+    if (matchingPackages?.length === 0) return [];
+    const price = matchingPackages ? plannerPackageStartingPrice(matchingPackages) : provider.price;
     const searchText = [provider.name, provider.city, ...provider.services].join(" ").toLowerCase();
-    return searchText.includes(searchTerm)
+    const matchesFilters = searchText.includes(searchTerm)
       && (!filters.cities.length || filters.cities.includes(provider.cityFilter))
       && (!filters.categories.length || provider.services.some(service => filters.categories.includes(service)))
       && (filters.plannerRating === any || (provider.plannerRating ?? 0) >= Number(filters.plannerRating))
       && (filters.clientRating === any || (provider.clientRating ?? 0) >= Number(filters.clientRating))
-      && (filters.price === any || priceBand(provider.price) === filters.price)
+      && (filters.price === any || priceBand(price) === filters.price)
       && (filters.tier === any || provider.tier === filters.tier)
       && (!eventDay || (provider.blockedDates
         ? !provider.blockedDates.includes(filters.date)
         : provider.availableWeekdays?.includes(eventDay.getUTCDay())));
+    return matchesFilters ? [{ ...provider, price, level }] : [];
   });
   const updateFilter = <Key extends keyof typeof emptyFilters>(key: Key, value: typeof emptyFilters[Key]) =>
     setFilters(current => ({ ...current, [key]: value }));
@@ -171,13 +179,17 @@ export function DirectoryPage() {
       categories: current.categories.filter(category => nextListings.some(provider => provider.services.includes(category))),
       cities: current.cities.filter(city => nextListings.some(provider => provider.cityFilter === city)),
       plannerRating: value === "planners" ? any : current.plannerRating,
+      tier: value === "planners" ? any : current.tier,
+      serviceLevel: value === "planners" ? current.serviceLevel : any,
     }));
   };
   const selectOptions = [
     ...(type === "planners" ? [] : [{ key: "plannerRating" as const, label: "Planner rating", options: ratingOptions }]),
     { key: "clientRating" as const, label: "Client rating", options: ratingOptions },
     { key: "price" as const, label: "Price band", options: priceBands },
-    { key: "tier" as const, label: "Tier", options: tiers },
+    ...(type === "planners"
+      ? [{ key: "serviceLevel" as const, label: "Service level", options: serviceLevels }]
+      : [{ key: "tier" as const, label: "Tier", options: tiers }]),
   ];
   const activeFilters = [
     ...filters.categories.map(value => ({ key: `category:${value}`, label: value, clear: () => updateFilter("categories", filters.categories.filter(item => item !== value)) })),
@@ -213,7 +225,7 @@ export function DirectoryPage() {
           <DirectoryFilterMenu label="City" count={filters.cities.length}>
             <DirectoryChoices key={`city-${type}`} label="Cities" options={cities} selected={filters.cities} onChange={value => updateFilter("cities", value)} />
           </DirectoryFilterMenu>
-          {selectOptions.filter(option => option.key !== "tier").map(({ key, label, options }) => <Select
+          {selectOptions.map(({ key, label, options }) => <Select
             key={key}
             ariaLabel={label}
             displayValue={label}
@@ -230,15 +242,6 @@ export function DirectoryPage() {
             </label>
             <p className={styles.dateNote}>Confirm availability with the provider.</p>
           </DirectoryFilterMenu>
-          <Select
-            ariaLabel="Tier"
-            displayValue="Tier"
-            value={filters.tier}
-            options={tiers}
-            onValueChange={value => updateFilter("tier", value)}
-            className={`${styles.filterPill} ${filters.tier !== any ? styles.filterSelected : ""}`}
-            contentClassName={`${styles.costSelectMenu} ${styles.directorySelectMenu}`}
-          />
         </div>
       </div>
       <div className={styles.resultsBar}>
@@ -253,7 +256,7 @@ export function DirectoryPage() {
         <Link href={provider.href} className={styles.providerLink} aria-label={`View profile for ${provider.name}`} aria-describedby={`rating-${provider.id}`}>
           <div className={styles.providerCover}>
             <Image src={provider.cover} alt="" fill sizes="(max-width: 700px) 90vw, (max-width: 1050px) 45vw, 350px" />
-            <span>{provider.type === "planners" ? "Planner" : "Vendor"}{provider.tier ? ` · ${tierNames[provider.tier]}` : ""}</span>
+            <span>{provider.type === "planners" ? "Planner" : "Vendor"}{provider.level ? ` · ${provider.level}` : provider.tier ? ` · ${tierNames[provider.tier]}` : ""}</span>
           </div>
           <div className={styles.providerBody}>
             <div className={styles.providerLogo}>{provider.logo ? <Image src={provider.logo} alt="" width={58} height={58} /> : <span>{provider.name.split(" ").slice(0,2).map(word => word[0]).join("")}</span>}</div>

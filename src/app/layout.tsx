@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { DM_Sans } from "next/font/google";
+import { publicThemeScript } from "@/lib/public-theme";
 import "./globals.css";
 
 const dmSans = DM_Sans({
@@ -19,6 +20,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" suppressHydrationWarning data-scroll-behavior="smooth" className={`${dmSans.variable} h-full antialiased`}>
+      <head>
+        <script id="public-theme" dangerouslySetInnerHTML={{ __html: publicThemeScript }} />
+      </head>
       <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );

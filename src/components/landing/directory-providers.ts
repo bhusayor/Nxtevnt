@@ -1,6 +1,7 @@
 "use client";
 
 import { usePlannerProfile } from "@/lib/planner-business";
+import type { PlannerProfile } from "@/lib/planner-profile-types";
 import { publicDirectoryVendors } from "@/lib/public-directory";
 import { vendorPresentation } from "@/lib/vendor-presentation";
 
@@ -22,6 +23,13 @@ const vendors = publicDirectoryVendors.map(vendor => ({
   availableWeekdays: vendor.availableWeekdays,
 }));
 
+export function plannerPackageStartingPrice(packages: PlannerProfile["packages"]) {
+  const prices = packages
+    .map(item => item.currency === "NGN" ? Number(item.price) : 0)
+    .filter(price => Number.isFinite(price) && price > 0);
+  return prices.length ? Math.min(...prices) : undefined;
+}
+
 export function useDirectoryProviders() {
   const planner = usePlannerProfile();
   const locationParts = planner.location.split(",").map(part => part.trim());
@@ -29,10 +37,7 @@ export function useDirectoryProviders() {
   const rating = planner.reviews.length
     ? planner.reviews.reduce((sum, review) => sum + review.rating, 0) / planner.reviews.length
     : undefined;
-  const prices = planner.packages
-    .filter(item => item.currency === "NGN")
-    .map(item => Number(item.price))
-    .filter(price => Number.isFinite(price) && price > 0);
+  const packages = planner.packages.filter(item => item.title.trim());
 
   return [{
     id: `planner:${planner.slug}`,
@@ -48,8 +53,9 @@ export function useDirectoryProviders() {
     rating,
     clientRating: rating,
     plannerRating: undefined,
-    price: prices.length ? Math.min(...prices) : undefined,
+    price: plannerPackageStartingPrice(packages),
     tier: undefined,
+    packages,
     blockedDates: planner.booking.showAvailability ? planner.booking.blockedDates : undefined,
     availableWeekdays: undefined,
   }, ...vendors];

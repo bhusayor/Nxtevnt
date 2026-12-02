@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { getEnquiryReceipt } from "@/lib/planner-enquiry";
+import { budgetRoleLabels, startingBudgetRoleFromSearch, type BudgetRole } from "@/lib/starting-budget";
 
 import { AuthDivider } from "@/components/auth/auth-divider";
 import { AuthFormHeader } from "@/components/auth/auth-form-header";
@@ -30,15 +31,23 @@ export function SignupForm() {
   const [errors, setErrors] = useState<SignupErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [enquiryToken, setEnquiryToken] = useState("");
+  const [budgetRole, setBudgetRole] = useState<BudgetRole>();
   useEffect(() => {
-    const token = new URLSearchParams(window.location.search).get("enquiry");
+    const search = window.location.search;
+    const role = startingBudgetRoleFromSearch(search);
+    if (role) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setBudgetRole(role);
+      return;
+    }
+    const token = new URLSearchParams(search).get("enquiry");
     const receipt = token ? getEnquiryReceipt(token) : undefined;
     if (receipt) {
       // Restore the details explicitly supplied in the enquiry before signup.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setName(receipt.name); setEmail(receipt.email); setEnquiryToken(receipt.token);
     }
   }, []);
+  const verificationHref = budgetRole ? `/verify-otp?starting-budget=${budgetRole}` : "/verify-otp";
   const submitDisabled = submitting || !name.trim() || !email.trim() || !password || !termsAccepted || !notificationsAccepted;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -60,12 +69,15 @@ export function SignupForm() {
     window.sessionStorage.setItem("nxtevnt-signup-name", name.trim());
     if (enquiryToken) window.sessionStorage.setItem("nxtevnt.signup.enquiry", enquiryToken);
     else window.sessionStorage.removeItem("nxtevnt.signup.enquiry");
-    router.push("/verify-otp");
+    router.push(verificationHref);
   }
 
   return (
     <div className="space-y-5 md:space-y-3">
-      <AuthFormHeader title={enquiryToken ? "Your enquiry is waiting for you" : "Create your account"} description={enquiryToken ? "Your name and email are already here. Choose a password to save your details and continue to your client workspace." : "Start planning and managing events in one place."} />
+      <AuthFormHeader
+        title={enquiryToken ? "Your enquiry is waiting for you" : budgetRole ? `Create your ${budgetRoleLabels[budgetRole].toLowerCase()} account` : "Create your account"}
+        description={budgetRole ? "Your estimate will be in your workspace after signup." : enquiryToken ? "Your name and email are already here. Choose a password to save your details and continue to your client workspace." : "Start planning and managing events in one place."}
+      />
 
       <form className="space-y-4 md:space-y-3" noValidate onSubmit={handleSubmit}>
         <Input
@@ -165,7 +177,7 @@ export function SignupForm() {
       </form>
 
       <AuthDivider />
-      <SocialAuthButtons mode="signup" disabled={submitting} />
+      <SocialAuthButtons mode="signup" disabled={submitting} verificationHref={verificationHref} />
 
     </div>
   );

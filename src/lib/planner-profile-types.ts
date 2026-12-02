@@ -11,7 +11,9 @@ export function normalizePortfolioFolders(value: unknown, legacyPhotos?: unknown
   const previous = photos(legacyPhotos);
   return previous.length ? [{ id: "portfolio-previous-work", title: "Previous work", description: "", cover: previous[0].src, photos: previous }] : [];
 }
-export type ProfilePackage = { id: string; title: string; description: string; currency: ProfileCurrency; price: string; startingFrom: boolean };
+export const plannerServiceLevels = ["Standard", "Premium", "Luxury"] as const;
+export type PlannerServiceLevel = typeof plannerServiceLevels[number];
+export type ProfilePackage = { id: string; title: string; description: string; currency: ProfileCurrency; price: string; startingFrom: boolean; serviceLevel?: PlannerServiceLevel };
 export type RateCardLine = { id: string; title: string; description: string; price: string; unit: string };
 export type ProfileDocument = { id: string; name: string; type: string; size: number };
 export type PlannerBankAccount = { id: string; currency: ProfileCurrency; bank: string; number: string; name: string; verification: "preview" | "manual" | "pending" | "verified"; isDefault?: boolean };
@@ -34,8 +36,9 @@ export const samplePlannerProfile: PlannerProfile = {
   slug: "amara-co-events", email: "hello@amaraevents.example", phone: "", website: "", banner: "/images/design-system/event-garden-reception.png", logo: "",
   portfolio: [], portfolioFolders: [],
   packages: [
-    { id: "sample-wedding", title: "The wedding edit", description: "Full planning, vendor coordination and thoughtful support from the first conversation to the last guest.", currency: "NGN", price: "1500000", startingFrom: true },
-    { id: "sample-corporate", title: "Corporate, thoughtfully planned", description: "A complete planning service for launches, company celebrations and memorable brand experiences.", currency: "NGN", price: "750000", startingFrom: true },
+    { id: "sample-wedding", title: "The wedding edit", description: "Full planning, vendor coordination and thoughtful support from the first conversation to the last guest.", currency: "NGN", price: "1500000", startingFrom: true, serviceLevel: "Premium" },
+    { id: "sample-corporate", title: "Corporate, thoughtfully planned", description: "A complete planning service for launches, company celebrations and memorable brand experiences.", currency: "NGN", price: "750000", startingFrom: true, serviceLevel: "Standard" },
+    { id: "sample-full-service", title: "Full-service celebration", description: "Bespoke event design, guest logistics and a dedicated production team for multi-day celebrations.", currency: "NGN", price: "3500000", startingFrom: true, serviceLevel: "Luxury" },
   ],
   rateCard: { mode: "create", currency: "NGN", document: null, lines: [], note: "" },
   consultation: { enabled: false, duration: 30, location: "video", address: "", paid: false, currency: "NGN", price: "", bankAccountId: "" },

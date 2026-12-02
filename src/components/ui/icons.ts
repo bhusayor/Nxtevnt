@@ -38,6 +38,7 @@ export { CircleIcon as Circle } from "@phosphor-icons/react/dist/ssr/Circle";
 export { CircleDashedIcon as CircleDashed } from "@phosphor-icons/react/dist/ssr/CircleDashed";
 export { LockSimpleIcon as LockSimple } from "@phosphor-icons/react/dist/ssr/LockSimple";
 export { CheckCircleIcon as CircleCheck } from "@phosphor-icons/react/dist/ssr/CheckCircle";
+export { CircleHalfIcon as CircleHalf } from "@phosphor-icons/react/dist/ssr/CircleHalf";
 export { CurrencyCircleDollarIcon as CircleDollarSign } from "@phosphor-icons/react/dist/ssr/CurrencyCircleDollar";
 export { ClipboardTextIcon as ClipboardCheck } from "@phosphor-icons/react/dist/ssr/ClipboardText";
 export { ClipboardTextIcon as ClipboardList } from "@phosphor-icons/react/dist/ssr/ClipboardText";
@@ -93,6 +94,7 @@ export { SidebarSimpleIcon as PanelLeft } from "@phosphor-icons/react/dist/ssr/S
 export { ChatCircleDotsIcon as MessageCircleReply } from "@phosphor-icons/react/dist/ssr/ChatCircleDots";
 export { ChatTextIcon as MessageSquareText } from "@phosphor-icons/react/dist/ssr/ChatText";
 export { MonitorIcon as Monitor } from "@phosphor-icons/react/dist/ssr/Monitor";
+export { MoonIcon as Moon } from "@phosphor-icons/react/dist/ssr/Moon";
 export { DotsThreeIcon as MoreHorizontal } from "@phosphor-icons/react/dist/ssr/DotsThree";
 export { MusicNotesIcon as Music2 } from "@phosphor-icons/react/dist/ssr/MusicNotes";
 export { NotePencilIcon as NotebookPen } from "@phosphor-icons/react/dist/ssr/NotePencil";
