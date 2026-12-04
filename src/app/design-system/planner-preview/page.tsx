@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Monitor, Smartphone } from "@/components/ui/icons";
 import { UpcomingEvents } from "@/components/planner/upcoming-events";
@@ -22,7 +22,9 @@ export default function PlannerLayoutPreview() {
         <Button size="sm" variant={mobile ? "primary" : "outline"} aria-pressed={mobile} onClick={() => setMobile(true)} leadingIcon={<Smartphone className="size-4" aria-hidden="true" />}>Mobile width</Button>
       </div>
       <div className={mobile ? "mx-auto w-full max-w-[390px]" : "w-full"}>
-        <UpcomingEvents events={overviewEvents.slice(0, count)} />
+        <Suspense fallback={<div className="min-h-48" />}>
+          <UpcomingEvents events={overviewEvents.slice(0, count)} />
+        </Suspense>
       </div>
     </main>
   );

@@ -6,8 +6,10 @@ const stub = name => stubs[name] ||= Object.assign(() => null, { displayName: na
 for (const ext of ['.ts', '.tsx']) Module._extensions[ext] = (mod, file) => mod._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: 1, target: 9, jsx: 4, esModuleInterop: true } }).outputText, file);
 Module._load = function(id, parent, main) {
   if (id.startsWith('@/components/ui/') || id === '@radix-ui/react-dialog') return new Proxy({}, { get: (_, name) => name === '__esModule' ? true : stub(id + '.' + name) });
-  if (id === 'next/link') return stub(id);
-  if (id === '@/lib/planner-events') return { usePlannerEvents: () => [currentEvent], useBrowserReady: () => true, getPlannerEventById: () => currentEvent, updatePlannerEvent: (_id, recipe) => { if (failSave) throw Error('Storage full'); currentEvent = recipe(currentEvent); } };
+  if (id === '@/lib/planner-team') return { usePlannerTeam: () => [{ id: 'owner', name: 'Amaka', isOwner: true }, { id: 'kemi', name: 'Kemi' }] };
+  if (id === '@/lib/planner-business-workspace') return { useBusinessWorkspace: () => ({ staff: { kemi: { role: 'Coordinator', phone: '08095550110' } } }) };
+  if (id === 'next/link' || id === 'next/image') return stub(id);
+  if (id === '@/lib/planner-events') return { ...originalLoad.call(this, path.join(root, 'src/lib/planner-events'), parent, main), usePlannerEvents: () => [currentEvent], useBrowserReady: () => true, getPlannerEventById: () => currentEvent, getEventNotes: event => event.noteEntries || [], updatePlannerEvent: (_id, recipe) => { if (failSave) throw Error('Storage full'); currentEvent = recipe(currentEvent); } };
   if (id.startsWith('@/')) id = path.join(root, 'src', id.slice(2));
   return originalLoad.call(this, id, parent, main);
 };
@@ -30,6 +32,14 @@ const { ControlLinkPanel } = require('../src/components/planner/control-room/con
 const { CrewBoard } = require('../src/components/planner/control-room/crew-board.tsx');
 const { PublicCrewBoard } = require('../src/components/planner/control-room/public-crew-board.tsx');
 const { EventControlRoom } = require('../src/components/planner/event-control-room.tsx');
+const { operateControlGate, availableGateData, controlRoomActivity } = require('../src/lib/control-room-gate.ts');
+const { guestArrivalGroup, guestCheckInCounts, guestGateBand, guestGateCode, guestGateTable, resolveGateCode, searchGateGuests, setGuestArrival } = require('../src/lib/guest-checkin.ts');
+const { guestGatePin, sampleGuestWorkspace } = require('../src/lib/event-guests.ts');
+const { ControlLiveBoard } = require('../src/components/planner/control-room/control-live-board.tsx');
+const { ControlDayReviewPanel } = require('../src/components/planner/control-room/control-day-review.tsx');
+const { ControlPostTitle } = require('../src/components/planner/control-room/control-post-title.tsx');
+const { ControlGate, ControlGateTile } = require('../src/components/planner/control-room/control-gate.tsx');
+const { ControlAddPosts } = require('../src/components/planner/control-room/control-add-posts.tsx');
 const fixture = { id: 'fixture', name: 'Reference event', date: '2030-08-20', tier: 'premium', timeZone: 'Africa/Lagos', sections: { tasks: [{ id: 'unchanged' }] } };
 const save = recipe => { if (failSave) return false; currentEvent = recipe(currentEvent); return true; };
 (async () => {
@@ -49,7 +59,8 @@ const save = recipe => { if (failSave) return false; currentEvent = recipe(curre
   assert.equal(control.moveControlPost(event, event.controlRoom.areas[0].id, 1), event);
   event = control.patchControlPost(event, venueId, { shown: false });
   assert.throws(() => control.reportControlStatus(event, room.token, venue.crewIds[0], venueId, 'fine', ''), /shown posts/);
-  const boardText = text(render(CrewBoard, { eventName: event.name, room: event.controlRoom, crewId: '', onCrewChange() {}, onReport() {} }));
+  const boardText = text(render(CrewBoard, { eventName: event.name, date: '2026-11-24', room: event.controlRoom, crewId: '', preview: true, onCrewChange() {}, onReport() {} }));
+  assert(boardText.includes('24 Nov 2026'), 'Phone preview uses a short, day-first date');
   assert(!boardText.includes('Venue & power'), 'Hidden posts do not leak into phone board');
   event = control.patchControlPost(event, venueId, { shown: true });
   assert.throws(() => control.saveControlPost(event, { ...venue, contacts: Array.from({ length: 4 }, (_, i) => ({ id: String(i), name: 'Person', role: '', phone: '08000000000' })) }), /three contacts/);
@@ -103,5 +114,195 @@ const save = recipe => { if (failSave) return false; currentEvent = recipe(curre
   button(linkUI(), 'Public').props.onClick(); assert(!linkUI().some(node => node.props?.['aria-label'] === 'Crew passcode'));
   await submit(linkUI()); assert.equal(currentEvent.controlRoom.passcodeHash, undefined);
   currentEvent = { ...currentEvent, controlRoom: { ...currentEvent.controlRoom, stopsAt: '2020-01-01T00:00:00Z' } }; assert(text(render(PublicCrewBoard, { token: currentEvent.controlRoom.token })).includes('Crew link unavailable'));
-  console.log('PASS: Control room reference readiness, post editors, contacts, visibility, order, templates, local passcode/expiry, timezone, live reports and preview isolation.');
+  currentEvent = control.setUpControlRoom(fixture);
+  const addUI = () => render(ControlAddPosts, { event: currentEvent, save, onClose() {} });
+  assert(text(addUI()).includes('Added'));
+  field(addUI(), 'Search suggested posts').props.onChange({ target: { value: 'decor' } });
+  assert(text(addUI()).includes('Décor & flowers'));
+  button(addUI(), 'Select all results').props.onClick();
+  button(addUI(), 'Other / custom post').props.onClick();
+  field(addUI(), 'Post name').props.onChange({ target: { value: 'Gifts & cards' } });
+  submit(addUI());
+  assert.deepEqual(currentEvent.controlRoom.areas.slice(6).map(post => post.title), ['Décor & flowers', 'Gifts & cards']);
+  assert.equal(control.addControlPosts(currentEvent, ['gate', 'decor']), currentEvent);
+  assert.throws(() => control.addControlPosts(currentEvent, [], 'guests & gate'), /already on the board/);
+
+  const gatePost = control.controlGatePost(currentEvent.controlRoom);
+  const staff = { id: 'team:kemi', name: 'Kemi', phone: '08095550110', company: 'Coordinator' };
+  states.delete(ControlPostEditor);
+  const teamUI = () => render(ControlPostEditor, { event: currentEvent, post: currentEvent.controlRoom.areas[0], save, disabled: false, team: [staff] });
+  const memberPicker = field(teamUI(), 'Point person for Guests & gate');
+  const source = field(teamUI(), 'Point person source');
+  assert.deepEqual(source.props.options.map(item => item.label), ['From Team', 'No account']);
+  assert.equal(source.props.value, 'team');
+  assert.deepEqual(memberPicker.props.options.map(item => item.label), ['Kemi']);
+  assert.equal(memberPicker.props.placeholder, 'Pick from Team');
+  memberPicker.props.onValueChange(staff.id);
+  assert(text(teamUI()).includes(staff.phone));
+  submit(teamUI());
+  assert.equal(currentEvent.controlRoom.areas[0].crewIds[0], staff.id);
+  assert.equal(currentEvent.controlRoom.crew[0].phone, staff.phone);
+
+  const titleUI = () => render(ControlPostTitle, {
+    title: currentEvent.controlRoom.areas[0].title, disabled: false,
+    onRename: title => save(current => control.renameControlPost(current, gatePost.id, title)),
+  });
+  button(titleUI(), 'Rename Guests & gate').props.onClick();
+  field(titleUI(), 'Post title').props.onChange({ target: { value: 'Main gate' } });
+  submit(titleUI());
+  assert.equal(currentEvent.controlRoom.areas[0].title, 'Main gate');
+  const legacy = { ...currentEvent, controlRoom: { ...currentEvent.controlRoom, areas: [{ ...gatePost, suggestionId: undefined }, ...currentEvent.controlRoom.areas.slice(1)] } };
+  const renamed = control.renameControlPost(legacy, gatePost.id, 'Main gate');
+  assert.equal(control.controlGatePost(renamed.controlRoom).id, gatePost.id, 'Renaming a legacy gate keeps the check-in connection');
+  assert.throws(() => control.renameControlPost(currentEvent, gatePost.id, 'Venue & power'), /already on the board/);
+
+
+  const workspace = sampleGuestWorkspace();
+  const guest = { ...workspace.guests[0], rsvp: 'coming', groupId: 'party-1', tableId: workspace.tables[0].id };
+  const partner = { ...workspace.guests[1], rsvp: 'coming', groupId: 'party-1' };
+  const other = { ...workspace.guests[2], rsvp: 'coming' };
+  const data = { ...workspace, guests: [guest, partner, other] };
+  currentEvent = control.shareControlRoom({ ...currentEvent, guestWorkspace: data }, true);
+  const crewOperator = { token: currentEvent.controlRoom.token, crewId: staff.id };
+  currentEvent = control.joinControlRoom(currentEvent, crewOperator.token, crewOperator.crewId);
+  assert.equal(control.joinControlRoom(currentEvent, crewOperator.token, crewOperator.crewId), currentEvent);
+  assert.deepEqual(guestArrivalGroup(data, guest).map(person => person.id), [guest.id, partner.id], 'Legacy display groups do not imply a joint arrival');
+  assert.deepEqual(searchGateGuests(data.guests, guestGatePin(guest.id)).map(person => person.id), [guest.id]);
+  assert(searchGateGuests(data.guests, guest.phone.replace('+234', '0')).some(person => person.id === guest.id));
+  assert.equal(guestGateTable(data, guest), workspace.tables[0].name);
+  assert.equal(guestGateBand(data, guest), 'Blue');
+  const gateCode = guestGateCode(fixture.id, guest.id);
+  assert.equal(resolveGateCode(data.guests, fixture.id, gateCode), guest);
+  assert.equal(resolveGateCode(data.guests, 'another-event', gateCode), undefined);
+  const qr = require('../src/vendor/qrcode/lib/core/qrcode').create(gateCode).modules;
+  const margin = 4, scale = 4, width = (qr.size + 2 * margin) * scale;
+  const rgba = new Uint8ClampedArray(width * width * 4).fill(255);
+  for (let row = 0; row < qr.size; row++) for (let col = 0; col < qr.size; col++) {
+    if (!qr.get(row, col)) continue;
+    for (let y = 0; y < scale; y++) for (let x = 0; x < scale; x++) {
+      const index = (((row + margin) * scale + y) * width + (col + margin) * scale + x) * 4;
+      rgba.fill(0, index, index + 3);
+    }
+  }
+  assert.equal(require('jsqr')(rgba, width, width).data, gateCode, 'The scanner decodes codes generated by Guests');
+  const run = action => { currentEvent = operateControlGate(currentEvent, crewOperator, action); return true; };
+  const gateUI = () => render(ControlGate, { eventId: fixture.id, post: currentEvent.controlRoom.areas[0], gate: { data: availableGateData(currentEvent), run } });
+  const guestRow = gateUI().find(node => node.type === 'button' && text(node).trim().startsWith(guest.name));
+  assert(guestRow);
+  guestRow.props.onClick();
+  const arrival = gateUI().find(node => node.props?.guest?.id === guest.id && node.props?.checkIn);
+  assert(arrival, 'The guest row opens their arrival card');
+  const arrivalUI = render(arrival.type, arrival.props);
+  assert(text(arrivalUI).includes(workspace.tables[0].name));
+  assert(text(arrivalUI).includes('Who is here?'));
+  button(arrivalUI, 'Check in selected (1)').props.onClick();
+  assert.equal(currentEvent.guestWorkspace.guests[0].checkedInBy, 'Kemi');
+  assert.equal(currentEvent.guestWorkspace.guests[1].checkedInAt, undefined);
+  const firstArrival = currentEvent.guestWorkspace.guests[0].checkedInAt;
+  run({ kind: 'check-in', ids: [guest.id, partner.id] });
+  assert.equal(currentEvent.guestWorkspace.guests[0].checkedInAt, firstArrival, 'A second scan preserves the first check-in');
+  run({ kind: 'walk-in', name: 'Tola', phone: '' });
+  assert.deepEqual(guestCheckInCounts(currentEvent.guestWorkspace.guests), { checkedIn: 3, notYetIn: 1, expected: 3, walkIns: 1 });
+  currentEvent = { ...currentEvent, guestWorkspace: setGuestArrival(currentEvent.guestWorkspace, [other.id], true, 'Planner') };
+  run({ kind: 'support' });
+  assert(controlRoomActivity(currentEvent.controlRoom, currentEvent.guestWorkspace).some(entry => entry.text === `${other.name} checked in`));
+  assert(controlRoomActivity(currentEvent.controlRoom, currentEvent.guestWorkspace).some(entry => entry.tone === 'urgent'));
+  const liveUI = () => render(ControlLiveBoard, { event: currentEvent, operator: 'Amaka', save, onSetup() {} });
+  const tile = liveUI().find(node => node.type === ControlGateTile);
+  assert(tile, 'Live board shows guest check-in separately from post setup');
+  button(render(ControlGateTile, tile.props), 'Guest check-in').props.onClick();
+  assert(liveUI().some(node => node.type === ControlGate));
+  assert(text(gateUI()).includes('Not on the list? Add as a walk-in.'));
+  button(liveUI(), 'Take it').props.onClick();
+  assert.equal(control.controlGatePost(currentEvent.controlRoom).helpOwner, 'Amaka');
+  assert.throws(() => control.handleControlHelp(currentEvent, gatePost.id, 'Kemi', 'claim'), /already on this request/);
+  button(liveUI(), 'Mark resolved').props.onClick();
+  assert.equal(control.controlGatePost(currentEvent.controlRoom).status, 'fine');
+  assert.equal(control.controlGatePost(currentEvent.controlRoom).helpOwner, undefined);
+  assert(controlRoomActivity(currentEvent.controlRoom).some(entry => entry.text === 'Amaka resolved Main gate'));
+
+  assert.throws(() => operateControlGate(currentEvent, { ...crewOperator, token: 'wrong' }, { kind: 'support' }), /link is closed/);
+  assert.throws(() => operateControlGate({ ...currentEvent, guestWorkspace: { ...currentEvent.guestWorkspace, clientAccessLevel: 2 } }, crewOperator, { kind: 'support' }), /unavailable/);
+  assert.throws(() => operateControlGate({ ...currentEvent, guestWorkspace: { ...currentEvent.guestWorkspace, gateSettings: { ...currentEvent.guestWorkspace.gateSettings, allowWalkIns: false } } }, crewOperator, { kind: 'walk-in', name: 'Tola', phone: '' }), /not accepting walk-ins/);
+  assert.equal(control.patchControlPost(currentEvent, gatePost.id, { shown: false }).controlRoom.areas[0].shown, false);
+
+  const activeBoard = () => rootUI().find(node => node.type === ControlLiveBoard);
+  const liveBar = () => render(ControlLiveBoard, activeBoard().props).find(node => node.props?.actions);
+  const menu = () => walk(liveBar().props.actions).find(node => node.props?.label === 'Live board options').props.items;
+  assert.deepEqual(menu().map(item => item.label), ['Edit posts', 'Preview — what your crew sees', 'Pause link', 'End the day']);
+  assert.equal(menu().at(-1).destructive, true);
+  menu().find(item => item.label === 'Preview — what your crew sees').onSelect();
+  rootUI().find(node => node.props?.title === 'What your crew sees').props.onClose();
+  const liveRoom = currentEvent.controlRoom;
+  const crewUI = () => render(PublicCrewBoard, { token: liveRoom.token });
+  menu().find(item => item.label === 'Pause link').onSelect();
+  assert.equal(activeBoard().props.status, 'paused');
+  assert(text(crewUI()).includes('Crew link paused'));
+  assert.throws(() => operateControlGate(currentEvent, crewOperator, { kind: 'support' }), /link is closed/);
+  button(walk(liveBar().props.actions), 'Resume link').props.onClick();
+  assert.equal(activeBoard().props.status, 'live');
+  assert.equal(currentEvent.controlRoom.token, liveRoom.token);
+  assert.equal(currentEvent.controlRoom.startedAt, liveRoom.startedAt);
+  assert(crewUI().some(node => node.type === CrewBoard));
+  const endDialog = () => rootUI().find(node => node.props?.title === 'End the day?');
+  menu().at(-1).onSelect();
+  button(walk(endDialog().props.footer), 'Keep going').props.onClick();
+  assert(control.controlRoomLive(currentEvent.controlRoom));
+  menu().at(-1).onSelect();
+  failSave = true;
+  button(walk(endDialog().props.footer), 'End the day').props.onClick();
+  assert(text(endDialog()).includes('Storage full'));
+  assert(control.controlRoomLive(currentEvent.controlRoom));
+  failSave = false;
+  const arrivals = currentEvent.guestWorkspace;
+  button(walk(endDialog().props.footer), 'End the day').props.onClick();
+  assert(!control.controlRoomLive(currentEvent.controlRoom));
+  assert(text(crewUI()).includes('The day has ended'));
+  assert.equal(currentEvent.guestWorkspace, arrivals, 'Ending a control room session preserves guest check-ins');
+  assert.equal(currentEvent.cancelledAt, undefined, 'End the day does not cancel the event');
+  const review = currentEvent.controlRoom.dayReview;
+  assert.equal(review.crewCount, 1);
+  assert.equal(review.issues.length, 1);
+  assert.equal(review.issues[0].post, 'Main gate');
+  assert.equal(review.issues[0].handledBy, 'Amaka');
+  const reviewUI = () => {
+    const panel = rootUI().find(node => node.type === ControlDayReviewPanel);
+    return render(ControlDayReviewPanel, panel.props);
+  };
+  assert(text(reviewUI()).includes('Day in review'));
+  const saveReview = button(reviewUI(), 'Save to the event').props.onClick;
+  saveReview();
+  saveReview();
+  assert.equal(currentEvent.noteEntries.length, 1);
+  assert(currentEvent.noteEntries[0].body.includes('Gate support requested'));
+  assert(button(reviewUI(), 'Saved to event notes').props.disabled);
+  button(reviewUI(), 'Start a new day').props.onClick();
+  const newLinkPanel = rootUI().find(node => node.type === ControlLinkPanel);
+  states.delete(ControlLinkPanel);
+  await submit(render(ControlLinkPanel, newLinkPanel.props));
+  assert(control.controlRoomLive(currentEvent.controlRoom));
+  assert.notEqual(currentEvent.controlRoom.token, liveRoom.token);
+  assert(text(crewUI()).includes('Crew link unavailable'));
+  assert.equal(currentEvent.controlRoom.areas[0].title, 'Main gate');
+  assert.equal(currentEvent.noteEntries.length, 1);
+
+  const start = Date.parse('2030-08-20T14:00:00Z');
+  const minute = 60_000;
+  const at = minutes => new Date(start + minutes * minute).toISOString();
+  const finished = control.endControlRoom({
+    ...currentEvent,
+    controlRoom: {
+      ...currentEvent.controlRoom, shared: false, startedAt: at(0), pausedMs: 5 * minute, pausedAt: at(35), stopsAt: at(40),
+      activity: [
+        { id: 'help', areaId: 'venue', areaTitle: 'Venue', at: at(25), status: 'help-now', by: 'Musa', note: '' },
+        { id: 'watch', areaId: 'venue', areaTitle: 'Venue', at: at(20), status: 'watching', by: 'Musa', note: 'Generator delayed' },
+        { id: 'old-join', kind: 'joined', crewId: 'prior', by: 'Prior crew', at: at(-5) },
+      ],
+    },
+  }, start + 50 * minute).controlRoom.dayReview;
+  assert.equal(finished.liveMs, 30 * minute, 'Elapsed time excludes pauses and caps at link expiry');
+  assert.equal(finished.crewCount, 0, 'The review excludes prior sessions');
+  assert.equal(finished.issues.length, 1, 'Escalating Watching to Help now keeps one concern');
+  assert.equal(finished.issues[0].note, 'Generator delayed');
+  console.log('PASS: Control room setup, shared guest arrivals, gate access, phone previews, pause, resume, end and day review.');
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => { Object.assign(React, oldHooks); Module._load = originalLoad; });

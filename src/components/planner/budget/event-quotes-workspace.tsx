@@ -1,0 +1,265 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { Archive, CalendarClock, ChevronDown, ClipboardList, Clock3, FileText, Plus } from "@/components/ui/icons";
+import { Button } from "@/components/ui/button";
+import { budgetToday, formatBudgetMoney, isBooked, type BudgetGroup, type BudgetItem } from "@/lib/planner-budget";
+import { useBusinessWorkspace } from "@/lib/planner-business-workspace";
+import { usePlannerVendorReplies } from "@/lib/planner-vendor-replies";
+import { useVendorRequests } from "@/lib/planner-vendor-requests";
+import { bookEventQuote, confirmQuoteStatus, useSavedEventQuotes, type QuoteStatusAction } from "@/lib/event-quote-store";
+import { eventQuoteListId, eventQuoteSamples, sampleQuoteCurrency, sampleQuoteListId, sampleQuotePrefix } from "@/lib/event-quote-samples";
+import { assembleEventQuotes, isArchivedQuote, nearExpiry, quoteValue, type EventQuote } from "@/lib/event-quotes";
+import type { PlannerEvent } from "@/lib/planner-events";
+import { cn } from "@/lib/utils/cn";
+import { ServiceDialog } from "../guest-services/service-ui";
+import { BudgetGroupBadge } from "./budget-group-icon";
+import { panel, QuoteComparison, QuoteRow, type QuoteAction } from "./event-quote-display";
+import { EventQuoteForm } from "./event-quote-form";
+import { QuoteChangeNotice, type QuoteNotice } from "./quote-change-notice";
+import { EventQuoteThread, QuoteNudge } from "./event-quote-thread";
+
+type OpenDialog =
+  | { action: "received" | "waiting"; itemId?: string }
+  | { action: "edit" | "assign" | "book" | "nudge"; quote: EventQuote };
+
+function statusConfirmation(action: QuoteStatusAction, quote: EventQuote) {
+  const vendor = quote.vendor;
+  return {
+    shortlist: quote.status === "shortlisted"
+      ? { title: "Remove from shortlist?", detail: `${vendor}’s quote will stay in Active quotes.`, button: "Remove from shortlist", saved: "Removed from shortlist." }
+      : { title: "Shortlist this quote?", detail: `${vendor} will be marked Shortlisted for this budget item.`, button: "Shortlist quote", saved: "Quote shortlisted." },
+    decline: { title: "Decline this quote?", detail: `${vendor}’s quote will move to Archived as Declined.`, button: "Decline quote", saved: "Quote declined and moved to Archived." },
+    archive: { title: "Archive this quote?", detail: `${vendor}’s quote and history will move to Archived.`, button: "Archive quote", saved: "Quote archived." },
+    close: { title: "Close this request?", detail: quote.price
+      ? `The wait for ${vendor}’s reply will end. Their current price will stay in Active quotes.`
+      : `The request to ${vendor} will move to Archived.`, button: "Close request", saved: "Request closed." },
+    restore: { title: "Bring this quote back?", detail: `${vendor}’s quote and history will return to Active quotes.`, button: "Bring back", saved: "Quote restored." },
+  }[action];
+}
+
+function groupQuotes(items: BudgetItem[], active: EventQuote[], archived: EventQuote[]) {
+  return items.map(item => ({
+    item,
+    active: active.filter(quote => quote.item?.id === item.id),
+    closed: archived.filter(quote => quote.item?.id === item.id && quote.status === "not-chosen").length,
+  })).filter(group => group.active.length || group.closed)
+    .sort((a, b) => Number(isBooked(a.item)) - Number(isBooked(b.item)) || a.item.name.localeCompare(b.item.name));
+}
+
+function QuoteGroup({ quotes, item, group, currency, today, closed, onAction, onOpen, onArchive }: {
+  quotes: EventQuote[]; item?: BudgetItem; group?: BudgetGroup; currency: string; today: string; closed: number;
+  onAction?: (action: QuoteAction, quote: EventQuote) => void;
+  onOpen: (quote: EventQuote) => void;
+  onArchive: () => void;
+}) {
+  const [comparing, setComparing] = useState(false);
+  const listQuotes = comparing && item ? quotes.filter(quote => !quote.price) : quotes;
+  return <section className={panel} aria-label={item?.name ?? "Needs a budget item"}>
+    <header className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border-b border-border-subtle bg-[#f8faf5] px-4 py-3 sm:px-5">
+      <div className="flex min-w-0 items-center gap-2.5">
+        {item && <BudgetGroupBadge name={group?.name ?? item.name} />}
+        <div className="min-w-0">
+          {group && <p className="text-xs text-text-tertiary">{group.name}</p>}
+          <h3 className="mt-0.5 break-words text-sm font-semibold">{item?.name ?? "Needs a budget item"}</h3>
+          <p className="mt-1 text-xs text-text-secondary">{item ? `${isBooked(item) ? `Booked${item.vendor ? ` with ${item.vendor}` : ""}` : "Not booked"} · Budget ${item.budgeted ? formatBudgetMoney(item.budgeted, currency) : "not set"}` : "Link each request or reply to a budget item to compare it."}</p>
+        </div>
+      </div>
+      {item && quotes.length > 0 && <div role="group" aria-label={`View for ${item.name}`} className="flex shrink-0 rounded-lg border border-border-subtle bg-white p-0.5">
+        {[{ label: "List", value: false }, { label: "Side by side", value: true }].map(view => <button key={view.label} type="button" aria-pressed={comparing === view.value} onClick={() => setComparing(view.value)} className={cn("min-h-9 rounded-md px-2.5 text-xs font-semibold", comparing === view.value ? "bg-[#e9f0e6] text-brand-primary" : "text-text-secondary hover:bg-background-subtle")}>{view.label}</button>)}
+      </div>}
+    </header>
+    {comparing && item && <QuoteComparison quotes={quotes} item={item} currency={currency} onOpen={onOpen} onBook={onAction && (quote => onAction("book", quote))} />}
+    {listQuotes.length > 0 && <div className={cn("divide-y divide-border-subtle", comparing && "border-t border-border-subtle")}>
+      {listQuotes.map(quote => <QuoteRow key={quote.id} quote={quote} currency={currency} today={today} onOpen={() => onOpen(quote)} onAction={onAction && (action => onAction(action, quote))} />)}
+    </div>}
+    {closed > 0 && <p className="flex flex-wrap items-center gap-2 border-t border-border-subtle px-4 py-3 text-xs text-text-secondary sm:px-5">
+      {closed} other {closed === 1 ? "quote moved" : "quotes moved"} to Archived.
+      <button type="button" className="font-semibold text-brand-primary underline-offset-4 hover:underline" onClick={onArchive}>See archived quotes</button>
+    </p>}
+  </section>;
+}
+
+export function EventQuotesWorkspace({ event, items, groups, initialQuoteId }: {
+  event: PlannerEvent; items: BudgetItem[]; groups: BudgetGroup[]; initialQuoteId?: string;
+}) {
+  const savedQuotes = useSavedEventQuotes();
+  const requests = useVendorRequests();
+  const replies = usePlannerVendorReplies();
+  const { vendors } = useBusinessWorkspace();
+  const [dialog, setDialog] = useState<OpenDialog | null>(null);
+  const [statusChange, setStatusChange] = useState<{ kind: QuoteStatusAction; quote: EventQuote }>();
+  const [notice, setNotice] = useState<QuoteNotice | null>(null);
+  const [error, setError] = useState("");
+  const today = budgetToday();
+  const realItems = items.filter(item => item.status !== "cancelled");
+  const realQuotes = assembleEventQuotes(event, realItems, savedQuotes, requests, replies, today, new Map(vendors.map(vendor => [vendor.name.trim().toLowerCase(), vendor.phone])));
+  const showSamples = initialQuoteId !== eventQuoteListId;
+  const [selectedId, setSelectedId] = useState(initialQuoteId === sampleQuoteListId || initialQuoteId === eventQuoteListId ? undefined : initialQuoteId);
+  const [showArchived, setShowArchived] = useState(false);
+  const lastTrigger = useRef<HTMLElement | null>(null);
+  const activeButton = useRef<HTMLButtonElement>(null);
+  const archiveButton = useRef<HTMLButtonElement>(null);
+  const sampleData = showSamples ? eventQuoteSamples(event.id, today) : undefined;
+  const currency = event.currency || "NGN";
+  const sampleActive = sampleData?.quotes.filter(quote => !isArchivedQuote(quote)) ?? [];
+  const sampleArchived = sampleData?.quotes.filter(isArchivedQuote) ?? [];
+  const current = realQuotes.find(quote => quote.id === selectedId) ?? sampleData?.quotes.find(quote => quote.id === selectedId);
+  const currentIsSample = current?.id.startsWith(sampleQuotePrefix) ?? false;
+  const active = realQuotes.filter(quote => !isArchivedQuote(quote));
+  const archived = realQuotes.filter(isArchivedQuote);
+  const unlinked = active.filter(quote => !quote.item);
+  const unquoted = realItems.filter(item => !isBooked(item) && !realQuotes.some(quote => quote.item?.id === item.id));
+  const grouped = groupQuotes(realItems, active, archived);
+  const archivedCount = archived.length + sampleArchived.length;
+  const metrics = [
+    { label: "Quotes in", value: active.filter(quote => quote.price).length, icon: FileText, tone: "bg-[#edf3f9] text-[#4c738f]" },
+    { label: "Waiting for a reply", value: active.filter(quote => quote.waitingSince && quote.status !== "booked").length, icon: Clock3, tone: "bg-[#fbf1dd] text-[#93671f]" },
+    { label: "Expiring soon", value: active.filter(quote => nearExpiry(quote, today)).length, icon: CalendarClock, tone: "bg-[#f9eee0] text-[#976138]" },
+    { label: "Items still to book", value: realItems.filter(item => !isBooked(item)).length, icon: ClipboardList, tone: "bg-[#e8f2e9] text-[#3c6b4f]" },
+  ];
+
+  function openQuote(quote: EventQuote) {
+    lastTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setError("");
+    setSelectedId(quote.id);
+  }
+
+  function openArchive() {
+    setShowArchived(true);
+    archiveButton.current?.focus();
+  }
+
+  function report(message: string, undo?: () => void) { setNotice({ message, undo }); setError(""); }
+  function action(kind: QuoteAction, quote: EventQuote) {
+    if (quote.id.startsWith(sampleQuotePrefix)) return;
+    setError("");
+    if (kind === "edit" || kind === "assign" || kind === "nudge") { setDialog({ action: kind, quote }); return; }
+    if (kind === "book") {
+      if (quote.price && quoteValue(quote.price, currency) === undefined) { setDialog({ action: "edit", quote }); return; }
+      setDialog({ action: "book", quote }); return;
+    }
+    setStatusChange({ kind, quote });
+  }
+
+  const confirmation = statusChange && statusConfirmation(statusChange.kind, statusChange.quote);
+  function closeConfirmation() { setStatusChange(undefined); setError(""); }
+
+  const booking = dialog?.action === "book" ? dialog.quote : undefined;
+  const bookingAmount = quoteValue(booking?.price, currency);
+  const replacing = booking?.item && isBooked(booking.item);
+  return <div className="min-w-0 space-y-5">
+    <header className="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h2 className="text-xl font-semibold tracking-tight">Quotes</h2>
+        <p className="mt-1 text-sm text-text-secondary">Track vendor replies, compare prices and decide what to book.</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" size="sm" variant="outline" onClick={() => setDialog({ action: "waiting" })}>I asked for a quote</Button>
+        <Button type="button" size="sm" leadingIcon={<Plus className="size-4" />} onClick={() => setDialog({ action: "received" })}>Add quote</Button>
+      </div>
+    </header>
+      <dl className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4" aria-label="Event quote summary">
+        {metrics.map(({ label, value, icon: Icon, tone }) => <div key={label} className={cn(panel, "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 p-3 sm:p-4")}>
+          <dt className="col-span-2 row-start-2 text-xs font-medium text-text-secondary">{label}</dt>
+          <dd className="row-start-1 text-2xl font-semibold tabular-nums tracking-tight">{value}</dd>
+          <span className={cn("col-start-2 row-start-1 grid size-8 place-items-center rounded-lg", tone)}><Icon className="size-4" aria-hidden="true" /></span>
+        </div>)}
+      </dl>
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle" role="group" aria-label="Quote list view">
+      <div className="flex items-center gap-5">
+        <button ref={activeButton} type="button" aria-pressed={!showArchived} onClick={() => setShowArchived(false)} className={cn("min-h-11 border-b-2 px-1 text-sm font-semibold", showArchived ? "border-transparent text-text-secondary" : "border-brand-primary text-brand-primary")}>Active quotes</button>
+        <button ref={archiveButton} type="button" aria-pressed={showArchived} onClick={() => setShowArchived(true)} className={cn("inline-flex min-h-11 items-center gap-2 border-b-2 px-1 text-sm font-semibold", showArchived ? "border-brand-primary text-brand-primary" : "border-transparent text-text-secondary")}>
+          <Archive className="size-4" aria-hidden="true" />Archived <span className="rounded-full bg-background-subtle px-1.5 text-[11px] tabular-nums">{archivedCount}</span>
+        </button>
+      </div>
+    </div>
+    {showArchived ? <>
+      <section className={panel} aria-label="Archived event quotes">
+        <p className="border-b border-border-subtle px-4 py-3 text-xs leading-5 text-text-secondary">Declined, expired and unchosen quotes, closed requests, and quotes with 90 days of inactivity appear here.</p>
+        <div className="divide-y divide-border-subtle">
+          {archived.map(quote => <QuoteRow key={quote.id} quote={quote} currency={currency} today={today} archived onOpen={() => openQuote(quote)} onAction={kind => action(kind, quote)} />)}
+          {!archived.length && <p className="p-5 text-sm text-text-secondary">No archived event quotes.</p>}
+        </div>
+      </section>
+      {sampleArchived.length > 0 && <section aria-label="Archived sample quotes" className={cn(panel, "divide-y divide-border-subtle")}>
+        <h3 className="px-4 py-3 text-sm font-semibold">Archived sample quotes</h3>
+        {sampleArchived.map(quote => <QuoteRow key={quote.id} quote={quote} currency={sampleQuoteCurrency} today={today} archived onOpen={() => openQuote(quote)} />)}
+      </section>}
+    </> : <>
+      {unlinked.length > 0 && <QuoteGroup quotes={unlinked} currency={currency} today={today} closed={0} onAction={action} onOpen={openQuote} onArchive={openArchive} />}
+      {(grouped.length > 0 || sampleData) && <section className="space-y-3" aria-label="Quotes by budget item">
+        <h3 className="text-sm font-semibold">Quotes by budget item</h3>
+        {grouped.map(entry => <QuoteGroup key={entry.item.id} quotes={entry.active} item={entry.item} group={groups.find(group => group.id === entry.item.groupId)} closed={entry.closed} currency={currency} today={today} onAction={action} onOpen={openQuote} onArchive={openArchive} />)}
+        {sampleData && groupQuotes(sampleData.items, sampleActive, sampleArchived).map(entry => <QuoteGroup key={entry.item.id} quotes={entry.active} item={entry.item} group={sampleData.groups.find(group => group.id === entry.item.groupId)} closed={entry.closed} currency={sampleQuoteCurrency} today={today} onOpen={openQuote} onArchive={openArchive} />)}
+      </section>}
+      {unquoted.length > 0 && <details className={cn(panel, "group")} open={!realQuotes.length && !showSamples}>
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">Items without quotes <span className="flex items-center gap-2 text-text-secondary">{unquoted.length}<ChevronDown className="size-4 group-open:rotate-180" /></span></summary>
+          <ul className="divide-y divide-border-subtle border-t border-border-subtle">{unquoted.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <BudgetGroupBadge name={groups.find(group => group.id === item.groupId)?.name ?? item.name} />
+              <span className="min-w-0 break-words text-sm">{item.name} <span className="text-xs text-text-secondary">· {formatBudgetMoney(item.budgeted, currency)}</span></span>
+            </div>
+            <Button size="sm" type="button" variant="outline" onClick={() => setDialog({ action: "received", itemId: item.id })}>Add quote</Button>
+          </li>)}</ul>
+      </details>}
+      {!sampleData && !active.length && !unquoted.length && !grouped.length && <section className={cn(panel, "border-dashed p-8 text-center")}><h3 className="font-semibold">No quotes yet</h3><p className="mt-2 text-sm text-text-secondary">Record a request or add a quote you’ve received. You can create a budget item as you go.</p></section>}
+    </>}
+    {current ? <ServiceDialog key={current.id} title={current.vendor} description={currentIsSample ? `Sample quote · ${current.item?.name ?? "Quote history"}` : current.item?.name ?? "Quote history"} wide covered={!!dialog || !!statusChange}
+      contentClassName="max-w-4xl" bodyClassName="overscroll-contain px-4 py-4 sm:px-6 [scrollbar-gutter:stable]"
+      footer={notice ? <QuoteChangeNotice notice={notice} onChange={setNotice} inline /> : undefined}
+      onClose={() => setSelectedId(undefined)}
+      onCloseAutoFocus={e => {
+        e.preventDefault();
+        const target = lastTrigger.current?.isConnected && lastTrigger.current !== document.body
+          ? lastTrigger.current
+          : (showArchived ? archiveButton : activeButton).current;
+        target?.focus({ preventScroll: true });
+      }}>
+      {error && !dialog && !statusChange && <p role="alert" className="mb-3 rounded-lg bg-error-soft p-3 text-sm text-error">{error}</p>}
+      <EventQuoteThread event={event} quote={current} sample={currentIsSample} onAction={kind => action(kind, current)} onSaved={report} />
+    </ServiceDialog> :
+      selectedId ? <ServiceDialog title="Quote unavailable" description="This quote may be stored in another browser." onClose={() => setSelectedId(undefined)}>
+        <Button type="button" variant="outline" onClick={() => setSelectedId(undefined)}>Back to quotes</Button>
+      </ServiceDialog> : <QuoteChangeNotice notice={notice} onChange={setNotice} />}
+    {error && !current && !dialog && !statusChange && <p role="alert" className="rounded-lg bg-error-soft p-3 text-sm text-error">{error}</p>}
+    {dialog && (dialog.action === "received" || dialog.action === "waiting" || dialog.action === "edit" || dialog.action === "assign") && <EventQuoteForm
+      event={event} mode={dialog.action} quote={"quote" in dialog ? dialog.quote : undefined} initialItem={"itemId" in dialog ? dialog.itemId : undefined}
+      groups={groups} items={realItems} quotes={realQuotes} vendorNames={vendors.map(vendor => vendor.name)} onClose={() => setDialog(null)} onSaved={(message, undo) => { setDialog(null); report(message, undo); }}
+    />}
+    {dialog?.action === "nudge" && <QuoteNudge event={event} quote={dialog.quote} covered={!!statusChange} onClose={() => { setDialog(null); setError(""); }} onSaved={report}
+      onCloseRequest={() => action("close", dialog.quote)} />}
+    {statusChange && confirmation && <ServiceDialog title={confirmation.title} description={confirmation.detail} onClose={closeConfirmation}>
+      {error && <p role="alert" className="mb-3 text-sm text-error">{error}</p>}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="outline" onClick={closeConfirmation}>Cancel</Button>
+        <Button type="button" onClick={() => {
+          try {
+            const undo = confirmQuoteStatus(event.id, statusChange.quote, statusChange.kind);
+            closeConfirmation();
+            if (statusChange.kind === "close") setDialog(null);
+            report(confirmation.saved, undo);
+          } catch (problem) { setError(problem instanceof Error ? problem.message : "Couldn’t update this quote."); }
+        }}>{confirmation.button}</Button>
+      </div>
+    </ServiceDialog>}
+    {booking && <ServiceDialog title={replacing ? "Replace this booking?" : "Book this quote?"} description={booking.item && bookingAmount !== undefined
+      ? `${booking.item.name} will be marked Booked with ${booking.vendor} at ${formatBudgetMoney(bookingAmount, currency)}, the vendor will be added to the event, and the other quotes for this item will move to Archived as Not chosen.`
+      : "Link a budget item and check the quoted amount before booking."}
+      onClose={() => { setDialog(null); setError(""); }}>
+      {replacing && <p className="mb-3 text-sm text-text-secondary">This replaces the booking with {booking.item?.vendor}. Confirm the change with the vendors.</p>}
+      {error && <p role="alert" className="mb-3 text-sm text-error">{error}</p>}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="outline" onClick={() => { setDialog(null); setError(""); }}>Cancel</Button>
+        <Button type="button" disabled={!booking.item || !booking.price || bookingAmount === undefined} onClick={() => {
+          if (!booking.item || !booking.price) return;
+          try {
+            const undo = bookEventQuote(event.id, booking.id, booking.item, booking.price, Boolean(replacing));
+            setDialog(null);
+            report(`${booking.vendor} booked and added to this event.`, undo);
+          } catch (problem) { setError(problem instanceof Error ? problem.message : "This quote couldn’t be booked."); }
+        }}>{replacing ? "Replace booking" : "Accept and add to event"}</Button>
+      </div>
+    </ServiceDialog>}
+  </div>;
+}

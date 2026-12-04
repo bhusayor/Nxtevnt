@@ -138,3 +138,6 @@ export { ForkKnifeIcon as UtensilsCrossed } from "@phosphor-icons/react/dist/ssr
 export { WalletIcon as Wallet } from "@phosphor-icons/react/dist/ssr/Wallet";
 export { WalletIcon as WalletCards } from "@phosphor-icons/react/dist/ssr/Wallet";
 export { XIcon as X } from "@phosphor-icons/react/dist/ssr/X";
+
+export { FlagIcon as Flag } from "@phosphor-icons/react/dist/ssr/Flag";
+export { ScanIcon as Scan } from "@phosphor-icons/react/dist/ssr/Scan";

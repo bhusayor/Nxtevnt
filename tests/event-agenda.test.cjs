@@ -111,6 +111,67 @@ let nextId = 0;
 for (const template of templates.starterAgendaTemplates) { const loaded = templates.applyAgendaTemplate(fixture, template, at, () => `template-${nextId++}`); assert.equal(loaded.sections.agenda.length, template.rows.length + 1); assert.equal(loaded.sections.agenda[0], fixture.sections.agenda[0]); }
 const late = templates.applyAgendaTemplate({ ...fixture, startTime: '23:00' }, templates.starterAgendaTemplates[0], at, () => `late-${nextId++}`);
 assert(agenda.eventAgenda(late).some(item => item.agenda.date === '2027-01-01'), 'Relative programme templates handle midnight rollover');
+const reception = templates.starterAgendaTemplates[0];
+const conference = templates.starterAgendaTemplates[1];
+assert.equal(templates.previewAgendaTemplate(fixture, reception, { timing: 'match' }).activities[0].time, '16:00', 'Use the event start, not the legacy activity’s 15:00 time');
+assert.equal(templates.previewAgendaTemplate({ ...fixture, startTime: '' }, conference, { timing: 'match' }).activities[0].time, '09:00');
+assert.equal(templates.previewAgendaTemplate(fixture, reception, { timing: 'template' }).activities[0].time, '17:00');
+const customStart = templates.previewAgendaTemplate(fixture, reception, { timing: 'custom', customTime: '15:15' });
+assert.equal(customStart.activities[1].time, '15:45');
+assert.equal(customStart.overlaps.length, 1);
+assert.equal(templates.previewAgendaTemplate(fixture, reception, { timing: 'custom', customTime: '15:15', replace: true }).overlaps.length, 0);
+assert.equal(templates.previewAgendaTemplate(fixture, reception, { timing: 'custom' }).activities.length, 0);
+const customEnd = templates.previewAgendaTemplate(fixture, reception, { timing: 'custom', timeEdit: { edge: 'end', time: '20:00' } });
+const customEndWindow = agenda.agendaWindow(customEnd.activities);
+assert.equal(customEnd.activities[0].time, '15:30');
+assert.equal(agenda.agendaDateTimeAt(customEndWindow.end).time, '20:00');
+assert.equal(customEnd.activities[0].agenda.duration, reception.rows[0].fields.duration);
+assert.equal(customEnd.overlaps.length, 0, 'An exact handoff is not an overlap');
+const overnightEnd = templates.previewAgendaTemplate(fixture, reception, { timing: 'custom', timeEdit: { edge: 'end', time: '01:00', date: '2027-01-01' } });
+assert.equal(overnightEnd.activities[0].time, '20:30');
+assert.equal(agenda.agendaDateTimeAt(agenda.agendaWindow(overnightEnd.activities).end).date, '2027-01-01');
+assert.equal(templates.previewAgendaTemplate(fixture, reception, { timing: 'custom', timeEdit: { edge: 'end', time: '' } }).activities.length, 0);
+const replaced = templates.applyAgendaTemplate(plan, reception, at, () => `replace-${nextId++}`, { timing: 'template', replace: true });
+assert(!replaced.sections.agenda.some(item => item.id === 'legacy' || item.id === 'program'));
+assert.deepEqual(replaced.sections.agenda.filter(item => !item.id.startsWith('replace-')), plan.sections.agenda.filter(item => item.agenda?.track !== 'program' && item.agenda));
+assert.throws(() => templates.applyAgendaTemplate({ ...plan, cancelledAt: at }, reception, at, () => 'unused', { timing: 'match', replace: true }), /Reopen/);
+
+const shifts = require('../src/lib/agenda-shift.ts');
+let sample = { ...fixture, sections: { ...fixture.sections, agenda: [] } };
+for (const [id, time, duration, dayOffset, date] of [
+  ['doors', '17:00', 30, 0, fixture.date], ['entrance', '17:30', 15, 0, fixture.date],
+  ['dance', '23:50', 20, undefined, fixture.date],
+]) {
+  sample = agenda.saveAgendaActivity(sample, { ...make(id, 'program', { duration, dayOffset, date, visibility: 'guests' }), time }, at);
+}
+const shiftIds = new Set(['doors', 'dance']);
+const move = shifts.agendaShiftPreview(sample, shiftIds, 20);
+assert.equal(move.previews.get('doors').time, '17:20');
+assert.deepEqual(move.conflicts.get('doors').map(item => item.id), ['entrance']);
+assert.equal(move.previews.get('dance').time, '00:10');
+assert.equal(move.previews.get('dance').agenda.date, '2027-01-01');
+assert.equal(move.previews.get('dance').agenda.dayOffset, undefined, 'A custom date remains fixed');
+const shiftWindow = agenda.agendaWindow(agenda.eventAgenda(sample).filter(item => shiftIds.has(item.id)));
+assert.equal(agenda.agendaDateTimeAt(shiftWindow.end).time, '00:10');
+const endOffset = agenda.agendaTimeEditOffset(shiftWindow, { edge: 'end', time: '00:30' });
+assert.equal(endOffset, 20);
+assert.equal(shifts.agendaShiftPreview(sample, shiftIds, endOffset).previews.get('doors').time, '17:20');
+assert.equal(shifts.agendaShiftPreview(sample, new Set(['doors', 'entrance']), 20).conflicts.size, 0);
+const shiftedAt = '2026-12-31T17:45:00Z';
+const change = { id: 'shift-test', at: shiftedAt, by: 'Amaka', minutes: 20, reason: 'Couple running late', tracks: { program: 2 } };
+const originals = sample.sections.agenda.filter(item => shiftIds.has(item.id));
+const shiftedEvent = shifts.commitAgendaShift(sample, sample, shiftIds, change);
+assert.equal(shiftedEvent.agendaTimeChanges[0].reason, change.reason);
+assert.equal(agenda.agendaForAudience(shiftedEvent, 'program', 'client').find(item => item.id === 'doors').time, '17:20');
+assert.equal(agenda.agendaForAudience(shiftedEvent, 'program', 'client').find(item => item.id === 'doors').agenda.internalNotes, undefined);
+assert.throws(() => shifts.commitAgendaShift(shiftedEvent, sample, shiftIds, change), /schedule changed/);
+assert.throws(() => shifts.commitAgendaShift(sample, sample, shiftIds, { ...change, minutes: 0 }), /valid times/);
+const undone = shifts.undoAgendaShift(shiftedEvent, change.id, originals, fixture.date, at);
+assert.equal(agenda.eventAgenda(undone).find(item => item.id === 'dance').time, '23:50');
+assert.equal(undone.agendaTimeChanges[0].undoneAt, at);
+assert.throws(() => shifts.undoAgendaShift(undone, change.id, originals, fixture.date, at), /can’t be undone/);
+const editedAfter = agenda.saveAgendaActivity(shiftedEvent, { ...agenda.eventAgenda(shiftedEvent).find(item => item.id === 'doors'), title: 'Updated doors' }, at, true, shiftedAt);
+assert.throws(() => shifts.undoAgendaShift(editedAfter, change.id, originals, fixture.date, at), /can’t be undone/);
 const savedTemplate = templates.saveAgendaTemplate(plan, 'program', 'Reusable reception');
 assert(savedTemplate.rows.every(row => !row.fields.internalNotes && !row.fields.personnel && !row.fields.location && !row.fields.externalDescription));
 assert.throws(() => templates.saveAgendaTemplate(plan, 'program', 'Reusable reception'), /already exists/);

@@ -4,8 +4,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, CalendarDays, Check, CircleCheck, Clock3, CreditCard, Crown, ImageIcon, MapPin, Plus, UserRound, UsersRound, Wallet, type PhosphorIcon } from "@/components/ui/icons";
+import { ArrowLeft, ArrowRight, CalendarDays, Check, CircleCheck, Clock3, Crown, ImageIcon, MapPin, Plus, UserRound, UsersRound, Wallet, type PhosphorIcon } from "@/components/ui/icons";
 
+import { BuyCreditsButton, CreditCost } from "@/components/planner/credit-action";
 import { CoverPicker } from "@/components/planner/cover-picker";
 import { AdvancedSection, CreateEventAdvanced } from "@/components/planner/create-event-advanced";
 import { EventDatePicker, EventTimePicker, EventTimeZonePicker } from "@/components/planner/event-date-time-fields";
@@ -16,10 +17,13 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils/cn";
 import { getCreditBalance, refundCreditUse, spendCreditForEvent, useCreditBalance, type CreditUsage } from "@/lib/planner-credits";
-import { currencies, formatBudgetMoney, importBudgetData, type BudgetGroup, type BudgetItem } from "@/lib/planner-budget";
+import { currencies, deleteBudgetForEvent, formatBudgetMoney, importBudgetData } from "@/lib/planner-budget";
 import { addPlannerClient, updatePlannerClientContact, usePlannerClients, type PlannerClient } from "@/lib/planner-clients";
 import { businessEventPresets } from "@/lib/business-template-presets";
-import { budgetTemplates, estimateBudget, milestoneDueDate } from "@/lib/event-setup-templates";
+import { budgetEstimateTotal, budgetTemplateLines, milestoneDueDate, priceBudgetLines, type BudgetTemplateLine } from "@/lib/event-setup-templates";
+import { getBudgetTemplates, useBudgetTemplates } from "@/lib/planner-budget-templates";
+import { validBudgetLines, type BudgetFit } from "@/lib/budget-fit";
+import { planBudgetTemplate } from "@/lib/budget-template-plan";
 import { useMilestoneTemplates } from "@/lib/planner-task-templates";
 import { createPlannerEvent, eventCovers, formatEventDate, isCustomCover, useBrowserReady, type NewPlannerEvent } from "@/lib/planner-events";
 import { convertPlannerInquiry, getPlannerInquiry } from "@/lib/planner-business";
@@ -31,14 +35,17 @@ const initial: NewPlannerEvent = {
 };
 
 const draftKey = "nxtevnt.planner.create-event-draft.v1";
-type CreateEventDraft = { values: NewPlannerEvent; otherType: string; step: 1 | 2; creatingClient: boolean; newClientName: string; newClientEmail: string };
+type CreateEventDraft = { values: NewPlannerEvent; otherType: string; step: 1 | 2; creatingClient: boolean; newClientName: string; newClientEmail: string; budgetFit?: BudgetFit };
 function readDraft(): CreateEventDraft | null {
   try {
     const parsed: unknown = JSON.parse(window.sessionStorage.getItem(draftKey) || "null");
     if (!parsed || typeof parsed !== "object" || !("values" in parsed) || !parsed.values || typeof parsed.values !== "object") return null;
     const draft = parsed as Partial<CreateEventDraft>;
     if (typeof draft.values?.name !== "string" || typeof draft.values.date !== "string") return null;
-    return { values: { ...initial, ...draft.values, tier: draft.values.tier === "premium" ? "premium" : "standard" }, otherType: typeof draft.otherType === "string" ? draft.otherType : "", step: draft.step === 2 ? 2 : 1, creatingClient: Boolean(draft.creatingClient), newClientName: typeof draft.newClientName === "string" ? draft.newClientName : "", newClientEmail: typeof draft.newClientEmail === "string" ? draft.newClientEmail : "" };
+    const fit = draft.budgetFit;
+    const budgetFit = fit?.templateId === draft.values.budgetTemplateId && validBudgetLines(fit?.items)
+      ? { templateId: fit.templateId, items: fit.items, previousItems: validBudgetLines(fit.previousItems) ? fit.previousItems : undefined } : undefined;
+    return { values: { ...initial, ...draft.values, tier: draft.values.tier === "premium" ? "premium" : "standard" }, otherType: typeof draft.otherType === "string" ? draft.otherType : "", step: draft.step === 2 ? 2 : 1, creatingClient: Boolean(draft.creatingClient), newClientName: typeof draft.newClientName === "string" ? draft.newClientName : "", newClientEmail: typeof draft.newClientEmail === "string" ? draft.newClientEmail : "", budgetFit };
   } catch { return null; }
 }
 function clearDraft() { try { window.sessionStorage.removeItem(draftKey); } catch { /* Browsers can disable session storage. */ } }
@@ -55,9 +62,11 @@ export function CreateEventForm() {
   const ready = useBrowserReady();
   const credits = useCreditBalance();
   const milestoneTemplates = useMilestoneTemplates();
+  const budgetTemplates = useBudgetTemplates();
   const clients = usePlannerClients();
   const [step, setStep] = useState<1 | 2>(1);
   const [values, setValues] = useState<NewPlannerEvent>(initial);
+  const [budgetFit, setBudgetFit] = useState<BudgetFit>();
   const [otherType, setOtherType] = useState("");
   const [errors, setErrors] = useState<Partial<Record<EssentialField, string>>>({});
   const [saving, setSaving] = useState(false);
@@ -82,6 +91,7 @@ export function CreateEventForm() {
     } else if (draft) {
       // Restoring a saved form after the credits route is a one-time browser-state sync.
       setValues(draft.values);
+      setBudgetFit(draft.budgetFit);
       setOtherType(draft.otherType); setStep(draft.step); setCreatingClient(draft.creatingClient);
       setNewClientName(draft.newClientName); setNewClientEmail(draft.newClientEmail);
     }
@@ -91,7 +101,7 @@ export function CreateEventForm() {
     const milestoneId = preset?.milestoneTemplateId || query.get("milestoneTemplate");
     if (!inquiryId && (preset || budgetId || milestoneId)) setValues(current => ({ ...current,
       type: current.type || preset?.type || "",
-      budgetTemplateId: budgetTemplates.some(item => item.id === budgetId) ? budgetId! : current.budgetTemplateId,
+      budgetTemplateId: getBudgetTemplates().some(item => item.id === budgetId) ? budgetId! : current.budgetTemplateId,
       milestoneTemplateId: milestoneTemplates.some(item => item.id === milestoneId) ? milestoneId! : current.milestoneTemplateId,
     }));
     setDraftReady(true);
@@ -100,20 +110,35 @@ export function CreateEventForm() {
   }, []);
   useEffect(() => {
     if (!draftReady) return;
-    try { window.sessionStorage.setItem(draftKey, JSON.stringify({ values, otherType, step, creatingClient, newClientName, newClientEmail } satisfies CreateEventDraft)); }
+    try { window.sessionStorage.setItem(draftKey, JSON.stringify({ values, otherType, step, creatingClient, newClientName, newClientEmail, budgetFit } satisfies CreateEventDraft)); }
     catch { /* The form remains usable if session storage is unavailable. */ }
-  }, [draftReady, values, otherType, step, creatingClient, newClientName, newClientEmail]);
+  }, [draftReady, values, otherType, step, creatingClient, newClientName, newClientEmail, budgetFit]);
   const requiredCredits = values.tier === "premium" ? 2 : 1;
+  const needsCredits = ready && credits < requiredCredits;
+  function buyCredits() {
+    return <BuyCreditsButton returnTo="/planner/create-event" onError={setSaveError} prepare={() => {
+      window.sessionStorage.setItem(draftKey, JSON.stringify({ values, otherType, step, creatingClient, newClientName, newClientEmail, budgetFit } satisfies CreateEventDraft));
+    }} />;
+  }
   const creditWord = requiredCredits === 1 ? "credit" : "credits";
   const clientChoices = values.clientId && values.clientName && !clients.some(client => client.id === values.clientId)
     ? [...clients, { id: values.clientId, name: values.clientName }] : clients;
-  const selectedBudgetTemplate = budgetTemplates.find((template) => template.id === values.budgetTemplateId);
-  const estimatedRows = values.currency === "NGN" && selectedBudgetTemplate ? estimateBudget(selectedBudgetTemplate, Number(values.guestCount) || selectedBudgetTemplate.baselineGuests) : null;
-  const estimatedBudget = estimatedRows ? estimatedRows.reduce((sum, item) => sum + item.amount, 0) : null;
+  const selectedBudgetTemplate = values.currency === "NGN" ? budgetTemplates.find(template => template.id === values.budgetTemplateId) : undefined;
+  const activeFit = budgetFit && selectedBudgetTemplate?.id === budgetFit.templateId ? budgetFit : undefined;
+  const eventGuests = Number(values.guestCount) || selectedBudgetTemplate?.baselineGuests || 0;
+  const budgetLines = selectedBudgetTemplate ? activeFit?.items ?? budgetTemplateLines(selectedBudgetTemplate) : undefined;
+  const estimatedBudget = budgetLines ? budgetEstimateTotal(priceBudgetLines(budgetLines, eventGuests)) : null;
 
   function setField<K extends keyof NewPlannerEvent>(field: K, value: NewPlannerEvent[K]) {
+    if ((field === "budgetTemplateId" || field === "currency") && values[field] !== value) setBudgetFit(undefined);
     setValues((current) => ({ ...current, [field]: value }));
     if (field in errors) setErrors((current) => ({ ...current, [field]: undefined }));
+  }
+
+  function applyBudgetSample(templateId: string, items?: BudgetTemplateLine[]) {
+    setField("budgetTemplateId", templateId);
+    if (items) setBudgetFit({ templateId, items, previousItems: activeFit?.templateId === templateId ? activeFit.items : undefined });
+    else setBudgetFit(undefined);
   }
 
   function selectClient(value: string) {
@@ -159,7 +184,7 @@ export function CreateEventForm() {
     if (values.sourceInquiryId) {
       if (!source || source.status !== "open" || source.convertedEventId) { setSaveError("This lead is already converted or closed. Return to Client inquiries to review it."); return; }
     }
-    if (getCreditBalance() < requiredCredits) { setSaveError(`You need ${requiredCredits} ${creditWord} to create this event. Purchase credits to continue.`); return; }
+    if (getCreditBalance() < requiredCredits) return;
     if (values.startTime && values.endTime && values.endTime <= values.startTime) {
       setSaveError("The end time should be later than the start time.");
       return;
@@ -168,10 +193,11 @@ export function CreateEventForm() {
     setSaveError("");
     let usage: CreditUsage | null = null;
     let eventSaved = false;
+    let preparedBudgetId: string | undefined;
     try {
       const eventId = crypto.randomUUID();
       usage = spendCreditForEvent(eventId, values.name, requiredCredits);
-      if (!usage) { setSaveError(`You need ${requiredCredits} ${creditWord} to create this event.`); setSaving(false); return; }
+      if (!usage) { setSaving(false); return; }
       let clientId = values.clientId;
       if (source && clientId === `lead-client:${source.id}`) {
         const client: PlannerClient = addPlannerClient(source.name, source.email);
@@ -188,6 +214,13 @@ export function CreateEventForm() {
         detail: task.detail, dueDate: task.daysBefore === undefined ? undefined : milestoneDueDate(values.date, task.daysBefore),
         status: "todo" as const, priority: task.priority ?? "medium" as const, clientVisible: task.clientVisible ?? false, done: false,
       }))) ?? [];
+      if (selectedBudgetTemplate && budgetLines?.length) {
+        const template = { ...selectedBudgetTemplate, items: budgetLines };
+        const groupNames = [...new Set(budgetLines.map(line => line.group))];
+        const plan = planBudgetTemplate(template, groupNames, eventId, "NGN", eventGuests, true, [], []);
+        importBudgetData(plan.groups, plan.items);
+        preparedBudgetId = eventId;
+      }
       const created = createPlannerEvent({
         ...values,
         clientId,
@@ -208,13 +241,11 @@ export function CreateEventForm() {
         try { convertPlannerInquiry(values.sourceInquiryId, created.id); } catch { /* The saved event is the source of truth for conversion. */ }
       }
       clearDraft();
-      if (estimatedRows) {
-        const groups: BudgetGroup[] = [...new Set(estimatedRows.map((row) => row.group))].map((name) => ({ id: crypto.randomUUID(), name, eventId, currency: values.currency || "NGN", createdAt: created.createdAt }));
-        const items: BudgetItem[] = estimatedRows.map((row) => ({ id: crypto.randomUUID(), groupId: groups.find((group) => group.name === row.group)!.id, eventId, name: row.name, vendor: "", vendorStatus: "not-sourced", currency: values.currency || "NGN", budgeted: row.amount, invoiced: 0, paid: 0, paymentDate: "", notes: "Starting estimate from the selected template. Adjust as quotes arrive.", status: "not-started", installments: [], attachments: [], createdAt: created.createdAt }));
-        importBudgetData(groups, items);
-      }
       router.push(`/planner/events/${created.id}`);
     } catch {
+      if (preparedBudgetId && !eventSaved) {
+        try { deleteBudgetForEvent(preparedBudgetId); } catch { /* Unlinked starter items remain inaccessible. */ }
+      }
       if (usage && !eventSaved) refundCreditUse(usage.id);
       setSaving(false);
       setSaveError(eventSaved ? "Your event was saved, but we couldn’t open it. Find it in All events." : "We couldn’t save your event in this browser. Check that site storage is available and try again.");
@@ -234,9 +265,9 @@ export function CreateEventForm() {
     <div className="mx-auto w-full max-w-[1280px] pb-8">
       <Link href="/planner/events" className="inline-flex min-h-10 items-center gap-2 text-xs font-semibold text-text-secondary transition-colors hover:text-brand-primary"><ArrowLeft className="size-4" aria-hidden="true" />All events</Link>
       <div className="mt-3"><p className="mb-2 text-[0.6875rem] font-bold uppercase tracking-[0.14em] text-brand-primary">Planner workspace / New event</p><h1 className="text-[1.75rem] font-semibold tracking-[-0.045em] text-text-primary sm:text-[2rem]">Let&apos;s bring it to life.</h1><p className="mt-2 text-sm text-text-secondary">Start with the essentials. You can refine every detail later.</p></div>
-      {ready && credits < requiredCredits && <div className="mt-6 flex flex-col gap-4 rounded-2xl border border-[#efd6bd] bg-[#fff8ed] p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:p-5" role="alert">
-        <div className="flex min-w-0 items-start gap-3"><span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#a66c36] shadow-sm"><CreditCard className="size-5" aria-hidden="true" /></span><div className="min-w-0"><p className="text-sm font-semibold leading-5 text-text-primary">{credits === 0 ? "You’re out of event credits" : "You need one more credit"}</p><p className="mt-1 text-xs leading-5 text-text-secondary">Your {values.tier === "premium" ? "premium" : "standard"} event needs {requiredCredits} {creditWord}. Your form will be here when you return.</p></div></div>
-        <Link href="/planner/credits?tab=buy" className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-lg border border-[#e9c9a5] bg-white px-4 text-xs font-semibold text-[#85572e] transition-colors hover:bg-[#fff3e2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a66c36] sm:w-auto">Buy credits <ArrowRight className="size-4" aria-hidden="true" /></Link>
+      {needsCredits && <div className="mt-6 flex flex-wrap items-center gap-3">
+        <CreditCost required={requiredCredits} balance={credits} detail="Your form will be here when you return." className="min-w-0 flex-1" />
+        {buyCredits()}
       </div>}
       <div className="mt-7 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-8">
         <div className="min-w-0 overflow-hidden rounded-[1.25rem] border border-border-subtle bg-white shadow-[0_12px_35px_-30px_rgba(19,40,30,.3)]">
@@ -267,7 +298,7 @@ export function CreateEventForm() {
                   </div>
                 </AdvancedSection>
                 <button type="button" role="switch" aria-checked={values.tier === "premium"} aria-label="Make a premium event" onClick={() => { setField("tier", values.tier === "premium" ? "standard" : "premium"); setSaveError(""); }} className={cn("flex w-full items-center gap-3 rounded-2xl border px-4 py-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary sm:px-5", values.tier === "premium" ? "border-[#d9b978] bg-[#fffbf2]" : "border-border-subtle bg-[#fbfcfb] hover:border-[#d9b978] hover:bg-[#fffbf2]")}><span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#f8e8bc] text-[#98712c]"><Crown className="size-5" weight="duotone" aria-hidden="true" /></span><span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2"><span className="text-sm font-semibold text-text-primary">Make a premium event</span><span className="rounded-full bg-[#f8eccc] px-2 py-0.5 text-[0.6875rem] font-semibold text-[#825e20]">2 credits</span></span><span className="mt-1 block text-xs leading-5 text-text-secondary">More storage, proposals, questionnaires, mood boards and guest website options.</span></span><span aria-hidden="true" className={cn("relative h-6 w-11 shrink-0 rounded-full transition-colors", values.tier === "premium" ? "bg-brand-primary" : "bg-[#aebbb2]")}><span className={cn("absolute top-0.5 size-5 rounded-full bg-white shadow-sm transition-transform", values.tier === "premium" ? "translate-x-[1.375rem]" : "translate-x-0.5")} /></span></button>
-                <p className="text-xs leading-5 text-text-secondary"><span className="font-semibold text-text-primary">{ready ? credits.toLocaleString("en-NG") : "—"} {credits === 1 ? "credit" : "credits"} left.</span> Uses {requiredCredits} {creditWord} with {values.tier === "premium" ? "Premium" : "Standard"} event. Non-refundable once the event is created.</p>
+                {!needsCredits && <p className="text-xs leading-5 text-text-secondary"><span className="font-semibold text-text-primary">{ready ? credits.toLocaleString("en-NG") : "—"} {credits === 1 ? "credit" : "credits"} left.</span> Uses {requiredCredits} {creditWord} with {values.tier === "premium" ? "Premium" : "Standard"} event. Non-refundable once the event is created.</p>}
               </div>
             ) : (
               <div className="space-y-7">
@@ -286,7 +317,10 @@ export function CreateEventForm() {
                     {creatingClient && <div className="rounded-xl border border-[#dce9df] bg-[#f7faf7] p-4"><p className="mb-3 text-xs font-semibold text-text-primary">New client</p><div className="grid gap-3 sm:grid-cols-2"><Input label="Client name" value={newClientName} onChange={(event) => setNewClientName(event.target.value)} placeholder="e.g. Ada Okoye" /><Input label="Email" optional type="email" value={newClientEmail} onChange={(event) => setNewClientEmail(event.target.value)} placeholder="ada@example.com" /></div>{clientError && <p role="alert" className="mt-2 text-xs text-error">{clientError}</p>}<div className="mt-3 flex gap-2"><Button type="button" size="sm" onClick={saveClient} leadingIcon={<Plus className="size-4" />}>Save client</Button><Button type="button" size="sm" variant="ghost" onClick={() => setCreatingClient(false)}>Cancel</Button></div></div>}
                   </div>
                 </AdvancedSection>
-                <CreateEventAdvanced values={values} onChange={(field, value) => setField(field, value)} estimatedBudget={estimatedBudget} />
+                <CreateEventAdvanced values={values} onChange={(field, value) => setField(field, value)} estimatedBudget={estimatedBudget}
+                  budgetFit={activeFit} onApplyFit={items => selectedBudgetTemplate && setBudgetFit({ templateId: selectedBudgetTemplate.id, items, previousItems: activeFit?.items })}
+                  onUndoFit={() => setBudgetFit(prev => prev?.previousItems ? { templateId: prev.templateId, items: prev.previousItems } : undefined)}
+                  onUseBudgetSample={applyBudgetSample} />
                 <AdvancedSection title="Finishing touches" description="Give the event its own look and a little context." icon={ImageIcon}>
                   <Textarea id="event-description" label="About this event" placeholder="The vision, priorities, or anything worth remembering…" rows={3} value={values.description} onChange={(event) => setField("description", event.target.value)} />
                   <CoverPicker value={values.image} onChange={(src) => setField("image", src)} />
@@ -294,10 +328,11 @@ export function CreateEventForm() {
               </div>
             )}
 
-            {saveError && <p role="alert" className="mt-6 rounded-lg bg-error-soft px-4 py-3 text-xs text-error">{saveError} {credits < requiredCredits && <Link href="/planner/credits?tab=buy" className="font-semibold underline">Buy credits</Link>}</p>}
+            {saveError && <p role="alert" className="mt-6 rounded-lg bg-error-soft px-4 py-3 text-xs text-error">{saveError}</p>}
+            {needsCredits && <CreditCost required={requiredCredits} balance={credits} detail="Your form will be here when you return." className="mt-6" />}
             <div className="mt-8 flex flex-col-reverse gap-3 border-t border-border-subtle pt-6 sm:flex-row sm:items-center sm:justify-between">
               {step === 1 ? <Link href="/planner/events" onClick={clearDraft} className="inline-flex min-h-10 items-center justify-center px-3 text-sm font-semibold text-text-secondary hover:text-text-primary">Cancel</Link> : <Button type="button" variant="ghost" onClick={() => { setStep(1); setSaveError(""); }} leadingIcon={<ArrowLeft className="size-4" aria-hidden="true" />}>Back</Button>}
-              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">{step === 1 && <Button type="button" variant="outline" onClick={openAdvancedDetails} trailingIcon={<ArrowRight className="size-4" aria-hidden="true" />}>Advanced details</Button>}<Button type="submit" disabled={saving || !ready || credits < requiredCredits} trailingIcon={<CircleCheck className="size-4" aria-hidden="true" />}>{saving ? "Creating…" : `Create event · ${requiredCredits} ${creditWord}`}</Button></div>
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">{step === 1 && <Button type="button" variant="outline" onClick={openAdvancedDetails} trailingIcon={<ArrowRight className="size-4" aria-hidden="true" />}>Advanced details</Button>}{needsCredits ? buyCredits() : <Button type="submit" disabled={saving || !ready} trailingIcon={<CircleCheck className="size-4" aria-hidden="true" />}>{saving ? "Creating…" : `Create event · ${requiredCredits} ${creditWord}`}</Button>}</div>
             </div>
           </form>
         </div>
@@ -314,7 +349,7 @@ export function CreateEventForm() {
               <PreviewRow icon={Clock3} label="End time" value={values.endTime ? `${values.endTime} · ${values.timeZone || "Africa/Lagos"}` : "Not added yet"} />
               <PreviewRow icon={UserRound} label="Client or host" value={values.clientName.trim() || "Not added yet"} />
               <PreviewRow icon={UsersRound} label="Expected guests" value={values.guestCount ? Number(values.guestCount).toLocaleString("en-NG") : selectedBudgetTemplate ? `${selectedBudgetTemplate.baselineGuests.toLocaleString("en-NG")} suggested` : "Not added yet"} />
-              <PreviewRow icon={Wallet} label="Estimated budget" value={estimatedBudget !== null ? formatBudgetMoney(estimatedBudget, values.currency || "NGN") : values.budget ? formatBudgetMoney(Number(values.budget), values.currency || "NGN") : "Not added yet"} />
+              <PreviewRow icon={Wallet} label={activeFit ? "Budget, fitted by Nimi" : "Estimated budget"} value={estimatedBudget !== null ? `${formatBudgetMoney(estimatedBudget, values.currency || "NGN")} · ${selectedBudgetTemplate?.name}` : values.budget ? formatBudgetMoney(Number(values.budget), values.currency || "NGN") : "Not added yet"} />
               <PreviewRow icon={UserRound} label="Team lead" value={values.assignedTeamMember?.trim() || "Not added yet"} />
               <PreviewRow icon={Check} label="Priority" value={`${(values.priority || "standard")[0].toUpperCase()}${(values.priority || "standard").slice(1)}`} />
               <PreviewRow icon={Crown} label="Event tier" value={values.tier === "premium" ? "Premium" : "Standard"} />

@@ -4,7 +4,7 @@ import type { BudgetAttachment } from "@/lib/planner-budget";
 
 const databaseName = "nxtevnt-budget-files";
 const storeName = "attachments";
-const allowedExtensions = /\.(pdf|png|jpe?g|webp|gif|docx?|xls|xlsx|xlsm|csv|txt)$/i;
+const allowedExtensions = /\.(pdf|png|jpe?g|webp|gif|docx?|pptx|xls|xlsx|xlsm|csv|txt)$/i;
 
 function database(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -17,7 +17,7 @@ function database(): Promise<IDBDatabase> {
 }
 
 export function validateBudgetAttachment(file: File) {
-  if (!allowedExtensions.test(file.name)) return "Use a PDF, image, Word, Excel (including XLSM), CSV or text file.";
+  if (!allowedExtensions.test(file.name)) return "Use a PDF, image, Word, PowerPoint, Excel (including XLSM), CSV or text file.";
   if (file.size === 0) return "This file is empty. Choose another document.";
   if (file.size > 15 * 1024 * 1024) return "Each document must be smaller than 15 MB.";
   return "";
@@ -58,7 +58,9 @@ export async function getBudgetAttachment(id: string, sourceUrl?: string): Promi
   } finally { db.close(); }
 }
 
-export async function deleteBudgetAttachments(ids: string[]) {
+export async function deleteBudgetAttachments(ids: string[], includeQuoteFiles = false) {
+  // A booked quote can appear in both the budget and its permanent quote history.
+  ids = includeQuoteFiles ? ids : ids.filter(id => !id.startsWith("quote-file:"));
   if (!ids.length) return;
   const db = await database();
   try {

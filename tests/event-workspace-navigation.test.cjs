@@ -10,11 +10,12 @@ const optional = ['guests', 'agenda', 'website', 'aso-ebi', 'accommodation', 'vi
 for (const section of sections) assert.equal(workspaceSection(section), section);
 for (const section of optional) assert.equal(workspaceSection(section), section);
 for (const section of ['guest', undefined, 'unknown']) assert.equal(workspaceSection(section), 'overview');
-assert.deepEqual(visibleEventTabs(), ['agenda']);
+assert.deepEqual(visibleEventTabs(), ['guests', 'agenda']);
 assert.deepEqual(visibleEventTabs(['guests', 'website']), ['guests', 'website']);
 assert.equal(workspaceSection('decisions'), 'notes');
 assert.equal(workspaceSection('budget'), 'proposal');
 assert.equal(workspaceSection('budget-proposal'), 'proposal');
+assert.equal(workspaceSection('people-access'), 'people-access');
 assert.equal(budgetWorkspaceTab('budget'), 'budget');
 assert.equal(budgetWorkspaceTab('proposal'), 'proposals');
 assert.equal(budgetWorkspaceTab('budget', 'bookings'), 'bookings');
@@ -22,7 +23,7 @@ assert.equal(budgetWorkspaceTab('budget', 'payments'), 'payments');
 const source = fs.readFileSync(path.join(root, 'src/components/planner/event-workspace.tsx'), 'utf8');
 const tabConfig = source.match(/const sections = \[([\s\S]*?)\] as const/)[1];
 assert.deepEqual([...tabConfig.matchAll(/id: "([^"]+)"/g)].map(match => match[1]), sections);
-assert(source.includes('EventGuestSummary'));
+assert(source.includes('EventGuestsWorkspace'));
 assert(source.includes('visibleTabs: enabled ?'), 'Visibility is stored separately from event contents');
 const React = require('react'), load = Module._load, stubs = {};
 const stub = name => stubs[name] ||= () => null;
@@ -35,23 +36,27 @@ Module._load = function(id, parent, main) {
   if (id === '@/components/planner/event-tab-manager') return { EventTabManager: stub('EventTabManager'), optionalEventSections: optional.map(id => ({ id, label: id, icon: stub('icon'), premium: !['guests', 'agenda'].includes(id) })) };
   if (id === '@/lib/planner-events') return { usePlannerEvents: () => [event], useBrowserReady: () => true, isEventCancelled: () => false, updatePlannerEvent: (_, update) => { event = update(event); } };
   if (id === '@/lib/planner-budget') return { useBudgetStore: () => ({ items: [] }) };
+  if (id === '@/lib/event-access') return require(path.join(root, 'src/lib/event-access.ts'));
+  if (id === '@/lib/planner-business-workspace') return { useBusinessViewer: () => 'owner' };
   if (id === '@/lib/event-removal') return { shouldLeaveEvent: () => false };
-  if (id.startsWith('@/components/') || id === './event-files-workspace') return new Proxy({}, { get: (_, name) => name === '__esModule' ? true : stub(name) });
+  if (id.startsWith('@/components/') || ['./event-files-workspace', './event-access/people-on-event', './event-access/access-planning-preview', './prospect-workspace'].includes(id)) return new Proxy({}, { get: (_, name) => name === '__esModule' ? true : stub(name) });
   if (id.startsWith('@/lib/') && !id.endsWith('/utils/cn')) return {};
   if (id.startsWith('@/')) id = path.join(root, 'src', id.slice(2));
   return load.call(this, id, parent, main);
 };
 for (const ext of ['.ts', '.tsx']) Module._extensions[ext] = (module, file) => module._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: 1, target: 9, jsx: 4, esModuleInterop: true } }).outputText, file);
 React.useState = initial => { const i = cursor++; if (!(i in slots)) slots[i] = typeof initial === 'function' ? initial() : initial; return [slots[i], value => slots[i] = typeof value === 'function' ? value(slots[i]) : value]; };
+React.useEffect = () => {};
 const { EventWorkspace } = require('../src/components/planner/event-workspace.tsx');
 const walk = node => !node || typeof node !== 'object' ? [] : [node, ...[node.props?.children].flat(Infinity).flatMap(walk)];
-function draw() { cursor = 0; return walk(EventWorkspace({ id: event.id })); }
-for (const section of [...sections, 'agenda']) {
+function draw(options = {}) { cursor = 0; return walk(EventWorkspace({ id: event.id, ...options })); }
+for (const section of [...sections, 'agenda', 'people-access']) {
   draw().find(node => node.props.role === 'tab' && node.props.id === 'event-tab-' + section).props.onClick();
   const nodes = draw(), title = nodes.find(node => node.type === 'h1'), tabs = nodes.find(node => node.props.role === 'tablist');
   assert.equal(title.props.children, event.name, 'Event name stays visible on ' + section);
   assert(nodes.indexOf(title) < nodes.indexOf(tabs), 'Title precedes navigation');
   assert(nodes.find(node => node.props.id === 'event-tab-' + section).props['aria-selected']);
+  if (section === 'people-access') assert(nodes.some(node => node.type === stub('PeopleOnEvent') && node.props.actor === 'planner' && !node.props.onClose));
 }
 event = { ...event, name: 'Updated event name' };
 assert.equal(draw().find(node => node.type === 'h1').props.children, event.name, 'Edited names update the shared heading');
@@ -65,5 +70,16 @@ assert(draw().some(node => node.props.id === 'event-tab-guests'), 'Included Gues
 event = { ...event, tier: 'premium' };
 tabManager().props.onToggle('website', true);
 assert(draw().some(node => node.props.id === 'event-tab-website'), 'Premium tab can be added to Premium event');
+const eventAccess = require('../src/lib/event-access.ts');
+event = eventAccess.setPlannerAreaAccess(event, 'website', 'none');
+assert(!draw({ initialSection: 'website' }).some(node => node.props.id === 'event-tab-website'), 'The selected tab stays hidden without a grant');
+assert(!tabManager().props.allowedTabs.includes('website'), 'A planner cannot re-add a tab after client revocation');
+event = eventAccess.inviteEventPartner(event, { accountId: 'partner-test', name: 'Tammy', business: 'Concierge' }, { accommodation: 'full', 'visa-travel': 'view' }, 'client', 'Client');
+const partnerToken = eventAccess.eventAccess(event).partners[0].token;
+event = eventAccess.acceptPartnerInvite(event, partnerToken);
+slots = [];
+assert.deepEqual(draw({ partnerToken }).filter(node => node.props.role === 'tab').map(node => node.props.id), ['event-tab-accommodation', 'event-tab-visa-travel']);
+assert(draw({ partnerToken }).some(node => node.props.actor?.startsWith('partner:')));
+assert(!draw({ partnerToken }).some(node => node.props['aria-label'] === 'Add tabs to this event'));
 Module._load = load;
 console.log('PASS: event title, addable tabs, Premium visibility, and non-destructive tab removal. In-memory fixtures.');

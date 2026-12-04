@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { BudgetGroupIcon } from "./budget-group-icon";
-import { budgetTemplates } from "@/lib/event-setup-templates";
+import { useBudgetTemplates } from "@/lib/planner-budget-templates";
 import { budgetTemplateSections, planBudgetTemplate } from "@/lib/budget-template-plan";
 import { formatBudgetMoney, importBudgetData, type BudgetGroup, type BudgetItem } from "@/lib/planner-budget";
 import { cn } from "@/lib/utils/cn";
@@ -20,6 +20,7 @@ export function BudgetTemplatePicker({ eventId, currency, guestCount, groups, it
   const [estimates, setEstimates] = useState(false);
   const [guests, setGuests] = useState(guestCount || "");
   const [error, setError] = useState("");
+  const budgetTemplates = useBudgetTemplates();
   const template = budgetTemplates.find((entry) => entry.id === templateId);
   const visible = budgetTemplates.filter((entry) => `${entry.name} ${entry.description}`.toLowerCase().includes(search.trim().toLowerCase()));
   const sections = template ? budgetTemplateSections(template, eventId, currency, Number(guests), estimates, groups, items) : [];

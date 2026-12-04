@@ -1,8 +1,16 @@
-import type { PlannerEvent } from "./planner-events";
+import { eventDayOffset, localEventToday } from "./event-weather";
+import { isEventCancelled, type PlannerEvent } from "./planner-events";
 
 export type EventFilters = { type: string; client: string; priority: string };
 export type EventDateOrder = "asc" | "desc";
 export const EMPTY_EVENT_FILTERS: EventFilters = { type: "", client: "", priority: "" };
+
+export function eventDayState(event: PlannerEvent, now: Date) {
+  const today = localEventToday(event.timeZone, now);
+  const daysUntil = eventDayOffset(event.date, today);
+  const status = isEventCancelled(event) ? "cancelled" : event.date < today ? "completed" : "upcoming";
+  return { today, daysUntil, status } as const;
+}
 
 export function browseEvents(events: readonly PlannerEvent[], query: string, filters: EventFilters, order: EventDateOrder) {
   const search = query.trim().toLocaleLowerCase();

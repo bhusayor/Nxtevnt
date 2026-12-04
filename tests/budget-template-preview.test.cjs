@@ -9,7 +9,8 @@ Module._load = function(id, parent, main) {
   if (id === '@radix-ui/react-dialog') return new Proxy({}, { get: (_, name) => stub('Dialog.' + name) });
   if (id === '@/components/ui/icons') return new Proxy({}, { get: (_, name) => stub(name) });
   if (id === '@/lib/event-setup-templates') return { ...load.call(this, path.join(root, 'src/lib/event-setup-templates.ts'), parent, main), budgetTemplates: [template, secondTemplate] };
-  if (id === '@/lib/planner-budget') return { formatBudgetMoney: String };
+  if (id === '@/lib/planner-budget-templates') return { useBudgetTemplates: () => [template, secondTemplate] };
+  if (id === '@/lib/planner-budget') return { formatBudgetMoney: amount => 'NGN ' + amount };
   if (id === '@/lib/planner-events') return { formatNaira: amount => 'NGN ' + amount, formatGroupedDigits: String };
   if (id === '@/lib/planner-team') return { usePlannerTeam: () => [] };
   if (id === '@/lib/planner-task-templates') return { useMilestoneTemplates: () => [] };
@@ -24,7 +25,7 @@ React.useRef = initial => { const i = cursor++; return states[i] ||= { current: 
 const { CreateEventAdvanced } = require('../src/components/planner/create-event-advanced.tsx');
 const walk = node => !node || typeof node !== 'object' ? [] : [node, ...[node.props?.children].flat(Infinity).flatMap(walk)];
 const text = node => node == null || typeof node === 'boolean' ? '' : typeof node !== 'object' ? String(node) : [node.props?.children].flat(Infinity).map(text).join(' ').replace(/\s+/g, ' ').trim();
-function draw() { cursor = 0; return walk(CreateEventAdvanced({ values: { currency: 'NGN' }, estimatedBudget: null, onChange: (...args) => changes.push(args) })); }
+function draw() { cursor = 0; return walk(CreateEventAdvanced({ values: { currency: 'NGN' }, estimatedBudget: null, onChange: (...args) => changes.push(args), onUseBudgetSample: id => changes.push(['budgetTemplateId', id]) })); }
 draw().find(node => node.props.title === 'Budget intelligence').props.action.props.onClick({ currentTarget: { focus() {} } });
 const groupButtons = () => draw().filter(node => node.type === 'button' && node.props['aria-controls']);
 const panels = () => draw().filter(node => node.props.role === 'region');

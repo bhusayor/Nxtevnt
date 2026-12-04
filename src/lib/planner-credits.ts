@@ -30,7 +30,7 @@ export type CreditUsage = {
   usedAt: string;
   purchaseId: string | null;
   count?: number;
-  kind?: "create" | "upgrade";
+  kind?: "create" | "upgrade" | "guest-message";
   allocations?: { purchaseId: string | null; count: number }[];
 };
 
@@ -45,6 +45,14 @@ const legacyBalanceKey = "nxtevnt.planner.credits.v2";
 const changedEvent = "nxtevnt:planner-credits-changed";
 const emptyRaw = "empty";
 const emptyWallet: CreditWallet = { legacyBalance: 0, purchases: [], usages: [] };
+const creditUnits = (amount: number) => Math.round(amount * 100);
+const creditDecimal = (amount: number) => creditUnits(amount) / 100;
+const validBalance = (amount: unknown): amount is number =>
+  typeof amount === "number" && amount >= 0 && Number.isSafeInteger(creditUnits(amount)) && creditDecimal(amount) === amount;
+
+export function creditAmount(amount: number) {
+  return `${amount.toLocaleString("en-NG", { maximumFractionDigits: 2 })} ${amount === 1 ? "credit" : "credits"}`;
+}
 
 function getWalletRaw() {
   if (typeof window === "undefined") return emptyRaw;
@@ -67,9 +75,9 @@ function parseWallet(raw: string): CreditWallet {
     if (!parsed || typeof parsed !== "object") return emptyWallet;
     const wallet = parsed as Partial<CreditWallet>;
     return {
-      legacyBalance: Number.isSafeInteger(wallet.legacyBalance) && Number(wallet.legacyBalance) >= 0 ? Number(wallet.legacyBalance) : 0,
+      legacyBalance: validBalance(wallet.legacyBalance) ? wallet.legacyBalance : 0,
       purchases: Array.isArray(wallet.purchases) ? wallet.purchases.filter((item): item is CreditPurchase =>
-        item && typeof item.id === "string" && typeof item.remaining === "number" && Number.isSafeInteger(item.remaining) && item.remaining >= 0 && typeof item.expiresAt === "string") : [],
+        item && typeof item.id === "string" && validBalance(item.remaining) && typeof item.expiresAt === "string") : [],
       usages: Array.isArray(wallet.usages) ? wallet.usages.filter((item): item is CreditUsage =>
         item && typeof item.id === "string" && typeof item.eventName === "string" && typeof item.usedAt === "string") : [],
     };
@@ -92,8 +100,8 @@ function subscribe(callback: () => void) {
 export function getCreditBalance() {
   const wallet = readWallet();
   const now = Date.now();
-  return wallet.legacyBalance + wallet.purchases.reduce((sum, purchase) =>
-    sum + (Date.parse(purchase.expiresAt) > now ? purchase.remaining : 0), 0);
+  return (creditUnits(wallet.legacyBalance) + wallet.purchases.reduce((sum, purchase) =>
+    sum + (Date.parse(purchase.expiresAt) > now ? creditUnits(purchase.remaining) : 0), 0)) / 100;
 }
 
 export function useCreditBalance() {
@@ -124,22 +132,31 @@ export function completeDemoCreditPurchase(packId: CreditPackId) {
 
 export function spendCreditForEvent(eventId: string, eventName: string, count = 1, kind: "create" | "upgrade" = "create") {
   if (!Number.isSafeInteger(count) || count < 1) throw new Error("Choose a valid credit cost.");
+  return spendCredits(eventId, eventName, count, kind);
+}
+
+export function spendCreditsForGuestMessage(eventId: string, eventName: string, count: number) {
+  return spendCredits(eventId, eventName, count, "guest-message");
+}
+
+function spendCredits(eventId: string, eventName: string, count: number, kind: NonNullable<CreditUsage["kind"]>) {
+  if (!validBalance(count) || count === 0) throw new Error("Choose a valid credit cost.");
   const wallet = readWallet();
   const now = Date.now();
   const eligible = [...wallet.purchases]
     .filter((purchase) => purchase.remaining > 0 && Date.parse(purchase.expiresAt) > now)
     .sort((a, b) => Date.parse(a.expiresAt) - Date.parse(b.expiresAt));
-  let needed = count;
+  let needed = creditUnits(count);
   const allocations: { purchaseId: string | null; count: number }[] = [];
   for (const purchase of eligible) {
-    const used = Math.min(needed, purchase.remaining);
-    if (used > 0) allocations.push({ purchaseId: purchase.id, count: used });
+    const used = Math.min(needed, creditUnits(purchase.remaining));
+    if (used > 0) allocations.push({ purchaseId: purchase.id, count: used / 100 });
     needed -= used;
     if (!needed) break;
   }
   if (needed > 0 && wallet.legacyBalance > 0) {
-    const used = Math.min(needed, wallet.legacyBalance);
-    allocations.push({ purchaseId: null, count: used });
+    const used = Math.min(needed, creditUnits(wallet.legacyBalance));
+    allocations.push({ purchaseId: null, count: used / 100 });
     needed -= used;
   }
   if (needed > 0) return null;
@@ -149,8 +166,8 @@ export function spendCreditForEvent(eventId: string, eventName: string, count = 
   };
   const usedByPurchase = new Map(allocations.filter((entry) => entry.purchaseId).map((entry) => [entry.purchaseId, entry.count]));
   writeWallet({
-    legacyBalance: wallet.legacyBalance - (allocations.find((entry) => entry.purchaseId === null)?.count ?? 0),
-    purchases: wallet.purchases.map((purchase) => ({ ...purchase, remaining: purchase.remaining - (usedByPurchase.get(purchase.id) ?? 0) })),
+    legacyBalance: creditDecimal(wallet.legacyBalance - (allocations.find((entry) => entry.purchaseId === null)?.count ?? 0)),
+    purchases: wallet.purchases.map((purchase) => ({ ...purchase, remaining: creditDecimal(purchase.remaining - (usedByPurchase.get(purchase.id) ?? 0)) })),
     usages: [usage, ...wallet.usages],
   });
   return usage;
@@ -160,11 +177,11 @@ export function refundCreditUse(usageId: string) {
   const wallet = readWallet();
   const usage = wallet.usages.find((item) => item.id === usageId);
   if (!usage) return;
-  const allocations = usage.allocations?.length ? usage.allocations : [{ purchaseId: usage.purchaseId, count: 1 }];
+  const allocations = usage.allocations?.length ? usage.allocations : [{ purchaseId: usage.purchaseId, count: usage.count ?? 1 }];
   const restoredByPurchase = new Map(allocations.filter((entry) => entry.purchaseId).map((entry) => [entry.purchaseId, entry.count]));
   writeWallet({
-    legacyBalance: wallet.legacyBalance + (allocations.find((entry) => entry.purchaseId === null)?.count ?? 0),
-    purchases: wallet.purchases.map((purchase) => ({ ...purchase, remaining: purchase.remaining + (restoredByPurchase.get(purchase.id) ?? 0) })),
+    legacyBalance: creditDecimal(wallet.legacyBalance + (allocations.find((entry) => entry.purchaseId === null)?.count ?? 0)),
+    purchases: wallet.purchases.map((purchase) => ({ ...purchase, remaining: creditDecimal(purchase.remaining + (restoredByPurchase.get(purchase.id) ?? 0)) })),
     usages: wallet.usages.filter((item) => item.id !== usageId),
   });
 }

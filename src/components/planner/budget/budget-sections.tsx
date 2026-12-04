@@ -4,16 +4,17 @@ export { BudgetTable } from "./budget-table";
 export { UpcomingPayments } from "./upcoming-payments";
 export { BudgetStatusBadge, VendorStatusBadge } from "./budget-status-badges";
 import { BudgetStatusBadge } from "./budget-status-badges";
+import { QuoteContactPills } from "./quote-channels";
 import { formatBudgetAmountInput } from "./budget-amount-input";
 import { useState, type FormEvent } from "react";
-import { CircleDollarSign, Pencil, Phone, ReceiptText, Wallet, WhatsApp } from "@/components/ui/icons";
+import { CircleDollarSign, Pencil, ReceiptText, Wallet } from "@/components/ui/icons";
 
 import { OverviewMetricCard } from "@/components/planner/overview-metric-card";
 import { Button } from "@/components/ui/button";
 import type { PlannerEvent } from "@/lib/planner-events";
 import { formatBudgetMoney, isBooked, itemBalance, paymentStatus, type BudgetGroup, type BudgetItem } from "@/lib/planner-budget";
 import { upcomingBudgetPaymentRows } from "@/lib/budget-payment-rows";
-import { budgetVendorContact, vendorContactLinks } from "@/lib/budget-vendor-contact";
+import { budgetVendorContact } from "@/lib/budget-vendor-contact";
 import { usePlannerVendorReplies } from "@/lib/planner-vendor-replies";
 import { cn } from "@/lib/utils/cn";
 
@@ -86,8 +87,19 @@ export function BookingsTable({ items, groups, currency, events, onView, onEditC
   const paymentRows = upcomingBudgetPaymentRows(booked);
   const nextPayment = (item: BudgetItem) => paymentRows.find(row => row.item.id === item.id);
   function vendor(item: BudgetItem) {
-    const contact = budgetVendorContact(item, replies), links = vendorContactLinks(contact);
-    return <div className="min-w-0"><p className="text-sm font-semibold text-text-primary">{item.vendor || "Vendor not named"}</p>{contact.name && <p className="mt-1 text-xs text-text-secondary">{contact.name}</p>}{contact.phone && <p className="mt-1 break-words text-xs tabular-nums text-text-secondary">{contact.phone}</p>}{contact.email && <a href={`mailto:${contact.email}`} className="mt-1 block break-all text-xs text-text-secondary hover:underline">{contact.email}</a>}<div className="mt-2.5 flex flex-wrap items-center gap-2">{links.call && <a href={links.call} aria-label={`Call ${item.vendor}`} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-border-subtle bg-white px-2.5 text-xs font-semibold text-brand-primary hover:bg-[#f0f6ef]"><Phone className="size-3.5" />Call</a>}{links.whatsapp && <a href={links.whatsapp} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${item.vendor}`} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#d8e8d9] bg-[#f0f7ef] px-2.5 text-xs font-semibold text-brand-primary hover:bg-[#e6f1e4]"><WhatsApp className="size-3.5" />WhatsApp</a>}{onEditContact && <button type="button" onClick={() => onEditContact(item)} className="min-h-8 text-xs font-medium text-text-secondary underline underline-offset-2">{links.call || links.whatsapp || contact.email ? "Edit contact" : "Add contact"}</button>}{!onEditContact && !links.call && !links.whatsapp && !contact.email && <span className="text-xs text-text-tertiary">No contact details saved</span>}</div></div>;
+    const contact = budgetVendorContact(item, replies);
+    const hasContact = Boolean(contact.phone || contact.whatsapp || contact.email);
+    return <div className="min-w-0">
+      <p className="text-sm font-semibold text-text-primary">{item.vendor || "Vendor not named"}</p>
+      {contact.name && <p className="mt-1 text-xs text-text-secondary">{contact.name}</p>}
+      {contact.phone && <p className="mt-1 break-words text-xs tabular-nums text-text-secondary">{contact.phone}</p>}
+      {contact.email && <p className="mt-1 break-all text-xs text-text-secondary">{contact.email}</p>}
+      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+        <QuoteContactPills vendor={item.vendor || "vendor"} phone={contact.phone} whatsappNumber={contact.whatsapp} email={contact.email} />
+        {onEditContact && <button type="button" onClick={() => onEditContact(item)} className="min-h-9 text-xs font-medium text-text-secondary underline underline-offset-2">{hasContact ? "Edit contact" : "Add contact"}</button>}
+        {!onEditContact && !hasContact && <span className="text-xs text-text-tertiary">No contact details saved</span>}
+      </div>
+    </div>;
   }
   function payment(item: BudgetItem) {
     const next = nextPayment(item);

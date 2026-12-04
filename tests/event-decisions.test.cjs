@@ -13,6 +13,7 @@ const originalLoad = Module._load;
 Module._load = function(id, parent, main) {
   if (id === '@/components/ui/icons') return new Proxy({}, { get: () => () => null });
   if (id === '@/lib/planner-team') return { usePlannerTeam: () => [{ name: 'Test Planner', isOwner: true }] };
+  if (id === '@/lib/planner-business') return { usePlannerProfile: () => ({ brand: 'Test Planner' }) };
   if (id === '@/lib/planner-events') return {
     usePlannerEvents: () => [currentEvent], useBrowserReady: () => true,
     updatePlannerEvent(id, change) { if (currentEvent?.id === id) { if (failSave) throw Error('Storage is full'); currentEvent = change(currentEvent); writes++; } },
@@ -129,6 +130,7 @@ React.useState = initial => { const index = cursor++; if (!(index in states)) st
 React.useRef = initial => { const index = cursor++; if (!(index in states)) states[index] = { current: initial }; return states[index]; };
 React.useMemo = calculate => calculate();
 React.useEffect = () => {};
+React.useId = () => `test-id-${cursor++}`;
 const walk = node => !node || typeof node !== 'object' ? [] : [node, ...[node.props?.children].flat(Infinity).flatMap(walk)];
 const text = node => (node == null || typeof node === 'boolean' ? '' : typeof node !== 'object' ? String(node) : [node.props?.children].flat(Infinity).map(text).join(' ')).replace(/\s+/g, ' ').trim();
 const { ChangeDecisionDialog } = require('../src/components/planner/change-decision-dialog.tsx');
@@ -268,8 +270,9 @@ async function ui() {
   assert.equal(currentEvent.sections.decisions.at(-1).designApproval.state, 'approved-by-client');
   assert.equal(currentEvent.sections.decisions.at(-1).designApproval.acceptedBy, 'Test Planner');
   const liveBeforeDemo = JSON.stringify(currentEvent), writesBeforeDemo = writes;
-  decisionWorkspace().find(n => text(n) === 'Team demo' && n.props.onClick).props.onClick();
-  assert(text(decisionWorkspace()[0]).includes('Team demo · Sample decisions.'));
+  decisionWorkspace().find(n => text(n) === 'Try sample decisions' && n.props.onClick).props.onClick();
+  assert(text(decisionWorkspace()[0]).includes('Your changes stay in this preview.'));
+  assert(!text(decisionWorkspace()[0]).includes('Shared with client'), 'Sample decisions are not marked as shared');
   const exampleNodes = decisionWorkspace();
   assert.equal(exampleNodes.filter(n => n.type === 'article').length, 9);
   const stateFilter = () => decisionWorkspace().find(n => n.props.ariaLabel === 'Filter decisions by state');
@@ -312,6 +315,16 @@ async function ui() {
   assert.equal(copiedUrl.searchParams.get('decision'), 'example-proposal');
   assert.equal(writes, writesBeforeDemo);
   assert.equal(JSON.stringify(currentEvent), liveBeforeDemo);
+  decisionWorkspace().find(n => text(n) === 'Back to event log' && n.props.onClick).props.onClick();
+  assert(!decisionWorkspace().some(n => n.props['data-decision-row'] === 'example-proposal'));
+  assert(text(decisionWorkspace()[0]).includes('Shared with client'));
+  states = []; cursor = 0;
+  currentEvent = { ...fixture, sections: { ...fixture.sections, decisions: [] } };
+  assert.equal(decisionWorkspace().filter(n => n.type === 'article').length, 0, 'An empty event opens its own log');
+  decisionWorkspace().find(n => text(n) === 'Record a decision' && n.props.onClick).props.onClick();
+  const firstDecisionForm = decisionWorkspace().find(n => n.type === ChangeDecisionDialog);
+  assert.equal(firstDecisionForm.props.event.id, currentEvent.id);
+  assert.equal(firstDecisionForm.props.onUpdate, undefined, 'The first decision uses the real event save path');
   states = []; cursor = 0;
   currentEvent = { ...structuredClone(fixture), sections: { ...fixture.sections, decisions: ['needs-discussion', 'discussing', 'not-going-ahead'].map(value => ({ ...fixture.sections.decisions[0], id: value, title: value, decisionReviewState: value })) } };
   for (const value of ['needs-discussion', 'discussing', 'not-going-ahead']) {

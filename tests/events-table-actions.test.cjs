@@ -32,7 +32,7 @@ function load(file) {
   const code = ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
   new Function('exports', 'require', code)(api, name => {
     if (name in modules) return modules[name];
-    if (name.startsWith('@/components/') || name.startsWith('./event-')) return componentStubs;
+    if (name.startsWith('@/components/') || (name.startsWith('./event-') && name !== './event-weather')) return componentStubs;
     if (name.startsWith('@/')) return load(`src/${name.slice(2)}.ts`);
     if (name.startsWith('.')) return load(path.relative(root, path.resolve(path.dirname(filename), `${name}.ts`)));
     return require(name);
@@ -42,7 +42,7 @@ function load(file) {
 
 async function run() {
   const events = load('src/lib/planner-events.ts');
-  const { browseEvents, EMPTY_EVENT_FILTERS, eventExpiryDate, validateEventExpiry } = load('src/lib/event-browsing.ts');
+  const { browseEvents, EMPTY_EVENT_FILTERS, eventExpiryDate, validateEventExpiry, eventDayState } = load('src/lib/event-browsing.ts');
   const { deleteEventWithContents } = load('src/lib/delete-event.ts');
   const { eventLeaveDescription } = load('src/lib/event-removal.ts');
   const fixture = { name: 'Test wedding', type: 'Wedding', date: '2026-11-20', startTime: '12:00', endTime: '18:00', location: 'Venue', city: 'Lagos', clientName: '', guestCount: '10', budget: '100', description: '', image: '/test.jpg' };
@@ -50,6 +50,10 @@ async function run() {
   const invited = events.createPlannerEvent({ ...fixture, name: 'Invited event', date: '2026-12-01', clientName: 'Test Client' }, 'invited-event');
   events.updatePlannerEvent(invited.id, event => ({ ...event, accessRole: 'invited', expiresAt: '2027-01-01' }));
   assert.equal(owner.accessRole, 'owner');
+  const boundary = new Date('2026-11-20T23:30:00Z');
+  assert.equal(eventDayState({ ...owner, timeZone: 'Africa/Lagos' }, boundary).status, 'completed');
+  assert.equal(eventDayState({ ...owner, timeZone: 'America/Los_Angeles' }, boundary).status, 'upcoming');
+
   const records = events.usePlannerEvents();
   assert.deepEqual(browseEvents(records, '', EMPTY_EVENT_FILTERS, 'asc').map(event => event.id), ['owner-event', 'invited-event']);
   assert.deepEqual(browseEvents(records, '', EMPTY_EVENT_FILTERS, 'desc').map(event => event.id), ['invited-event', 'owner-event']);
@@ -64,7 +68,7 @@ async function run() {
   events.updatePlannerEvent(owner.id, event => ({ ...event, expiresAt: '2027-03-01' }));
   assert.equal(events.getPlannerEventById(owner.id).expiresAt, '2027-03-01');
   const { EventListView } = load('src/components/planner/event-list-view.tsx');
-  const table = renderToStaticMarkup(React.createElement(EventListView, { events: [{ ...owner, date: '2020-01-01', expiresAt: '2027-03-01' }, { ...invited, id: 'no-expiry' }], today: '2026-11-02' }));
+  const table = renderToStaticMarkup(React.createElement(EventListView, { events: [{ ...owner, date: '2020-01-01', expiresAt: '2027-03-01' }, { ...invited, id: 'no-expiry' }], now: new Date('2026-11-02T12:00:00Z') }));
   assert(table.includes('Event expiration'));
   assert(table.includes('2027-03-01'));
   assert(table.includes('Not set'));

@@ -11,6 +11,7 @@ export function vendorQuoteBudgetChange(reply: PlannerVendorReply, event: Planne
   if (reply.quotedCurrency && reply.quotedCurrency !== currency) throw Error("The quote currency does not match this event. Request an updated quote.");
   const amount = destination.amount;
   if (!Number.isFinite(amount) || amount <= 0 || Math.abs(amount * 100 - Math.round(amount * 100)) > 0.001) throw Error("Enter a quoted amount above zero, with up to two decimal places.");
+  if (reply.decision === "accepted" && !items.some(item => item.sourceVendorReplyId === reply.id && item.vendorStatus === "booked")) throw Error("This quote was already accepted. Record a new price before booking again.");
   if (!reply.vendor.trim()) throw Error("This reply has no vendor to attach to the budget item.");
   const saved = items.find(item => item.eventId === event.id && (item.sourceVendorReplyId === reply.id || item.id === `vendor-quote:${reply.id}`));
   if (saved?.vendorStatus === "booked") return { groups: [], items: [saved] };
@@ -26,12 +27,15 @@ export function vendorQuoteBudgetChange(reply: PlannerVendorReply, event: Planne
   const quoteAttachments = (reply.attachments ?? []).filter(file => file.id && file.name && file.size > 0);
   const attachments = [...(existing?.attachments ?? [])];
   for (const attachment of quoteAttachments) if (!attachments.some(file => file.id === attachment.id)) attachments.push(attachment);
+  const contact = reply.phone || reply.email
+    ? { name: "", phone: reply.phone || "", whatsapp: reply.phone || "", email: reply.email || "" }
+    : existing?.vendor === reply.vendor ? existing.vendorContact : undefined;
   const item: BudgetItem = existing ? {
-    ...existing, sourceVendorReplyId: reply.id, vendor: reply.vendor.trim(), vendorStatus: "booked", budgeted: amount,
+    ...existing, vendorContact: contact, sourceVendorBookingId: undefined, sourceVendorReplyId: reply.id, vendor: reply.vendor.trim(), vendorStatus: "booked", budgeted: amount,
     pricedAs: "flat-fee", quantity: 1, unitPrice: amount,
     attachments,
   } : {
-    id: `vendor-quote:${reply.id}`, sourceVendorReplyId: reply.id, groupId: group.id, eventId: event.id, currency, name,
+    id: `vendor-quote:${reply.id}`, sourceVendorReplyId: reply.id, groupId: group.id, eventId: event.id, currency, name, vendorContact: contact,
     vendor: reply.vendor.trim(), vendorStatus: "booked", budgeted: amount,
     pricedAs: "flat-fee", quantity: 1, unitPrice: amount, invoiced: 0, paid: 0,
     paymentDate: "", notes: "", status: "unpaid", installments: [], attachments, payments: [], createdAt: now,

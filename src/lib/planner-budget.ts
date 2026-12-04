@@ -19,6 +19,7 @@ export type BudgetItem = {
   id: string;
   sourceVendorReplyId?: string;
   sourceVendorBookingId?: string;
+  quoteService?: string;
   groupId: string;
   eventId: string | null;
   name: string;
@@ -125,6 +126,10 @@ export function useBudgetStore() {
   return useSyncExternalStore(subscribe, readStore, () => empty);
 }
 
+export function getEventBudgetContext(event: PlannerEvent) {
+  return budgetContext([event], readStore(), event.id, event.currency || "NGN");
+}
+
 export function budgetItemsForEvent(eventId: string) {
   return readStore().items.filter((item) => item.eventId === eventId);
 }
@@ -204,6 +209,28 @@ export function importBudgetData(groups: BudgetGroup[], items: BudgetItem[]) {
   const upserts = new Map(current.items.map((item) => [item.id, item]));
   for (const item of items) upserts.set(item.id, item);
   writeStore({ ...current, groups: [...current.groups, ...groups], items: [...upserts.values()] });
+}
+
+/** Update one item without allowing stale quote confirmations or undo to overwrite a newer edit. */
+export function saveQuoteBudgetItem(event: PlannerEvent, expected: BudgetItem | undefined, next: BudgetItem, addedGroups: BudgetGroup[] = []) {
+  const current = readStore();
+  const live = budgetContext([event], current, event.id, event.currency || "NGN").items.find(item => item.id === next.id);
+  if (JSON.stringify(live) !== JSON.stringify(expected) || current.groups.some(group => addedGroups.some(added => added.id === group.id))) {
+    throw Error("This budget item changed. Review the latest details first.");
+  }
+  const original = current.items.find(item => item.id === next.id);
+  const items = original ? current.items.map(item => item.id === next.id ? next : item) : [...current.items, next];
+  writeStore({ ...current, groups: [...current.groups, ...addedGroups], items });
+  const snapshot = readStore().items.find(item => item.id === next.id);
+  return (verifyOnly = false) => {
+    const latest = readStore();
+    if (JSON.stringify(latest.items.find(item => item.id === next.id)) !== JSON.stringify(snapshot)) throw Error("This budget item has changed since booking.");
+    if (verifyOnly) return;
+    const items = latest.items.flatMap(item => item.id === next.id ? original ? [original] : [] : [item]);
+    const groups = latest.groups.filter(group => !addedGroups.some(added => added.id === group.id && JSON.stringify(added) === JSON.stringify(group))
+      || items.some(item => item.groupId === group.id));
+    writeStore({ ...latest, groups, items });
+  };
 }
 
 /** Apply a deliberate event-wide change, retaining the original budget and payment evidence. */

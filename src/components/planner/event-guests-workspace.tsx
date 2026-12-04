@@ -8,7 +8,10 @@ import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { CollectFormsWorkspace } from "@/components/planner/collect-forms-workspace";
 import { GuestAgeToggle } from "@/components/planner/guest-age-toggle";
+import { refundCreditUse, spendCreditsForGuestMessage } from "@/lib/planner-credits";
 import { processGuestSchedules } from "@/lib/guest-message-scheduling";
+import { getAreaAccess, type EventActor } from "@/lib/event-access";
+import { AreaAccessCard } from "@/components/planner/event-access/area-access";
 import { GuestClientAccessCard } from "@/components/planner/guest-client-access-card";
 import { EventRsvpForm } from "@/components/planner/event-rsvp-form";
 import { EventCollectForm } from "@/components/planner/event-collect-form";
@@ -151,9 +154,10 @@ function Empty({ icon: Icon, title, detail, action }: { icon: typeof UsersRound;
 
 function Metric({ label, value, icon: Icon, tone }: { label: string; value: number; icon: typeof UsersRound; tone: string }) { return <div className="flex min-w-0 items-center gap-3 rounded-xl border border-border-subtle bg-white px-4 py-3.5"><span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", tone)}><Icon className="size-[18px]" /></span><div><strong className="block text-xl font-semibold tabular-nums leading-6">{value.toLocaleString()}</strong><span className="text-xs text-text-secondary">{label}</span></div></div>; }
 
-export function EventGuestsWorkspace({ event }: { event: PlannerEvent }) {
-  const [section, setSection] = useState<Section>("list");
+export function EventGuestsWorkspace({ event, actor = "planner", initialTab, resumeMessage = false }: { event: PlannerEvent; actor?: EventActor; initialTab?: string; resumeMessage?: boolean }) {
+  const [section, setSection] = useState<Section>(initialTab === "messages" ? "messages" : "list");
   const [flash, setFlash] = useState("");
+  const [restoreCompose, setRestoreCompose] = useState(resumeMessage);
   const [composeRequest, setComposeRequest] = useState<{ kind: InvitationKind; id: number; recipientIds?: string[]; sendLater?: boolean } | null>(null);
   const invitationMenu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
@@ -174,31 +178,53 @@ export function EventGuestsWorkspace({ event }: { event: PlannerEvent }) {
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, []);
-  const data = guestWorkspaceData(event.guestWorkspace);
-  const accessLevel = data.clientAccessLevel ?? 3;
+  const workspace = guestWorkspaceData(event.guestWorkspace);
+  const grant = getAreaAccess(event, actor, "guests");
+  const accessLevel = actor === "planner" && grant === "view" ? workspace.clientAccessLevel === 2 ? 2 : 1 : grant === "full" ? 3 : 1;
+  const data: GuestWorkspaceData = { ...workspace, clientAccessLevel: accessLevel };
   const access = guestAccessCapabilities(accessLevel);
   function save(recipe: (current: GuestWorkspaceData) => GuestWorkspaceData) {
     try {
       if (!getPlannerEventById(event.id)) throw Error("Event unavailable");
-      updatePlannerEvent(event.id, (current) => ({ ...current, guestWorkspace: recipe(guestWorkspaceData(current.guestWorkspace)) }));
+      updatePlannerEvent(event.id, (current) => {
+        const latest = guestWorkspaceData(current.guestWorkspace);
+        if (getAreaAccess(current, actor, "guests") !== grant || grant === "none" ||
+          actor === "planner" && grant === "view" && workspace.clientAccessLevel !== latest.clientAccessLevel) throw Error("Your guest access changed. Reopen the Guests tab.");
+        const next = recipe({ ...latest, clientAccessLevel: accessLevel });
+        return { ...current, guestWorkspace: { ...next, clientAccessLevel: latest.clientAccessLevel } };
+      });
       return true;
     } catch (problem) { setFlash(problem instanceof Error ? problem.message : "This change could not be saved in this browser. Please try again."); return false; }
   }
   useEffect(() => {
+    if (actor !== "planner") return;
     function processDue() {
       const current = getPlannerEventById(event.id);
-      if (!current || current.cancelledAt) return;
+      if (!current || current.cancelledAt || getAreaAccess(current, "planner", "guests") !== "full") return;
       const workspace = guestWorkspaceData(current.guestWorkspace);
       if (!guestAccessCapabilities(workspace.clientAccessLevel ?? 3).sendMessages) return;
       if (!(workspace.scheduledMessages || []).some(message => message.status === "scheduled" && Date.parse(message.scheduledFor) <= Date.now())) return;
-      try { updatePlannerEvent(event.id, latest => ({ ...latest, guestWorkspace: processGuestSchedules(guestWorkspaceData(latest.guestWorkspace), window.location.origin, event.id) })); } catch { /* Keep queued messages for the next attempt. */ }
+      const charges: string[] = [];
+      try {
+        updatePlannerEvent(event.id, latest => ({
+          ...latest,
+          guestWorkspace: processGuestSchedules(guestWorkspaceData(latest.guestWorkspace), window.location.origin, event.id, new Date().toISOString(), credits => {
+            const usage = spendCreditsForGuestMessage(latest.id, latest.name, credits);
+            if (usage) charges.push(usage.id);
+            return Boolean(usage);
+          }),
+        }));
+      } catch {
+        for (const id of charges) refundCreditUse(id);
+      }
     }
     const first = window.setTimeout(processDue, 0), timer = window.setInterval(processDue, 15000);
     return () => { window.clearTimeout(first); window.clearInterval(timer); };
-  }, [event.id]);
+  }, [event.id, actor]);
   const props: WorkspaceProps = { event, data, save, notice: setFlash };
   function prepareInvitation(kind: InvitationKind, recipientIds?: string[], sendLater = false) {
     invitationMenu.current?.removeAttribute("open");
+    setRestoreCompose(false);
     setComposeRequest((current) => ({ kind, id: (current?.id ?? 0) + 1, recipientIds, sendLater }));
     setSection("messages");
   }
@@ -208,9 +234,9 @@ export function EventGuestsWorkspace({ event }: { event: PlannerEvent }) {
   const activeSection = availableSections.some((item) => item.id === section) ? section : "list";
   return <div className="space-y-4"><header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[0.11em] text-[#b78139]">The people who make the day</p><h2 className="mt-1 text-2xl font-semibold tracking-tight">Guests</h2><p className="mt-1 text-sm text-text-secondary">A clear place for invitations, responses, seating and arrival.</p></div>{activeSection === "list" && (access.sendMessages ? <details ref={invitationMenu} className="group relative z-20"><summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-xl bg-gradient-to-r from-[#547e70] to-[#174b3c] px-5 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(28,75,59,0.16)] transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary [&::-webkit-details-marker]:hidden"><Send className="size-4" />Send invitation<ChevronDown className="ml-1 size-4 transition-transform group-open:rotate-180" /></summary><div className="absolute right-0 top-full z-30 mt-2 w-72 rounded-xl border border-border-subtle bg-white p-1.5 shadow-[var(--shadow-md)]">{([{ kind: "invitation", label: "Invitation + RSVP", detail: "Invite guests and collect their response", icon: Send }, { kind: "reminder", label: "RSVP reminder", detail: "Follow up with guests who have not replied", icon: Bell }, { kind: "save-the-date", label: "Save the date", detail: "Share the date before the formal invitation", icon: CalendarDays }] as const).map(({ kind, label, detail, icon: Icon }) => <button key={kind} type="button" onClick={() => prepareInvitation(kind)} className="flex w-full items-start gap-3 rounded-lg px-3 py-3 text-left hover:bg-[#f1f6f2] focus-visible:outline-2 focus-visible:outline-brand-primary"><Icon className="mt-0.5 size-4 shrink-0 text-brand-primary" /><span><strong className="block text-sm font-semibold text-text-primary">{label}</strong><span className="mt-0.5 block text-xs leading-5 text-text-secondary">{detail}</span></span></button>)}</div></details> : <span className="rounded-xl border border-border-subtle bg-[#f7f8f8] px-4 py-3 text-xs font-medium text-text-secondary">Client access required to send invitations</span>)}</header>
     <nav aria-label="Guest workspace sections" className="min-w-0 overflow-x-auto rounded-xl border border-[#dce5df] bg-white p-1"><div className="flex min-w-max gap-1" role="tablist" aria-label="Guest workspace">{availableSections.map(({ id, label, icon: Icon }) => <button key={id} type="button" role="tab" aria-selected={activeSection === id} onClick={() => { setComposeRequest(null); setSection(id); }} className={cn("inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-medium transition-all focus-visible:outline-2 focus-visible:outline-brand-primary", activeSection === id ? "bg-[#e1eee5] font-semibold text-brand-primary shadow-[inset_0_0_0_1px_#bdd8c4]" : "text-text-secondary hover:bg-[#f3f7f4] hover:text-brand-primary")}><Icon className="size-3.5" />{label}</button>)}</div></nav>
-    <GuestClientAccessCard event={event} level={accessLevel} />
+    {actor === "planner" ? <GuestClientAccessCard event={event} level={accessLevel} /> : <AreaAccessCard event={event} area="guests" actor={actor} />}
     {flash && <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-[#d3e7d7] bg-[#f2f8f3] px-4 py-3 text-sm text-brand-primary"><span>{flash}</span><button type="button" aria-label="Dismiss message" onClick={() => setFlash("")}><X className="size-4" /></button></div>}
-    {activeSection === "list" && <GuestList {...props} access={access} onCompose={(kind, recipientIds) => prepareInvitation(kind, recipientIds)} />}{activeSection === "rsvp" && <RsvpPanel {...props} onCollect={() => setSection("collect")} />}{activeSection === "collect" && <CollectFormsWorkspace {...props} renderForm={(scoped, scopedSave, formId) => <CollectPanel {...props} data={scoped} save={scopedSave} formId={formId} />} />}{activeSection === "seating" && <EventSeatingPanel {...props} />}{activeSection === "checkin" && <EventCheckinPanel {...props} onComposeCodes={(ids, sendLater) => prepareInvitation("gate-codes", ids, sendLater)} />}{activeSection === "messages" && <EventGuestMessagesPanel key={composeRequest?.id ?? "messages"} {...props} composeKind={composeRequest?.kind} recipientIds={composeRequest?.recipientIds} sendLater={composeRequest?.sendLater} onCloseRequest={() => setComposeRequest(null)} />}
+    {activeSection === "list" && <GuestList {...props} access={access} onCompose={(kind, recipientIds) => prepareInvitation(kind, recipientIds)} />}{activeSection === "rsvp" && <RsvpPanel {...props} onCollect={() => setSection("collect")} />}{activeSection === "collect" && <CollectFormsWorkspace {...props} renderForm={(scoped, scopedSave, formId) => <CollectPanel {...props} data={scoped} save={scopedSave} formId={formId} />} />}{activeSection === "seating" && <EventSeatingPanel {...props} />}{activeSection === "checkin" && <EventCheckinPanel {...props} onComposeCodes={(ids, sendLater) => prepareInvitation("gate-codes", ids, sendLater)} />}{activeSection === "messages" && <EventGuestMessagesPanel key={composeRequest?.id ?? "messages"} {...props} composeKind={composeRequest?.kind} recipientIds={composeRequest?.recipientIds} sendLater={composeRequest?.sendLater} resumeMessage={restoreCompose} onCloseRequest={() => { setRestoreCompose(false); setComposeRequest(null); }} />}
   </div>;
 }
 

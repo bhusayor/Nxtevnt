@@ -12,6 +12,28 @@ import type { QuestionnaireTemplate } from "./questionnaires";
 
 export const businessDemoPrefix = "business-demo:";
 const id = (value: string) => `${businessDemoPrefix}${value}`;
+export const collectReviewEventId = id("event-collect-review");
+export const reviewExpiryEventId = id("event-corporate");
+export const reviewBookingItemId = id("budget-item-0");
+export const reviewUnbookedItemId = id("budget-unbooked-installment");
+export const reviewBookingPhone = "+12025550127";
+
+export function reviewUnbookedPayment(group: BudgetGroup, paymentDate: string): BudgetItem {
+  return {
+    id: reviewUnbookedItemId, groupId: group.id, eventId: group.eventId, name: "Welcome signage deposit",
+    vendor: "", vendorStatus: "sourcing", budgeted: 120_000, invoiced: 0, paid: 0,
+    status: "upcoming", currency: group.currency, paymentDate, installments: [], attachments: [], payments: [],
+    notes: "Deposit due while the print supplier is being confirmed.", createdAt: group.createdAt,
+  };
+}
+
+export function reviewEventExpiry(eventDate: string) {
+  const expiry = new Date(`${eventDate}T12:00:00Z`);
+  if (!Number.isFinite(expiry.getTime())) return undefined;
+  expiry.setUTCDate(expiry.getUTCDate() + 60);
+  return expiry.toISOString().slice(0, 10);
+}
+
 export function buildBusinessDemoContent(today: string) {
   const anchor = new Date(`${today}T12:00:00Z`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(today) || !Number.isFinite(anchor.getTime()) || anchor.toISOString().slice(0, 10) !== today) throw Error("Choose a valid sample-content date.");
@@ -52,17 +74,19 @@ export function buildBusinessDemoContent(today: string) {
   }
   const events: PlannerEvent[] = [
     makeEvent("traditional", "Adaeze & Tobi — Traditional Wedding", "adaeze", 28, "Wedding", 2000000, weddingInvoices, [payment("wedding-first", 600000, 1, weddingInvoices[0].id), payment("wedding-second", 600000, 9, weddingInvoices[0].id)], 0),
-    makeEvent("corporate", "Zenith Capital — End-of-year Dinner", "zenith", 14, "Corporate", 1500000, corporateInvoices, [payment("corporate-first", 400000, 7, corporateInvoices[0].id), payment("corporate-second", 600000, 11, corporateInvoices[0].id)], 1),
+    { ...makeEvent("corporate", "Zenith Capital — End-of-year Dinner", "zenith", 14, "Corporate", 1500000, corporateInvoices, [payment("corporate-first", 400000, 7, corporateInvoices[0].id), payment("corporate-second", 600000, 11, corporateInvoices[0].id)], 1), expiresAt: reviewEventExpiry(date(14)) },
     makeEvent("birthday", "Reni at 40 — Garden Celebration", "reni", -45, "Party", 650000, partyInvoices, [payment("party-first", 300000, 3, partyInvoices[0].id), payment("party-second", 350000, 6, partyInvoices[0].id)], 3),
     makeEvent("white-wedding", "Damilola & Kehinde — White Wedding", "damilola", -110, "Wedding", 1500000, pastInvoices, [payment("past-first", 750000, 2, pastInvoices[0].id), payment("past-second", 750000, 5, pastInvoices[0].id)], 0),
     makeEvent("anniversary", "The Okoros — Anniversary Dinner", "okoro", 42, "Party", 600000, anniversaryInvoices, [], 2),
     makeEvent("ngozi", "Ngozi — Traditional Wedding", "ngozi", 55, "Wedding", 1000000, prospectInvoices, [], 0, true),
+    { ...makeEvent("collect-review", "Amina’s Garden Party", "amina", 49, "Party", 0, [], [], 2), tier: "standard", visibleTabs: ["guests", "agenda"], guestCount: "100", budget: "", targetBudget: "" },
   ];
   const vendors: SavedVendor[] = [
     ["eden", "Eden Bloom Styling", "Decor,Florals", "Lagos", 900000], ["ndudi", "Ndudi Kitchen", "Catering,Small chops", "Enugu", 9500], ["sugar", "Sugar Lane", "Cake,Desserts", "Lagos", 280000], ["frame", "Frame & Story", "Photography,Video", "Lagos", 850000], ["hall", "The Grand Hall", "Venue,Rentals", "Lagos", 1800000], ["bar", "Classic Bar Co.", "Drinks,Bar", "Abuja", 450000], ["sound", "SoundCraft AV", "Sound,Lighting", "Lagos", 650000], ["guest", "GuestPath Ushers", "Ushers,Guest experience", "Lagos", 180000], ["mc", "Bayo the MC", "MC,Entertainment", "Ibadan", 250000], ["print", "Inkspot Press & Stationery", "Stationery,Invitations", "Lagos", 95000],
   ].map(([key, name, categories, city, price], index) => ({ id: id(`vendor-${key}`), name: String(name), categories: String(categories).split(","), city: String(city), price: Number(price), currency: "NGN", phone: "", email: `hello@${key}.example`, instagram: "", preferred: index < 4 }));
-  const groups: BudgetGroup[] = events.filter(event => event.stage !== "prospect").map(event => ({ id: id(`budget-${event.id}`), name: "Vendors & guest experience", eventId: event.id, currency: "NGN", createdAt }));
-  const items: BudgetItem[] = vendors.slice(0, 7).map((vendor, index) => { const event = events[index % 2], amount = [1200000, 1600000, 350000, 950000, 2200000, 650000, 850000][index], paid = index < 3 ? amount * .5 : 0; return { id: id(`budget-item-${index}`), groupId: groups.find(group => group.eventId === event.id)!.id, eventId: event.id, name: ["Reception styling & florals", "Guest catering package", "Celebration cake & dessert table", "Photography and event film", "Venue hire & furniture", "Bar service & welcome drinks", "Sound, stage & lighting"][index], vendor: vendor.name, vendorContact: { name: vendor.name, phone: "", whatsapp: "", email: vendor.email }, vendorStatus: "booked", currency: "NGN", budgeted: amount, invoiced: amount, paid, status: paid ? "partially-paid" : "upcoming", paymentDate: date(5 + index), installments: [], attachments: [], payments: paid ? [{ id: id(`vendor-payment-${index}`), amount: paid, date: date(-12), method: "bank-transfer", reference: "Sample vendor deposit", note: "", createdAt: at(date(-12)) }] : [], notes: "Scope agreed. Confirm setup timings on the final vendor call.", createdAt }; });
+  const groups: BudgetGroup[] = events.filter(event => event.stage !== "prospect" && event.id !== collectReviewEventId).map(event => ({ id: id(`budget-${event.id}`), name: "Vendors & guest experience", eventId: event.id, currency: "NGN", createdAt }));
+  const items: BudgetItem[] = vendors.slice(0, 7).map((vendor, index) => { const event = events[index % 2], amount = [1200000, 1600000, 350000, 950000, 2200000, 650000, 850000][index], paid = index < 3 ? amount * .5 : 0; return { id: id(`budget-item-${index}`), groupId: groups.find(group => group.eventId === event.id)!.id, eventId: event.id, name: ["Reception styling & florals", "Guest catering package", "Celebration cake & dessert table", "Photography and event film", "Venue hire & furniture", "Bar service & welcome drinks", "Sound, stage & lighting"][index], vendor: vendor.name, vendorContact: { name: vendor.name, phone: index === 0 ? reviewBookingPhone : "", whatsapp: index === 0 ? reviewBookingPhone : "", email: vendor.email }, vendorStatus: "booked", currency: "NGN", budgeted: amount, invoiced: amount, paid, status: paid ? "partially-paid" : "upcoming", paymentDate: date(5 + index), installments: [], attachments: [], payments: paid ? [{ id: id(`vendor-payment-${index}`), amount: paid, date: date(-12), method: "bank-transfer", reference: "Sample vendor deposit", note: "", createdAt: at(date(-12)) }] : [], notes: "Scope agreed. Confirm setup timings on the final vendor call.", createdAt }; });
+  items.push(reviewUnbookedPayment(groups[0], date(4)));
   const vendorReviews = vendors.map((vendor, index) => ({ id: id(`vendor-review-${index}`), vendorId: vendor.id, rating: index % 4 === 0 ? 4 : 5, note: ["Beautiful attention to detail. The team understood the brief and kept us updated from setup to handover.", "Reliable, well organised and lovely with our guests. We would happily work together again.", "The quality was excellent. A little more notice on arrival time would make the next booking even smoother."][index % 3], createdAt: at(date(-30 - index * 4)) }));
   const checkIns: StaffCheckIn[] = [];
   const ratings: StaffCheckIn["rating"][] = ["Outstanding", "Strong", "Steady", "Needs support"];

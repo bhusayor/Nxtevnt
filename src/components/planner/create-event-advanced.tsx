@@ -7,16 +7,22 @@ import { ArrowRight, ArrowUpRight, Check, ChevronDown, ClipboardCheck, Eye, User
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { budgetTemplates, estimateBudget, milestoneDueDate, milestoneTemplates } from "@/lib/event-setup-templates";
+import { budgetEstimateTotal, budgetTemplateLines, estimateBudget, milestoneDueDate, milestoneTemplates, priceBudgetLines, type BudgetTemplateLine } from "@/lib/event-setup-templates";
+import { useBudgetTemplates } from "@/lib/planner-budget-templates";
+import type { BudgetFit } from "@/lib/budget-fit";
 import { formatBudgetMoney } from "@/lib/planner-budget";
 import { useMilestoneTemplates } from "@/lib/planner-task-templates";
-import { formatEventDate, formatGroupedDigits, formatNaira, type NewPlannerEvent } from "@/lib/planner-events";
+import { formatEventDate, type NewPlannerEvent } from "@/lib/planner-events";
 import { usePlannerTeam } from "@/lib/planner-team";
 import { cn } from "@/lib/utils/cn";
+import { CreateEventBudgetFit } from "./create-event-budget-fit";
+import { BudgetAmountInput, formatBudgetAmountInput } from "./budget/budget-amount-input";
 
 type Field = "guestCount" | "budget" | "budgetTemplateId" | "targetBudget" | "milestoneTemplateId" | "assignedTeamMember" | "priority";
-type Props = { values: NewPlannerEvent; onChange: (field: Field, value: string) => void; estimatedBudget: number | null };
+type Props = { values: NewPlannerEvent; onChange: (field: Field, value: string) => void; estimatedBudget: number | null;
+  budgetFit?: BudgetFit; onApplyFit: (items: BudgetTemplateLine[]) => void; onUndoFit: () => void; onUseBudgetSample: (templateId: string, items?: BudgetTemplateLine[]) => void };
 type SampleKind = "budget" | "milestone";
+const formatNaira = (amount: number) => formatBudgetMoney(amount, "NGN");
 
 const priorities = [
   { value: "standard", label: "Standard", detail: "Your everyday planning priority.", dot: "bg-[#4f8f6b]", selected: "peer-checked:border-[#4f8f6b] peer-checked:bg-[#4f8f6b] peer-checked:text-white" },
@@ -64,20 +70,21 @@ function SampleButton({ onClick }: { onClick: MouseEventHandler<HTMLButtonElemen
 function AmountField({ label, value, onChange, helperText, readOnly = false }: {
   label: string; value: string; onChange: (value: string) => void; helperText?: string; readOnly?: boolean;
 }) {
-  return <Input label={label} inputMode="numeric" placeholder="0" value={formatGroupedDigits(value)}
-    onChange={(event) => onChange(event.target.value.replace(/\D/g, "").slice(0, 15))}
-    helperText={helperText} readOnly={readOnly} className={cn("tabular-nums", readOnly && "bg-background-subtle text-text-secondary")} />;
+  return <BudgetAmountInput label={label} value={formatBudgetAmountInput(value)} onChange={amount => onChange(amount.replaceAll(",", ""))}
+    helperText={helperText} readOnly={readOnly} className={cn("tabular-nums text-base sm:text-sm", readOnly && "bg-background-subtle text-text-secondary")} />;
 }
 
-export function CreateEventAdvanced({ values, onChange, estimatedBudget }: Props) {
+export function CreateEventAdvanced({ values, onChange, estimatedBudget, budgetFit, onApplyFit, onUndoFit, onUseBudgetSample }: Props) {
   const [sampleKind, setSampleKind] = useState<SampleKind | null>(null);
   const [sampleId, setSampleId] = useState("");
   const [budgetSearch, setBudgetSearch] = useState("");
   const [milestoneSearch, setMilestoneSearch] = useState("");
   const [expandedBudgetGroup, setExpandedBudgetGroup] = useState("");
+  const [sampleFit, setSampleFit] = useState<BudgetFit>();
   const sampleTrigger = useRef<HTMLButtonElement | null>(null);
   const teamMembers = usePlannerTeam();
   const allMilestoneTemplates = useMilestoneTemplates();
+  const budgetTemplates = useBudgetTemplates();
   const budgetTemplate = budgetTemplates.find((template) => template.id === values.budgetTemplateId);
   const milestoneTemplate = allMilestoneTemplates.find((template) => template.id === values.milestoneTemplateId);
   const templateLeadDays = milestoneTemplate ? Math.max(0, ...milestoneTemplate.milestones.flatMap((milestone) => [milestone.daysBefore, ...milestone.tasks.map((task) => task.daysBefore)]).filter((days): days is number => days !== undefined)) : 0;
@@ -85,15 +92,18 @@ export function CreateEventAdvanced({ values, onChange, estimatedBudget }: Props
   const guests = Number(values.guestCount) || budgetTemplate?.baselineGuests || 0;
   const total = estimatedBudget ?? (values.budget ? Number(values.budget) : null);
   const target = Number(values.targetBudget || 0);
-  const difference = total !== null && target > 0 ? total - target : null;
+  const difference = total !== null && target > 0 ? (Math.round(total * 100) - Math.round(target * 100)) / 100 : null;
+  const originalBudget = budgetFit && budgetTemplate ? budgetEstimateTotal(priceBudgetLines(budgetTemplateLines(budgetTemplate), guests)) : null;
   const sampleBudget = budgetTemplates.find((template) => template.id === sampleId) ?? budgetTemplates[0];
   const sampleMilestone = allMilestoneTemplates.find((template) => template.id === sampleId) ?? milestoneTemplates[0];
-  const sampleRows = estimateBudget(sampleBudget, sampleBudget.baselineGuests);
+  const sampleGuests = Number(values.guestCount) || sampleBudget.baselineGuests;
+  const sampleRows = estimateBudget(sampleFit ? { ...sampleBudget, items: sampleFit.items } : sampleBudget, sampleGuests);
   const sampleGroups = [...new Set(sampleRows.map(item => item.group))].map(name => {
     const items = sampleRows.filter(item => item.group === name);
     return { name, items, count: items.length, amount: items.reduce((sum, item) => sum + item.amount, 0) };
   });
-  const sampleTotal = sampleRows.reduce((sum, item) => sum + item.amount, 0);
+  const sampleTotal = budgetEstimateTotal(sampleRows);
+  const sampleOriginalTotal = sampleFit ? budgetEstimateTotal(estimateBudget(sampleBudget, sampleGuests)) : null;
   const matchingBudgets = budgetTemplates.filter((template) => `${template.name} ${template.description} ${budgetGroup(template.name)}`.toLocaleLowerCase().includes(budgetSearch.trim().toLocaleLowerCase()));
   const matchingMilestones = allMilestoneTemplates.filter((template) => `${template.name} ${template.description} ${template.milestones.map((milestone) => milestone.title).join(" ")}`.toLocaleLowerCase().includes(milestoneSearch.trim().toLocaleLowerCase()));
 
@@ -103,6 +113,7 @@ export function CreateEventAdvanced({ values, onChange, estimatedBudget }: Props
     setBudgetSearch("");
     setMilestoneSearch("");
     setExpandedBudgetGroup("");
+    setSampleFit(kind === "budget" ? budgetFit : undefined);
     setSampleKind(kind);
   }
 
@@ -116,28 +127,32 @@ export function CreateEventAdvanced({ values, onChange, estimatedBudget }: Props
       {values.currency !== "NGN" && <p className="-mt-3 text-xs leading-5 text-text-secondary">Starting templates are priced in NGN. Enter a custom estimate for {values.currency} below so amounts are never mislabeled.</p>}
       <div className="grid items-start gap-5 @min-[520px]/event-form:grid-cols-2">
         <AmountField label={`Your estimated budget (${values.currency || "NGN"})`} value={budgetTemplate ? String(estimatedBudget ?? 0) : values.budget}
-          onChange={(value) => onChange("budget", value)} readOnly={Boolean(budgetTemplate)} helperText={budgetTemplate ? "Calculated from your template and guest size." : "Your starting cost estimate."} />
+          onChange={(value) => onChange("budget", value)} readOnly={Boolean(budgetTemplate)} helperText={budgetFit ? "Fitted prices update with your guest count." : budgetTemplate ? "Calculated from your template and guest size." : "Your starting cost estimate."} />
         <AmountField label={`Client’s target budget (${values.currency || "NGN"})`} value={values.targetBudget ?? ""}
           onChange={(value) => onChange("targetBudget", value)} helperText="Optional · compare your estimate with their target." />
       </div>
-      <div className="overflow-hidden rounded-xl border border-[#e0e9e2] bg-[#f4f8f4]" aria-live="polite">
+      <div className={cn("overflow-hidden rounded-xl border", difference !== null && difference > 0 ? "border-[#f0d8d2] bg-[#fdf7f6]" : "border-[#e0e9e2] bg-[#f4f8f4]")} aria-live="polite">
         <div className="flex flex-wrap items-center justify-between gap-4 p-4 @min-[520px]/event-form:p-5">
           <div>
-            <p className="text-xs font-medium text-text-secondary">Estimated event budget</p>
-            <p className="mt-2 break-all text-[1.6rem] font-semibold leading-tight tracking-[-0.035em] tabular-nums text-brand-primary">
+            <p className="text-xs font-medium text-text-secondary">{budgetFit ? "Fitted event budget" : "Estimated event budget"}</p>
+            <p className={cn("mt-2 break-all text-[1.6rem] font-semibold leading-tight tracking-[-0.035em] tabular-nums", difference !== null && difference > 0 ? "text-error" : "text-brand-primary")}>
               {total !== null ? formatBudgetMoney(total, values.currency || "NGN") : "—"}
             </p>
+            {originalBudget !== null && <p className="mt-1 text-xs text-text-secondary">Original estimate <del>{formatNaira(originalBudget)}</del></p>}
           </div>
           <div className="text-xs leading-5 text-text-secondary">
-            {budgetTemplate ? <><p>{budgetTemplate.items.length} starting costs</p><p>{guests.toLocaleString("en-NG")} guests · NGN</p></>
+            {budgetTemplate ? <><p>{budgetFit?.items.length ?? budgetTemplate.items.length} starting costs</p><p>{guests.toLocaleString("en-NG")} guests · NGN</p></>
               : <p>{total !== null ? `Your starting estimate · ${values.currency || "NGN"}` : "Choose a template or enter an estimate."}</p>}
           </div>
         </div>
         {difference !== null && <div className={cn("border-t px-4 py-3 text-xs font-medium @min-[520px]/event-form:px-5",
-          difference > 0 ? "border-[#edddc9] bg-[#fbf4e9] text-[#916231]" : "border-[#e0e9e2] text-brand-primary")}>
-          {difference === 0 ? "Right on the client’s target." : `${formatBudgetMoney(Math.abs(difference), values.currency || "NGN")} ${difference > 0 ? "over" : "under"} the client’s target`}
+          difference > 0 ? "border-[#f0d8d2] bg-[#faeeeb] text-error" : "border-[#e0e9e2] text-brand-primary")}>
+          {difference === 0 ? "Right on the client’s target." : `${formatBudgetMoney(Math.abs(difference), values.currency || "NGN")} ${difference > 0 ? "over the client’s target" : "left within the client’s target"}`}
         </div>}
       </div>
+      {budgetTemplate && values.currency === "NGN" && ((difference ?? 0) > 0 || budgetFit) && <CreateEventBudgetFit
+        key={`${budgetTemplate.id}:${guests}:${target}`} template={budgetTemplate} guests={guests} target={target}
+        originalItems={budgetTemplateLines(budgetTemplate)} appliedItems={budgetFit?.items} onApply={onApplyFit} onUndo={onUndoFit} />}
     </AdvancedSection>
 
     <AdvancedSection title="Milestone template" description="Start with grouped tasks timed to your event date." icon={ClipboardCheck}
@@ -187,7 +202,7 @@ export function CreateEventAdvanced({ values, onChange, estimatedBudget }: Props
           </div>
           <div className="min-h-0 overflow-y-auto p-5 sm:p-7">
             {sampleKind === "budget" ? <div className="grid gap-4 sm:grid-cols-[190px_minmax(0,1fr)]">
-              <div className="min-w-0"><Input label="Search templates" placeholder="Find a template…" className="text-xs placeholder:text-[0.6875rem]" value={budgetSearch} onChange={(event) => setBudgetSearch(event.target.value)} /><div className="mt-3 max-h-72 space-y-4 overflow-y-auto pr-1" aria-label="Budget templates">{["Wedding", "Corporate", "Party", "Other events"].map((group) => { const templates = matchingBudgets.filter((template) => budgetGroup(template.name) === group); return templates.length ? <div key={group}><p className="mb-1 px-2 text-[0.625rem] font-bold uppercase tracking-wider text-text-tertiary">{group}</p>{templates.map((template) => <button key={template.id} type="button" onClick={() => { setSampleId(template.id); setExpandedBudgetGroup(""); }} aria-pressed={sampleId === template.id} className={cn("mb-1 block min-h-10 w-full rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-brand-primary", sampleId === template.id ? "bg-brand-primary text-white" : "text-text-secondary hover:bg-background-subtle")}>{template.name}</button>)}</div> : null; })}{matchingBudgets.length === 0 && <p className="px-2 py-4 text-xs text-text-secondary">No matching templates.</p>}</div></div>
+              <div className="min-w-0"><Input label="Search templates" placeholder="Find a template…" className="text-xs placeholder:text-[0.6875rem]" value={budgetSearch} onChange={(event) => setBudgetSearch(event.target.value)} /><div className="mt-3 max-h-72 space-y-4 overflow-y-auto pr-1" aria-label="Budget templates">{["Wedding", "Corporate", "Party", "Other events"].map((group) => { const templates = matchingBudgets.filter((template) => budgetGroup(template.name) === group); return templates.length ? <div key={group}><p className="mb-1 px-2 text-[0.625rem] font-bold uppercase tracking-wider text-text-tertiary">{group}</p>{templates.map((template) => <button key={template.id} type="button" onClick={() => { setSampleId(template.id); setExpandedBudgetGroup(""); setSampleFit(template.id === budgetFit?.templateId ? budgetFit : undefined); }} aria-pressed={sampleId === template.id} className={cn("mb-1 block min-h-10 w-full rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-brand-primary", sampleId === template.id ? "bg-brand-primary text-white" : "text-text-secondary hover:bg-background-subtle")}>{template.name}</button>)}</div> : null; })}{matchingBudgets.length === 0 && <p className="px-2 py-4 text-xs text-text-secondary">No matching templates.</p>}</div></div>
               <div className="min-w-0">{matchingBudgets.some((template) => template.id === sampleId) ? renderBudgetSample() : <p className="rounded-xl border border-dashed border-border-subtle px-5 py-10 text-center text-xs text-text-secondary">Select a matching template to preview its costs.</p>}</div>
             </div> : <div className="grid gap-4 sm:grid-cols-[190px_minmax(0,1fr)]">
               <div className="min-w-0"><Input label="Search templates" placeholder="Find a template…" className="text-xs placeholder:text-[0.6875rem]" value={milestoneSearch} onChange={(event) => setMilestoneSearch(event.target.value)} /><div className="mt-3 max-h-72 space-y-4 overflow-y-auto pr-1" aria-label="Milestone templates">{["Built-in", "Your templates"].map((group) => { const templates = matchingMilestones.filter((template) => group === "Built-in" ? milestoneTemplates.some((builtIn) => builtIn.id === template.id) : !milestoneTemplates.some((builtIn) => builtIn.id === template.id)); return templates.length ? <div key={group}><p className="mb-1 px-2 text-[0.625rem] font-bold uppercase tracking-wider text-text-tertiary">{group}</p>{templates.map((template) => <button key={template.id} type="button" onClick={() => setSampleId(template.id)} aria-pressed={sampleId === template.id} className={cn("mb-1 block min-h-10 w-full rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-brand-primary", sampleId === template.id ? "bg-[#756086] text-white" : "text-text-secondary hover:bg-background-subtle")}>{template.name}</button>)}</div> : null; })}{matchingMilestones.length === 0 && <p className="px-2 py-4 text-xs text-text-secondary">No matching templates.</p>}</div></div>
@@ -205,7 +220,8 @@ export function CreateEventAdvanced({ values, onChange, estimatedBudget }: Props
           <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border-subtle px-5 py-4 sm:px-7">
             <Dialog.Close asChild><Button type="button" variant="ghost" size="sm">Close</Button></Dialog.Close>
             <Button type="button" size="sm" disabled={sampleKind === "budget" ? values.currency !== "NGN" || !matchingBudgets.some((template) => template.id === sampleId) : !matchingMilestones.some((template) => template.id === sampleId)} trailingIcon={<ArrowRight className="size-4" aria-hidden="true" />} onClick={() => {
-              onChange(sampleKind === "budget" ? "budgetTemplateId" : "milestoneTemplateId", sampleKind === "budget" ? sampleBudget.id : sampleMilestone.id);
+              if (sampleKind === "budget") onUseBudgetSample(sampleBudget.id, sampleFit?.items);
+              else onChange("milestoneTemplateId", sampleMilestone.id);
               setSampleKind(null);
             }}>Use this template</Button>
           </div>
@@ -217,10 +233,17 @@ export function CreateEventAdvanced({ values, onChange, estimatedBudget }: Props
   function renderBudgetSample() {
     return <div>
               <div className="rounded-xl bg-[#f2f7f3] p-5">
-                <p className="text-xs text-text-secondary">Starting estimate · {sampleBudget.baselineGuests} guests</p>
+                <p className="text-xs text-text-secondary">{sampleFit ? "Fitted estimate" : "Starting estimate"} · {sampleGuests.toLocaleString("en-NG")} guests</p>
                 <p className="mt-2 text-3xl font-semibold tracking-tight text-brand-primary">{formatNaira(sampleTotal)}</p>
+                {sampleOriginalTotal !== null && <p className="mt-1 text-xs text-text-secondary">Original estimate <del>{formatNaira(sampleOriginalTotal)}</del></p>}
                 <p className="mt-2 text-xs leading-5 text-text-secondary">{sampleBudget.description}</p>
               </div>
+              {values.currency === "NGN" && ((target > 0 && sampleTotal > target) || sampleFit) && <div className="mt-3">
+                <CreateEventBudgetFit key={`sample:${sampleBudget.id}:${sampleGuests}:${target}`} template={sampleBudget} guests={sampleGuests} target={target}
+                  originalItems={budgetTemplateLines(sampleBudget)} appliedItems={sampleFit?.items}
+                  onApply={items => setSampleFit({ templateId: sampleBudget.id, items, previousItems: sampleFit?.items })}
+                  onUndo={() => setSampleFit(previous => previous?.previousItems ? { templateId: previous.templateId, items: previous.previousItems } : undefined)} />
+              </div>}
               <div className="mt-5 flex justify-between gap-3 px-1 text-[0.625rem] font-semibold uppercase tracking-wider text-text-tertiary"><span>Starting costs</span><span>Estimate · NGN</span></div>
               <ul className="mt-2 divide-y divide-border-subtle">
                 {sampleGroups.map((group, index) => {
@@ -234,7 +257,7 @@ export function CreateEventAdvanced({ values, onChange, estimatedBudget }: Props
                     <div id={panelId} role="region" aria-labelledby={`${panelId}-trigger`} hidden={!expanded} className="mb-4 ml-5 mr-7">
                       <ul className="divide-y divide-border-subtle/60">{group.items.map((item, itemIndex) => <li key={itemIndex} className="py-2.5">
                         <div className="flex items-start justify-between gap-3 text-sm font-normal text-text-secondary"><span className="min-w-0">{item.name}</span><span className="shrink-0 tabular-nums">{formatNaira(item.amount)}</span></div>
-                        <p className="mt-1 text-xs leading-5 text-text-tertiary">{item.perGuest ? `${item.base ? formatNaira(item.base) + " base + " : ""}${formatNaira(item.perGuest)} × ${sampleBudget.baselineGuests.toLocaleString("en-NG")} guests` : "Flat fee"}</p>
+                        <p className="mt-1 text-xs leading-5 text-text-tertiary">{"pricedAs" in item && (item.pricedAs === "per-quantity" || item.pricedAs === "per-trip") ? `${formatNaira(item.unitPrice)} × ${item.quantity ?? 1} ${item.pricedAs === "per-trip" ? "trips" : "units"}` : item.perGuest || "pricedAs" in item && item.pricedAs === "per-guest" ? `${item.base ? formatNaira(item.base) + " base + " : ""}${formatNaira(item.perGuest)} × ${sampleGuests.toLocaleString("en-NG")} guests` : "Flat fee"}</p>
                       </li>)}</ul>
                     </div>
                   </li>;

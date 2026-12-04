@@ -51,17 +51,56 @@ export function filterAgenda(items: AgendaActivity[], track: AgendaTrack, filter
   return items.filter((item) => item.agenda.track === track && (!filters.date || filters.date === "all" || item.agenda.date === filters.date) && (!filters.visibility || filters.visibility === "all" || item.agenda.visibility === filters.visibility) && (track !== "vendor" || !filters.status || filters.status === "all" || (item.agenda.setupStatus || "tentative") === filters.status) && (!query || [item.title, item.agenda.location, item.agenda.vendorTeam, item.agenda.personGroup, item.agenda.personnel, item.agenda.responsible, item.agenda.clientInvolvement, item.agenda.internalNotes, item.agenda.externalDescription].some((value) => value?.toLocaleLowerCase().includes(query))));
 }
 export function agendaGroups(items: AgendaActivity[]) { return [...new Set(items.map((item) => item.agenda.date))].sort().map((date) => ({ date, items: items.filter((item) => item.agenda.date === date) })); }
+export function agendaStartMinute(item: AgendaActivity) {
+  const time = timeMinutes(item.time);
+  return time < 0 ? NaN : Date.parse(`${item.agenda.date}T00:00:00Z`) / 60000 + time;
+}
+export function agendaDateTimeAt(minute: number) {
+  const iso = new Date(minute * 60000).toISOString();
+  return { date: iso.slice(0, 10), time: iso.slice(11, 16) };
+}
+export type AgendaWindow = { start: number; end: number };
+export type AgendaTimeEdit = { edge: keyof AgendaWindow; time: string; date?: string };
+
+export function agendaWindow(items: readonly AgendaActivity[]): AgendaWindow | undefined {
+  let start = Infinity, end = -Infinity;
+  for (const item of items) {
+    const minute = agendaStartMinute(item);
+    if (!Number.isFinite(minute)) continue;
+    start = Math.min(start, minute);
+    end = Math.max(end, minute + item.agenda.duration);
+  }
+  return Number.isFinite(start) && Number.isFinite(end) ? { start, end } : undefined;
+}
+
+export function agendaTimeEditOffset(window: AgendaWindow, edit: AgendaTimeEdit) {
+  const time = timeMinutes(edit.time);
+  if (time < 0 || (edit.date && !validAgendaDate(edit.date))) return NaN;
+  const anchor = window[edit.edge];
+  const date = edit.date || agendaDateTimeAt(anchor).date;
+  return Date.parse(`${date}T00:00:00Z`) / 60000 + time - anchor;
+}
+export function agendaTimesOverlap(a: AgendaActivity, b: AgendaActivity) {
+  const startA = agendaStartMinute(a), startB = agendaStartMinute(b);
+  return startA < startB + b.agenda.duration && startB < startA + a.agenda.duration;
+}
+export function agendaActivitiesConflict(a: AgendaActivity, b: AgendaActivity) {
+  if (a.agenda.track !== b.agenda.track || !agendaTimesOverlap(a, b)) return false;
+  if (a.agenda.track === "program") return true;
+  const resource = (item: AgendaActivity) =>
+    (item.agenda.responsible || item.agenda.personnel || item.agenda.personGroup || item.agenda.vendorTeam || "").trim().toLocaleLowerCase();
+  const assigned = resource(a);
+  return Boolean(assigned && assigned === resource(b));
+}
 export function agendaConflicts(items: AgendaActivity[]) {
   const conflicts = new Set<string>();
-  for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
-    const a = items[i], b = items[j], startA = timeMinutes(a.time), startB = timeMinutes(b.time);
-    if (startA < 0 || startB < 0) continue;
-    const sameTrack = a.agenda.track === b.agenda.track;
-    const resourceA = (a.agenda.responsible || a.agenda.personnel || a.agenda.personGroup || a.agenda.vendorTeam || "").trim().toLocaleLowerCase();
-    const resourceB = (b.agenda.responsible || b.agenda.personnel || b.agenda.personGroup || b.agenda.vendorTeam || "").trim().toLocaleLowerCase();
-    if (!sameTrack || a.agenda.track !== "program" && (!resourceA || resourceA !== resourceB)) continue;
-    const absoluteA = Date.parse(`${a.agenda.date}T00:00:00Z`) / 60000 + startA, absoluteB = Date.parse(`${b.agenda.date}T00:00:00Z`) / 60000 + startB;
-    if (absoluteA < absoluteB + b.agenda.duration && absoluteB < absoluteA + a.agenda.duration) { conflicts.add(a.id); conflicts.add(b.id); }
+  for (const [index, item] of items.entries()) {
+    for (let next = index + 1; next < items.length; next++) {
+      const other = items[next];
+      if (!agendaActivitiesConflict(item, other)) continue;
+      conflicts.add(item.id);
+      conflicts.add(other.id);
+    }
   }
   return conflicts;
 }

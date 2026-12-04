@@ -4,20 +4,20 @@ import Image from "next/image";
 import Link from "next/link";
 import { CalendarDays, MapPin } from "@/components/ui/icons";
 import { EventRowActions } from "./event-row-actions";
-import { eventExpiryDate } from "@/lib/event-browsing";
-import { formatEventDate, isCustomCover, isEventCancelled, type PlannerEvent } from "@/lib/planner-events";
+import { eventDayState, eventExpiryDate } from "@/lib/event-browsing";
+import { formatEventDate, isCustomCover, type PlannerEvent } from "@/lib/planner-events";
 import { cn } from "@/lib/utils/cn";
 
 const columns = "@min-[960px]/events:grid-cols-[minmax(210px,2fr)_minmax(110px,1fr)_minmax(120px,1fr)_100px_120px_56px]";
 
-export function EventListView({ events, today }: { events: readonly PlannerEvent[]; today: string }) {
+export function EventListView({ events, now }: { events: readonly PlannerEvent[]; now: Date }) {
   return <section className="overflow-hidden rounded-xl border border-border-subtle bg-white" aria-label="Events list">
     <div className={cn("hidden gap-4 border-b border-border-subtle bg-[#f8faf8] px-5 py-3 text-[0.625rem] font-semibold uppercase tracking-[0.1em] text-text-tertiary @min-[960px]/events:grid", columns)}>
       <span>Event</span><span>Date</span><span>Location</span><span>Status</span><span>Event expiration</span><span className="text-right">Actions</span>
     </div>
     <div className="divide-y divide-border-subtle">{events.map(event => {
-      const cancelled = isEventCancelled(event);
-      const completed = !cancelled && event.date < today;
+      const { status, today } = eventDayState(event, now);
+      const cancelled = status === "cancelled", completed = status === "completed";
       const expiry = eventExpiryDate(event);
       const expired = expiry != null && expiry < today;
       return <article key={event.id} className={cn("group grid min-w-0 gap-3 px-4 py-4 transition-colors hover:bg-[#fbfcfb] sm:px-5 @min-[960px]/events:items-center @min-[960px]/events:gap-4", columns)}>

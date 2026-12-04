@@ -2,14 +2,15 @@
 
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { CalendarDays, Check, Clock3, X } from "@/components/ui/icons";
+import { AlertCircle, CalendarDays, Clock3, X } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
-import { agendaDateLabel, agendaTracks, agendaVisibilities, clockLabel, setupStatusOptions, setupStatuses, shiftAgendaDate, timeMinutes, trackVisibilities, type AgendaActivity, type AgendaFields, type AgendaTrack } from "@/lib/event-agenda";
+import { agendaDateLabel, agendaDateTimeAt, agendaTimeRange, agendaTracks, agendaWindow, agendaVisibilities, clockLabel, setupStatusOptions, setupStatuses, shiftAgendaDate, timeMinutes, trackVisibilities, type AgendaActivity, type AgendaFields, type AgendaTimeEdit, type AgendaTrack } from "@/lib/event-agenda";
 import type { PlannerEvent } from "@/lib/planner-events";
-import { type AgendaTemplate } from "@/lib/agenda-templates";
+import { previewAgendaTemplate, type AgendaTemplate, type AgendaTemplateOptions, type AgendaTemplateTiming } from "@/lib/agenda-templates";
+import { AgendaTimeFields } from "./agenda-time-fields";
 import { cn } from "@/lib/utils/cn";
 
 export function AgendaDialogFrame({ title, description, children, footer, onClose, onSubmit, wide = false }: { title: string; description: string; children: ReactNode; footer: ReactNode; onClose: () => void; onSubmit?: (event: FormEvent<HTMLFormElement>) => void; wide?: boolean }) {
@@ -43,10 +44,87 @@ export function AgendaActivityDialog({ event, track, item, initialDate, error, c
   </fieldset></AgendaDialogFrame>;
 }
 
-export function AgendaTemplateDialog({ templates, track, error, onClose, onLoad }: { templates: AgendaTemplate[]; track: AgendaTrack; error?: string; onClose: () => void; onLoad: (template: AgendaTemplate) => boolean }) {
-  const available = templates.filter((item) => item.track === track), [selected, setSelected] = useState(available[0]?.id || "");
+export function AgendaTemplateDialog({ event, templates, track, error, onClose, onLoad }: {
+  event: PlannerEvent; templates: AgendaTemplate[]; track: AgendaTrack; error?: string; onClose: () => void;
+  onLoad: (template: AgendaTemplate, options: AgendaTemplateOptions) => boolean;
+}) {
+  const available = templates.filter((item) => item.track === track);
+  const [selected, setSelected] = useState(available[0]?.id || "");
+  const [timing, setTiming] = useState<AgendaTemplateTiming>("match");
+  const [timeEdit, setTimeEdit] = useState<AgendaTimeEdit>();
+  const [replace, setReplace] = useState(false);
   const template = available.find((item) => item.id === selected);
-  return <AgendaDialogFrame wide title="Load a schedule template" description={`A starting point for your ${agendaTracks[track].title.toLocaleLowerCase()}. Your existing activities will be kept.`} onClose={onClose} footer={<><span className="mr-auto text-[0.6875rem] text-text-tertiary">{template?.rows.length || 0} activities to add</span><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button><Button type="button" disabled={!template} onClick={() => { if (template && onLoad(template)) onClose(); }}>Load template</Button></>}><div className="grid min-h-80 gap-5 md:grid-cols-[240px_minmax(0,1fr)]"><div className="max-h-96 space-y-2 overflow-y-auto pr-1" aria-label="Available schedule templates">{available.map((item) => <button key={item.id} type="button" aria-pressed={item.id === selected} onClick={() => setSelected(item.id)} className={cn("w-full rounded-xl border p-3.5 text-left", item.id === selected ? "border-brand-primary/40 bg-[#f5f8f5]" : "border-border-subtle hover:bg-background-subtle")}><span className="flex items-center justify-between gap-2 text-xs font-semibold">{item.name}{item.id === selected && <Check className="size-3.5 shrink-0 text-brand-primary" />}</span><span className="mt-2 block text-[0.625rem] text-text-tertiary">{item.custom ? "Your template" : "Starter template"} · {item.rows.length} activities</span></button>)}</div><div className="min-w-0 rounded-xl border border-border-subtle p-4"><h3 className="text-sm font-semibold">{template?.name}</h3><p className="mt-2 text-xs leading-5 text-text-secondary">{template?.description}</p><ol className="mt-4 max-h-80 divide-y divide-border-subtle overflow-y-auto pr-2">{template?.rows.map((item, index) => <li key={index} className="flex gap-3 py-3"><Clock3 className="mt-0.5 size-3.5 shrink-0 text-text-tertiary" /><div><p className="text-xs font-medium">{item.title}</p><p className="mt-1 text-[0.625rem] text-text-tertiary">{item.fields.dayOffset === -1 ? "Day before" : item.fields.dayOffset === 0 ? "Event day" : `${item.fields.dayOffset} days from event`} · {item.anchorOffset !== undefined ? `${item.anchorOffset} min from event start` : item.time} · {item.fields.duration} min</p></div></li>)}</ol></div></div>{error && <p role="alert" className="mt-3 text-xs text-error">{error}</p>}</AgendaDialogFrame>;
+  const templatePreview = template && previewAgendaTemplate(event, template, { timing: "template" });
+  const eventStart = timeMinutes(event.startTime || "");
+  const customTime = eventStart >= 0 ? event.startTime : templatePreview?.activities[0]?.time;
+  const options = { timing, customTime, timeEdit, replace };
+  const preview = template && previewAgendaTemplate(event, template, options);
+  const rows = preview?.activities ?? [];
+  const range = agendaWindow(rows);
+  const end = range && agendaDateTimeAt(range.end);
+  const fieldRange = range ?? agendaWindow(templatePreview?.activities ?? []);
+  const count = (size: number) => `${size} ${size === 1 ? "activity" : "activities"}`;
+  const existingCount = preview?.existingCount ?? 0;
+  const overlaps = preview?.overlaps ?? [];
+  const overlap = overlaps[0];
+  const timingChoices = [
+    { value: "match", label: "Match this event", hint: eventStart >= 0 ? `Uses your event start time of ${clockLabel(eventStart)}.` : "Add an event start time to anchor the schedule. For now, the template times apply." },
+    { value: "template", label: "Use template times", hint: templatePreview?.activities.length ? `Keeps the original ${clockLabel(timeMinutes(templatePreview.activities[0].time))} start.` : "Keeps the original schedule." },
+    { value: "custom", label: "New start time", hint: "Choose a new start or end time." },
+  ] as const;
+
+  return <AgendaDialogFrame wide title="Load a schedule template" description={`Preview how a template will fit into ${agendaTracks[track].title.toLocaleLowerCase()}.`} onClose={onClose}
+    onSubmit={(submit) => { submit.preventDefault(); if (template && rows.length && onLoad(template, options)) onClose(); }}
+    footer={<>
+      <div className="mr-auto min-w-0 grow basis-full text-xs leading-5 sm:basis-0">
+        <p className="font-medium text-text-primary">{count(rows.length)} to add{replace && existingCount ? ` · ${count(existingCount)} to replace` : ""}</p>
+        {overlap && <p className="text-[#866027]">{count(overlaps.length)} overlap{overlaps.length === 1 ? "s" : ""} with this timeline.</p>}
+      </div>
+      <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+      <Button type="submit" disabled={!rows.length}>{replace && existingCount ? "Replace timeline" : "Load template"}</Button>
+    </>}>
+    <div className="space-y-5">
+      <fieldset className="min-w-0">
+        <legend className="mb-2 text-sm font-semibold">Timing</legend>
+        <div className="grid gap-2 sm:grid-cols-3">{timingChoices.map((choice) => <TemplateChoice key={choice.value} group="template-timing" label={choice.label} hint={choice.hint} selected={timing === choice.value} onSelect={() => setTiming(choice.value)} />)}</div>
+        {timing === "custom" ? <div className="mt-3 max-w-md">
+          <AgendaTimeFields window={fieldRange} edit={timeEdit} labels={["Template start time", "Template end time"]} onEdit={setTimeEdit} />
+        </div> : end && <p className="mt-3 py-1 text-xs text-text-secondary" aria-live="polite">Starts <strong className="text-text-primary">{clockLabel(timeMinutes(rows[0].time))}</strong> · Ends <strong className="text-text-primary">{clockLabel(timeMinutes(end.time))}</strong>{end.date !== rows[0].agenda.date ? ` on ${agendaDateLabel(end.date)}` : ""}</p>}
+      </fieldset>
+      <fieldset className="min-w-0">
+        <legend className="mb-2 text-sm font-semibold">What’s already there</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <TemplateChoice group="template-existing" label="Add alongside" hint={existingCount ? `Keeps ${count(existingCount)} on this timeline.` : "Add activities to this timeline."} selected={!replace} onSelect={() => setReplace(false)} />
+          <TemplateChoice group="template-existing" label="Replace everything" hint={existingCount ? `Removes ${count(existingCount)} from this timeline first.` : "This timeline is empty."} selected={replace} onSelect={() => setReplace(true)} disabled={!existingCount} />
+        </div>
+        {overlap && <p role="status" className="mt-3 flex items-start gap-2 rounded-lg bg-[#fbf4e5] px-3 py-2.5 text-xs leading-5 text-[#795923]"><AlertCircle className="mt-0.5 size-4 shrink-0" /><span>{count(overlaps.length)} overlap{overlaps.length === 1 ? "s" : ""} with what’s already on the timeline, starting with {overlap.title} at {clockLabel(timeMinutes(overlap.time))} on {agendaDateLabel(overlap.agenda.date)}. You can load them as shown or change the start time.</span></p>}
+      </fieldset>
+      <section className="border-t border-border-subtle pt-4">
+        <h3 className="mb-3 text-sm font-semibold">Choose a template</h3>
+        <div className="grid items-start gap-3 md:grid-cols-[220px_minmax(0,1fr)]">
+          <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-1" aria-label="Available schedule templates">{available.map((item) => <TemplateChoice key={item.id} group="template-choice" label={item.name} hint={`${item.custom ? "Your template" : "Starter template"} · ${count(item.rows.length)}`} selected={item.id === selected} onSelect={() => { setSelected(item.id); setTimeEdit((current) => current && { ...current, date: undefined }); }} />)}</div>
+          {template && <div className="min-w-0 overflow-hidden rounded-xl border border-border-subtle">
+            <div className="border-b border-border-subtle bg-background-subtle px-4 py-3"><h4 className="text-sm font-semibold">{template.name}</h4><p className="mt-1 text-xs leading-5 text-text-secondary">{template.description}</p></div>
+            {rows.length ? <ol className="divide-y divide-border-subtle px-4">{rows.map((item) => <li key={item.id} className="flex flex-wrap items-start gap-x-3 gap-y-1 py-2.5">
+              <Clock3 className="mt-0.5 size-3.5 shrink-0 text-text-tertiary" />
+              <div className="min-w-0 flex-1"><p className="text-xs font-medium">{item.title}</p><p className="mt-1 text-[0.6875rem] text-text-tertiary">{agendaDateLabel(item.agenda.date)} · {item.agenda.duration} min</p></div>
+              <p className="text-xs font-medium tabular-nums text-text-secondary">{agendaTimeRange(item)}</p>
+            </li>)}</ol> : <p className="p-4 text-xs text-text-secondary">{timing === "custom" && timeEdit && !timeEdit.time ? "Enter a start or end time to preview the activities." : "This template has no valid activity times."}</p>}
+          </div>}
+        </div>
+      </section>
+      {error && <p role="alert" className="text-xs text-error">{error}</p>}
+    </div>
+  </AgendaDialogFrame>;
+}
+
+function TemplateChoice({ group, label, hint, selected, onSelect, disabled }: {
+  group: string; label: string; hint: string; selected: boolean; onSelect: () => void; disabled?: boolean;
+}) {
+  return <label className={cn("flex min-w-0 items-start gap-2.5 rounded-xl border px-3 py-2.5", selected ? "border-brand-primary/45 bg-[#f0f5f0]" : "border-border-subtle bg-white", disabled ? "opacity-55" : "cursor-pointer hover:border-brand-primary/45")}>
+    <input type="radio" name={group} checked={selected} onChange={onSelect} disabled={disabled} className="mt-0.5 size-4 shrink-0 accent-brand-primary" />
+    <span><span className="block text-xs font-semibold">{label}</span><span className="mt-1 block text-[0.6875rem] leading-4 text-text-secondary">{hint}</span></span>
+  </label>;
 }
 
 export function SaveAgendaTemplateDialog({ error, onClose, onSave }: { error?: string; onClose: () => void; onSave: (name: string) => boolean }) { const [name, setName] = useState(""); return <AgendaDialogFrame title="Save as a template" description="Keep the structure and timings for your next event." onClose={onClose} onSubmit={(e) => { e.preventDefault(); if (onSave(name)) onClose(); }} footer={<><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button><Button type="submit" disabled={name.trim().length < 3}>Save template</Button></>}><Input label="Template name" required maxLength={80} autoFocus placeholder="e.g. Our signature reception flow" value={name} onChange={(e) => setName(e.target.value)} /><p className="mt-4 text-xs leading-6 text-text-secondary">Activity titles, timings and visibility are saved. Assignment fields, locations, notes and descriptions aren’t copied.</p>{error && <p role="alert" className="mt-3 text-xs text-error">{error}</p>}</AgendaDialogFrame>; }

@@ -1,5 +1,6 @@
 "use client";
 
+import { AskForAreaAccess } from "./event-access/area-access";
 import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,7 @@ const permissions = [
 
 export function GuestClientAccessCard({ event, level }: { event: PlannerEvent; level: GuestAccessLevel }) {
   const [open, setOpen] = useState(false);
-  const linked = Boolean(event.clientId?.trim());
+  const linked = Boolean(event.clientId?.trim() || event.clientName?.trim() || event.peopleAccess?.planner.guests);
   return <>
     <section className="flex flex-wrap items-center gap-4 rounded-2xl border border-border-subtle bg-white px-5 py-4 shadow-[0_1px_2px_rgba(20,45,32,0.03)]">
       <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#f0f3f5] text-[#405166]"><ShieldCheck className="size-5" /></span>
@@ -39,9 +40,9 @@ export function GuestClientAccessCard({ event, level }: { event: PlannerEvent; l
         <div className="overflow-hidden rounded-xl border border-border-subtle">
           <table className="w-full text-left text-sm"><thead className="bg-[#f7f8f8] text-text-secondary"><tr><th className="px-4 py-3 font-medium">Capability</th>{([1, 2, 3] as const).map((item) => <th key={item} className={cn("w-16 px-3 py-3 text-center font-semibold", item === level && "bg-[#edf5ef] text-brand-primary")}>L{item}</th>)}</tr></thead><tbody className="divide-y divide-border-subtle">{permissions.map(([label, capability]) => <tr key={capability}><th scope="row" className="px-4 py-3 font-medium text-text-primary">{label}</th>{([1, 2, 3] as const).map((item) => <td key={item} className={cn("px-3 py-3 text-center", item === level && "bg-[#f7fbf8]")}>{guestAccessCapabilities(item)[capability] ? <Check aria-label="Included" className="mx-auto size-4 text-[#198754]" /> : <span aria-label="Not included" className="text-text-disabled">—</span>}</td>)}</tr>)}</tbody></table>
         </div>
-        <p className="mt-4 text-sm text-text-secondary">Only the client can approve, change or revoke access. If you need another capability, ask the client to update your level.</p>
+        <p className="mt-4 text-sm text-text-secondary">Only the client can approve, change or revoke access.</p>
       </div>
-      <footer className="flex justify-end border-t border-border-subtle px-6 py-4"><Dialog.Close asChild><Button type="button">Got it</Button></Dialog.Close></footer>
+      <footer className="flex flex-wrap justify-end gap-2 border-t border-border-subtle px-6 py-4"><AskForAreaAccess event={event} area="guests" /><Dialog.Close asChild><Button type="button">Got it</Button></Dialog.Close></footer>
     </Dialog.Content></Dialog.Portal></Dialog.Root>
   </>;
 }

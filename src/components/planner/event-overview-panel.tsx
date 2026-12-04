@@ -29,12 +29,13 @@ type Props = {
   onOpenTasks: (taskId?: string) => void;
   onOpenMoodboard: (addPhoto?: boolean) => void;
   onOpenDecisions?: () => void;
+  onStartTimeChanged?: (minutes: number) => void;
   onCancelEvent: () => void;
   onReopenEvent: () => void;
   onRemoveEvent: () => void;
 };
 
-export function EventOverviewPanel({ event, onOpenTasks, onOpenMoodboard, onCancelEvent, onReopenEvent, onRemoveEvent }: Props) {
+export function EventOverviewPanel({ event, onOpenTasks, onOpenMoodboard, onStartTimeChanged, onCancelEvent, onReopenEvent, onRemoveEvent }: Props) {
   const [showCover, setShowCover] = useState(false);
   const [taskError, setTaskError] = useState("");
   const [now, setNow] = useState<Date | null>(null);
@@ -89,7 +90,7 @@ export function EventOverviewPanel({ event, onOpenTasks, onOpenMoodboard, onCanc
         <div className="flex min-w-0 flex-col bg-linear-to-br from-white to-[#f9fbf7] p-4 sm:p-5">
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 flex-wrap items-center gap-2"><span className="rounded-full bg-[#edf3ec] px-2.5 py-1 text-[0.6875rem] font-semibold text-brand-primary">{event.type}</span><StatusBadge status={cancelled ? "cancelled" : daysUntil < 0 ? "past" : "upcoming"} showDot={false} /><EventTierChip eventId={event.id} eventName={event.name} tier={event.tier} cancelled={cancelled} /></div>
-            <div className="flex shrink-0 items-center gap-1"><EventDetailsEditor event={event} className="shrink-0" /><ActionMenu label={`More actions for ${event.name}`} triggerClassName="border border-border-subtle bg-white" items={[
+            <div className="flex shrink-0 items-center gap-1"><EventDetailsEditor event={event} className="shrink-0" onStartTimeChanged={onStartTimeChanged} /><ActionMenu label={`More actions for ${event.name}`} triggerClassName="border border-border-subtle bg-white" items={[
               cancelled ? { label: "Reopen event", icon: <RotateCcw />, onSelect: onReopenEvent } : { label: "Cancel event", icon: <Ban />, onSelect: onCancelEvent },
               { label: shouldLeaveEvent(event) ? "Leave event" : "Delete event", icon: shouldLeaveEvent(event) ? <LogOut /> : <Trash2 />, destructive: true, onSelect: onRemoveEvent },
             ]} /></div>

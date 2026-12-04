@@ -178,6 +178,18 @@ export function orderMoodboardPhotos(photos: EventItem[]) {
   return [...photos].sort((first, second) => Number(Boolean(second.imagePinned)) - Number(Boolean(first.imagePinned)) || (first.imagePinned && second.imagePinned ? (second.imagePinOrder || 0) - (first.imagePinOrder || 0) : 0));
 }
 
+export type MoodboardPhotoOrder = "recent" | "oldest" | "name";
+
+export function sortMoodboardPhotos(photos: EventItem[], order: MoodboardPhotoOrder) {
+  function updatedAt(photo: EventItem) {
+    return Math.max(Date.parse(photo.imageAddedAt || "") || 0, Date.parse(photo.designApproval?.at || "") || 0,
+      ...(photo.comments || []).map(comment => Date.parse(comment.createdAt) || 0),
+      ...(photo.imageLikes || []).map(like => Date.parse(like.createdAt) || 0));
+  }
+  return orderMoodboardPhotos([...photos].sort((a, b) => order === "name" ? a.title.localeCompare(b.title)
+    : order === "oldest" ? (Date.parse(a.imageAddedAt || "") || 0) - (Date.parse(b.imageAddedAt || "") || 0) : updatedAt(b) - updatedAt(a)));
+}
+
 export function updateMoodboardImage(event: PlannerEvent, boardId: string, photoId: string, change: MoodboardImageChange, activity: BoardActivity): PlannerEvent {
   const current = materialize(event); requireBoard(current, boardId);
   const photo = itemsInBoard(current, boardId).find((item) => item.id === photoId && item.image);

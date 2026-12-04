@@ -1,9 +1,14 @@
+import type { PricedAs } from "./budget-pricing";
+
+export type BudgetTemplateLine = { group: string; name: string; pricedAs: PricedAs; unitPrice: number; quantity?: number };
+type LegacyBudgetLine = { group: string; name: string; base: number; perGuest: number; baseQuantity?: number };
+
 export type BudgetTemplate = {
   id: string;
   name: string;
   description: string;
   baselineGuests: number;
-  items: { group: string; name: string; base: number; perGuest: number }[];
+  items: (LegacyBudgetLine | BudgetTemplateLine)[];
 };
 
 export const budgetTemplates: BudgetTemplate[] = [
@@ -25,13 +30,41 @@ export const budgetTemplates: BudgetTemplate[] = [
     { group: "Venue & Rentals", name: "Venue and equipment", base: 1800000, perGuest: 1800 },
     { group: "Catering & Drinks", name: "Guest hospitality", base: 200000, perGuest: 15500 },
     { group: "Logistics & Transport", name: "Production and logistics", base: 1200000, perGuest: 1500 },
-    { group: "Stationery & Printing", name: "Signage and print", base: 500000, perGuest: 1100 },
+    { group: "Stationery & Printing", name: "Signage and print", base: 500000, perGuest: 1100, baseQuantity: 5 },
     { group: "Photography & Video", name: "Event coverage", base: 550000, perGuest: 0 },
   ] },
 ];
 
 export function estimateBudget(template: BudgetTemplate, guests: number) {
-  return template.items.map((item) => ({ ...item, amount: item.base + item.perGuest * guests }));
+  return template.items.map(item => {
+    if ("base" in item) return { ...item, amount: item.base + item.perGuest * guests };
+    const [row] = priceBudgetLines([item], guests);
+    return { ...item, base: item.pricedAs === "per-guest" ? 0 : row.amount, perGuest: item.pricedAs === "per-guest" ? item.unitPrice : 0, amount: row.amount };
+  });
+}
+
+/** Legacy estimates can have both a flat charge and a guest rate. Give each its own pricing line. */
+export function budgetTemplateLines(template: BudgetTemplate): BudgetTemplateLine[] {
+  return template.items.flatMap(item => {
+    if ("pricedAs" in item) return [item];
+    const { group, name, base, perGuest, baseQuantity } = item;
+    const fixed: BudgetTemplateLine = baseQuantity
+      ? { group, name, pricedAs: "per-quantity", quantity: baseQuantity, unitPrice: base / baseQuantity }
+      : { group, name, pricedAs: "flat-fee", unitPrice: base };
+    const guest = { group, name: base ? `${name} (guest costs)` : name, pricedAs: "per-guest" as const, unitPrice: perGuest };
+    return perGuest ? (base ? [fixed, guest] : [guest]) : [fixed];
+  });
+}
+
+export function priceBudgetLines(items: readonly BudgetTemplateLine[], guests: number) {
+  return items.map(item => {
+    const quantity = item.pricedAs === "per-guest" ? guests : item.pricedAs === "flat-fee" ? 1 : item.quantity ?? 1;
+    return { ...item, quantity, amount: Math.round(item.unitPrice * 100) * quantity / 100 };
+  });
+}
+
+export function budgetEstimateTotal(rows: readonly { amount: number }[]) {
+  return rows.reduce((sum, item) => sum + Math.round(item.amount * 100), 0) / 100;
 }
 
 export type MilestoneTemplate = {

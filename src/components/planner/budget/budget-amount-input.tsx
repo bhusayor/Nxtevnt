@@ -1,8 +1,8 @@
 "use client";
 
-import { type ChangeEvent, type Dispatch, type SetStateAction } from "react";
+import { type ChangeEvent } from "react";
 
-import { Input } from "@/components/ui/input";
+import { Input, type InputProps } from "@/components/ui/input";
 
 export function formatBudgetAmountInput(value: string) {
   const clean = value.replace(/[^\d.]/g, "");
@@ -13,7 +13,11 @@ export function formatBudgetAmountInput(value: string) {
   return dot < 0 ? grouped : `${grouped || "0"}.${fraction}`;
 }
 
-export function BudgetAmountInput({ label, value, onChange }: { label: string; value: string; onChange: Dispatch<SetStateAction<string>> }) {
+export const budgetAmountValue = (value: string) => Number(value.replaceAll(",", ""));
+
+export function BudgetAmountInput({ value, onChange, ...props }: Omit<InputProps, "value" | "onChange" | "type"> & {
+  value: string; onChange: (value: string) => void;
+}) {
   function change(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
     const beforeCaret = input.value.slice(0, input.selectionStart ?? input.value.length).replaceAll(",", "").length;
@@ -31,5 +35,5 @@ export function BudgetAmountInput({ label, value, onChange }: { label: string; v
     });
   }
 
-  return <Input label={label} inputMode="decimal" placeholder="0" value={value} onChange={change} />;
+  return <Input inputMode="decimal" placeholder="0" {...props} value={value} onChange={change} />;
 }

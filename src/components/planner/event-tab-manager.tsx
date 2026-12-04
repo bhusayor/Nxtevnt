@@ -17,13 +17,15 @@ export const optionalEventSections = [
   { id: "control-room", label: "Control room", description: "Your day-of crew, area statuses and escalation contacts.", icon: SlidersHorizontal, premium: true },
 ] as const satisfies readonly { id: OptionalWorkspaceSection; label: string; description: string; icon: typeof UsersRound; premium: boolean }[];
 
-export function EventTabManager({ event, open, onOpenChange, visibleTabs, onToggle }: {
+export function EventTabManager({ event, open, onOpenChange, visibleTabs, onToggle, allowedTabs }: {
   event: PlannerEvent;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   visibleTabs: OptionalWorkspaceSection[];
+  allowedTabs?: readonly OptionalWorkspaceSection[];
   onToggle: (id: OptionalWorkspaceSection, enabled: boolean) => void;
 }) {
+  const available = optionalEventSections.filter(item => !allowedTabs || allowedTabs.includes(item.id));
   const row = (item: (typeof optionalEventSections)[number]) => {
     const enabled = visibleTabs.includes(item.id);
     const locked = item.premium && event.tier !== "premium";
@@ -38,7 +40,7 @@ export function EventTabManager({ event, open, onOpenChange, visibleTabs, onTogg
     <Dialog.Overlay className="fixed inset-0 z-40 bg-[#10231a]/45 backdrop-blur-[2px]" />
     <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col overflow-hidden border-l border-border-subtle bg-white shadow-[var(--shadow-lg)] focus:outline-none">
       <header className="flex items-start justify-between gap-4 border-b border-border-subtle px-5 py-5 sm:px-6"><div><Dialog.Title className="text-lg font-semibold tracking-tight">Add to this event</Dialog.Title><Dialog.Description className="mt-1 text-xs leading-5 text-text-secondary">Choose the tabs you need. Removing a tab never deletes its contents.</Dialog.Description></div><Dialog.Close asChild><button type="button" aria-label="Close tab options" className="flex size-9 shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-background-subtle"><X className="size-4" aria-hidden="true" /></button></Dialog.Close></header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6"><section><h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-text-tertiary">Included</h2><ul className="mt-1">{optionalEventSections.filter((item) => !item.premium).map(row)}</ul></section><section className="mt-7"><h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-[#8c672b]"><Crown className="size-3.5" weight="fill" aria-hidden="true" />Premium{event.tier === "premium" && <span className="normal-case tracking-normal text-brand-primary">· Unlocked</span>}</h2><ul className="mt-1">{optionalEventSections.filter((item) => item.premium).map(row)}</ul></section></div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6"><section><h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-text-tertiary">Included</h2><ul className="mt-1">{available.filter((item) => !item.premium).map(row)}</ul></section><section className="mt-7"><h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-[#8c672b]"><Crown className="size-3.5" weight="fill" aria-hidden="true" />Premium{event.tier === "premium" && <span className="normal-case tracking-normal text-brand-primary">· Unlocked</span>}</h2><ul className="mt-1">{available.filter((item) => item.premium).map(row)}</ul></section></div>
     </Dialog.Content>
   </Dialog.Portal></Dialog.Root>;
 }

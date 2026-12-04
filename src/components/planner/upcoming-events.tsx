@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import type { ReactNode } from "react";
-import { eventExpiryDate } from "@/lib/event-browsing";
+import { eventDayState, eventExpiryDate } from "@/lib/event-browsing";
 import Link from "next/link";
 import { ArrowRight, CalendarClock, CalendarDays, ClipboardCheck, MapPin, NotebookPen, Plus } from "@/components/ui/icons";
 import { EventCardProgress } from "@/components/planner/event-card-progress";
@@ -14,8 +14,8 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils/cn";
 import type { DashboardEvent } from "@/components/planner/overview-data";
-import { formatEventDate, formatEventPlace, getEventNotes, isCustomCover, isEventCancelled, isTaskActive, isTaskComplete, usePlannerEvents, type PlannerEvent } from "@/lib/planner-events";
-import { eventDayOffset, isForecastWindow, localEventToday } from "@/lib/event-weather";
+import { formatEventDate, formatEventPlace, getEventNotes, isCustomCover, isTaskActive, isTaskComplete, usePlannerEvents, type PlannerEvent } from "@/lib/planner-events";
+import { isForecastWindow, localEventToday } from "@/lib/event-weather";
 
 const tones = {
   sage: { avatar: "bg-success-soft text-success", surface: "bg-[#f1f6f2]", bar: "bg-[#729784]" },
@@ -57,10 +57,9 @@ export function DashboardEventCard({ event, featured = false, adaptiveRow = fals
   );
 }
 
-export function asDashboardEvent(event: PlannerEvent): DashboardEvent {
+export function asDashboardEvent(event: PlannerEvent, now = new Date()): DashboardEvent {
   const date = new Date(`${event.date}T12:00:00`);
-  const today = localEventToday(event.timeZone);
-  const daysUntil = eventDayOffset(event.date, today);
+  const { today, daysUntil, status } = eventDayState(event, now);
   const tasks = (event.sections.tasks ?? []).filter(isTaskActive);
   const completed = tasks.filter(isTaskComplete).length;
   const nextTask = tasks.filter((task) => !isTaskComplete(task)).sort((a, b) => (a.dueDate || "9999").localeCompare(b.dueDate || "9999") || Number(b.priority === "high") - Number(a.priority === "high"))[0];
@@ -87,10 +86,10 @@ export function asDashboardEvent(event: PlannerEvent): DashboardEvent {
     tasksComplete: tasks.length > 0 && completed === tasks.length,
     image: event.image,
     alt: `${event.type} event cover`,
-    status: isEventCancelled(event) ? "cancelled" : daysUntil < 0 ? "completed" : "upcoming",
+    status,
     tone: "sage",
     initials: client.split(/\s+/).slice(0, 2).map((word) => word[0]?.toUpperCase()).join(""),
-    countdown: isEventCancelled(event) ? "Cancelled" : daysUntil < 0 ? `${Math.abs(daysUntil)} ${daysUntil === -1 ? "day" : "days"} ago` : daysUntil === 0 ? "Today" : daysUntil === 1 ? "Tomorrow" : `${daysUntil} days to go`,
+    countdown: status === "cancelled" ? "Cancelled" : daysUntil < 0 ? `${Math.abs(daysUntil)} ${daysUntil === -1 ? "day" : "days"} ago` : daysUntil === 0 ? "Today" : daysUntil === 1 ? "Tomorrow" : `${daysUntil} days to go`,
     tasks: `${completed} of ${tasks.length}`,
     secondaryValue: getEventNotes(event).length ? String(getEventNotes(event).length) : "None yet",
     secondaryLabel: "Notes",
@@ -100,10 +99,11 @@ export function asDashboardEvent(event: PlannerEvent): DashboardEvent {
 
 export function UpcomingEvents({ events }: { events?: readonly DashboardEvent[] }) {
   const storedEvents = usePlannerEvents();
+  const now = new Date();
   const liveEvents = storedEvents
-    .filter((event) => event.stage !== "prospect" && !isEventCancelled(event) && event.date >= localEventToday(event.timeZone))
+    .filter((event) => event.stage !== "prospect" && eventDayState(event, now).status === "upcoming")
     .sort((first, second) => first.date.localeCompare(second.date))
-    .map(asDashboardEvent);
+    .map(event => asDashboardEvent(event, now));
   const source = events ?? liveEvents;
   const visibleEvents = source.slice(0, 3);
   const count = visibleEvents.length;

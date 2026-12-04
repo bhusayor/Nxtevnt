@@ -1,5 +1,8 @@
 "use client";
-import { buildBusinessDemoContent } from "./business-demo-content";
+import { withReviewPresentation } from "./moodboard-presentation-demo";
+import { withReviewAgenda } from "./agenda-demo";
+import { buildBusinessDemoContent, collectReviewEventId, reviewBookingItemId, reviewBookingPhone, reviewEventExpiry, reviewExpiryEventId, reviewUnbookedItemId, reviewUnbookedPayment } from "./business-demo-content";
+import { eventAccessDemoId, populateEventAccessDemo, withReviewAsoEbi } from "./event-access-demo";
 import { getPlannerProfile } from "./planner-business";
 import type { PlannerEvent } from "./planner-events";
 import type { PlannerClient } from "./planner-clients";
@@ -21,9 +24,103 @@ function read<T>(key: string, fallback: T, valid: (value: unknown) => boolean): 
   return parsed as T;
 }
 const object = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value));
+
+const agendaDemoMarker = "nxtevnt.planner.agenda-content.v1";
+
+function seedReviewAgenda() {
+  if (window.localStorage.getItem(agendaDemoMarker)) return;
+  const events = read<PlannerEvent[]>(keys.events, [], Array.isArray);
+  const existing = events.find(event => event.id === eventAccessDemoId);
+  if (!existing) return;
+  const event = withReviewAgenda(existing);
+  if (event === existing) {
+    window.localStorage.setItem(agendaDemoMarker, "done");
+    return;
+  }
+  writeDemoContent({ [keys.events]: events.map(item => item.id === event.id ? event : item) }, agendaDemoMarker);
+  window.dispatchEvent(new Event("nxtevnt:planner-events-changed"));
+}
+
+const presentationDemoMarker = "nxtevnt.planner.moodboard-presentation-content.v1";
+
+function seedReviewPresentation() {
+  if (window.localStorage.getItem(presentationDemoMarker)) return;
+  const events = read<PlannerEvent[]>(keys.events, [], Array.isArray);
+  const existing = events.find(event => event.id === eventAccessDemoId);
+  if (!existing) return;
+  const event = withReviewPresentation(existing);
+  if (event === existing) return;
+  writeDemoContent({ [keys.events]: events.map(item => item.id === event.id ? event : item) }, presentationDemoMarker);
+  window.dispatchEvent(new Event("nxtevnt:planner-events-changed"));
+}
+
+const eventAccessDemoMarker = "nxtevnt.planner.event-access-content.v1";
+const eventReviewMarker = "nxtevnt.planner.round-five-review.v1";
+
+function refreshReviewSamples(today: string) {
+  if (window.localStorage.getItem(eventReviewMarker)) return;
+  const events = read<PlannerEvent[]>(keys.events, [], Array.isArray);
+  const budget = read<BudgetStore>(keys.budget, { groups: [], items: [], deletedLegacyIds: [] }, value => object(value) && Array.isArray(value.groups) && Array.isArray(value.items));
+  const demo = buildBusinessDemoContent(today);
+  const updatedEvents = events.map(event => {
+    if (event.id === reviewExpiryEventId && event.expiresAt === undefined) return { ...event, expiresAt: reviewEventExpiry(event.date) };
+    return withReviewAsoEbi(event, today);
+  });
+  if (!updatedEvents.some(event => event.id === collectReviewEventId)) {
+    const event = demo.events.find(event => event.id === collectReviewEventId);
+    if (event) {
+      const client = read<PlannerClient[]>(keys.clients, [], Array.isArray).find(client => client.id === event.clientId);
+      updatedEvents.push({ ...event, clientId: client?.id, clientName: client?.name ?? "", prospect: undefined });
+    }
+  }
+  const items = budget.items.map(item => {
+    if (item.id !== reviewBookingItemId || !/^Eden Bloom Styling(?: · Sample)?$/.test(item.vendor) ||
+      !item.vendorContact || item.vendorContact.phone || item.vendorContact.whatsapp) return item;
+    return { ...item, vendorContact: { ...item.vendorContact, phone: reviewBookingPhone, whatsapp: reviewBookingPhone } };
+  });
+  const demoPayment = demo.items.find(item => item.id === reviewUnbookedItemId);
+  const paymentGroup = budget.groups.find(group => group.id === demoPayment?.groupId);
+  if (events.some(event => event.id === eventAccessDemoId && !event.cancelledAt) && paymentGroup && demoPayment?.paymentDate && !items.some(item => item.id === reviewUnbookedItemId)) {
+    items.push(reviewUnbookedPayment(paymentGroup, demoPayment.paymentDate));
+  }
+  writeDemoContent({ [keys.events]: updatedEvents, [keys.budget]: { ...budget, items } }, eventReviewMarker);
+  window.dispatchEvent(new Event("nxtevnt:planner-events-changed"));
+  window.dispatchEvent(new Event("nxtevnt:planner-budget-changed"));
+}
+
+export function seedEventAccessDemoContent(today = new Date().toLocaleDateString("sv-SE", { timeZone: "Africa/Lagos" })) {
+  if (typeof window === "undefined" || process.env.NEXT_PUBLIC_BUSINESS_DEMO_CONTENT === "off" || window.sessionStorage.getItem("nxtevnt.planner.staff-id")) return;
+  if (window.localStorage.getItem(eventAccessDemoMarker)) { seedReviewAgenda(); seedReviewPresentation(); return; }
+  const demo = buildBusinessDemoContent(today);
+  const events = read<PlannerEvent[]>(keys.events, [], Array.isArray);
+  const existing = events.find(event => event.id === eventAccessDemoId);
+  // Respect a review event removed from an already-populated workspace.
+  if (!existing && window.localStorage.getItem(businessDemoMarker) === "done") return;
+  const event = populateEventAccessDemo(existing ?? demo.events.find(event => event.id === eventAccessDemoId)!, today);
+  if (event === existing) {
+    window.localStorage.setItem(eventAccessDemoMarker, "done");
+    seedReviewAgenda();
+    seedReviewPresentation();
+    return;
+  }
+  const values: Record<string, unknown> = {
+    [keys.events]: existing ? events.map(item => item.id === event.id ? event : item) : [...events, event],
+    [keys.clients]: append(read<PlannerClient[]>(keys.clients, [], Array.isArray), demo.clients.filter(client => client.id === event.clientId)),
+    [keys.team]: append(read<PlannerTeamMember[]>(keys.team, [], Array.isArray), demo.members.slice(0, 3)),
+  };
+  writeDemoContent(values, eventAccessDemoMarker);
+  seedReviewAgenda();
+  seedReviewPresentation();
+  for (const name of ["planner-events", "planner-clients", "planner-team"]) window.dispatchEvent(new Event(`nxtevnt:${name}-changed`));
+}
+
 /** One additive, retry-safe population of the prototype. Never spends credits or sends messages. */
 export function seedBusinessDemoContent(today = new Date().toLocaleDateString("sv-SE", { timeZone: "Africa/Lagos" })) {
-  if (typeof window === "undefined" || process.env.NEXT_PUBLIC_BUSINESS_DEMO_CONTENT === "off" || window.sessionStorage.getItem("nxtevnt.planner.staff-id") || window.localStorage.getItem(businessDemoMarker) === "done") return false;
+  if (typeof window === "undefined" || process.env.NEXT_PUBLIC_BUSINESS_DEMO_CONTENT === "off" || window.sessionStorage.getItem("nxtevnt.planner.staff-id")) return false;
+  if (window.localStorage.getItem(businessDemoMarker) === "done") {
+    refreshReviewSamples(today);
+    return false;
+  }
   const events = read<PlannerEvent[]>(keys.events, [], Array.isArray), clients = read<PlannerClient[]>(keys.clients, [], Array.isArray), members = read<PlannerTeamMember[]>(keys.team, [], Array.isArray);
   const empty: BusinessWorkspace = { vendors: [], vendorReviews: [], staff: {}, checkIns: [], reviewRequests: [], lessons: [] };
   const business = { ...empty, ...read<Partial<BusinessWorkspace>>(keys.business, {}, object) };
@@ -50,20 +147,34 @@ export function seedBusinessDemoContent(today = new Date().toLocaleDateString("s
   const accounts = demo.accounts.map(account => ({ ...account, name: `${profile.brand.toUpperCase()} · DEMO`, isDefault: account.isDefault && !profile.accounts.some(existing => existing.currency === account.currency) }));
   const nextBusiness: BusinessWorkspace = { ...business, vendors: append(business.vendors, demo.business.vendors), vendorReviews: append(business.vendorReviews, demo.business.vendorReviews), staff: { ...demo.business.staff, ...business.staff }, checkIns: append(business.checkIns, demo.business.checkIns.filter(row => !business.checkIns.some(existing => existing.memberId === row.memberId && existing.month === row.month))), reviewRequests: append(business.reviewRequests, demo.business.reviewRequests), lessons: [...new Set([...business.lessons, ...demo.business.lessons])] };
   const values: Record<string, unknown> = {
-    [keys.events]: append(events, demo.events), [keys.clients]: append(clients, demo.clients), [keys.team]: append(members, demo.members), [keys.business]: nextBusiness,
+    [keys.events]: append(events.map(event => withReviewAsoEbi(event, today)), demo.events.map(event => withReviewPresentation(withReviewAgenda(event)))), [keys.clients]: append(clients, demo.clients), [keys.team]: append(members, demo.members), [keys.business]: nextBusiness,
     [keys.profile]: { ...profile, accounts: append(profile.accounts, accounts), reviews: append(profile.reviews, demo.profileReviews), booking: { ...profile.booking, blockedDates: [...new Set([...profile.booking.blockedDates, ...demo.blockedDates])].sort() } },
     [keys.budget]: { ...budget, groups: append(budget.groups, demo.groups), items: append(budget.items, demo.items) },
     [keys.inquiries]: append(inquiries, demo.inquiries), [keys.replies]: append(replies, demo.replies), [keys.templates]: append(templates, [demo.questionnaire]),
-    [businessDemoMarker]: "done",
+    [eventReviewMarker]: true,
   };
+  writeDemoContent(values, businessDemoMarker);
+  for (const event of ["nxtevnt:planner-events-changed", "nxtevnt:planner-clients-changed", "nxtevnt:planner-team-changed", "nxtevnt:business-workspace-changed", "nxtevnt:planner-business-changed", "nxtevnt:planner-budget-changed", "nxtevnt:vendor-replies-changed", "nxtevnt:questionnaire-templates-changed"]) window.dispatchEvent(new Event(event));
+  return true;
+}
+
+function writeDemoContent(values: Record<string, unknown>, marker: string) {
   const snapshots = new Map(Object.keys(values).map(key => [key, window.localStorage.getItem(key)]));
   const touched: string[] = [];
   try {
-    for (const [key, value] of Object.entries(values)) { window.localStorage.setItem(key, key === businessDemoMarker ? "done" : JSON.stringify(value)); touched.push(key); }
+    for (const [key, value] of Object.entries(values)) {
+      window.localStorage.setItem(key, JSON.stringify(value));
+      touched.push(key);
+    }
+    window.localStorage.setItem(marker, "done");
   } catch (problem) {
-    for (const key of touched.reverse()) { const previous = snapshots.get(key); try { if (previous === null || previous === undefined) window.localStorage.removeItem(key); else window.localStorage.setItem(key, previous); } catch { /* Preserve all recoverable original values if storage becomes unavailable. */ } }
+    for (const key of touched.reverse()) {
+      const previous = snapshots.get(key);
+      try {
+        if (previous == null) window.localStorage.removeItem(key);
+        else window.localStorage.setItem(key, previous);
+      } catch { /* Preserve recoverable original values if storage becomes unavailable. */ }
+    }
     throw problem;
   }
-  for (const event of ["nxtevnt:planner-events-changed", "nxtevnt:planner-clients-changed", "nxtevnt:planner-team-changed", "nxtevnt:business-workspace-changed", "nxtevnt:planner-business-changed", "nxtevnt:planner-budget-changed", "nxtevnt:vendor-replies-changed", "nxtevnt:questionnaire-templates-changed"]) window.dispatchEvent(new Event(event));
-  return true;
 }

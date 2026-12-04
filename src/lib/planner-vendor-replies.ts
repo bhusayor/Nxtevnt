@@ -14,7 +14,8 @@ export type PlannerVendorReply = {
 export const vendorReplyStorageKey = "nxtevnt.planner.vendor-replies.v1";
 const changed = "nxtevnt:vendor-replies-changed", empty: readonly PlannerVendorReply[] = [];
 let raw: string | null | undefined, cached = empty;
-function read() {
+export function readVendorReplies() {
+  if (typeof window === "undefined") return empty;
   let value: string | null; try { value = window.localStorage.getItem(vendorReplyStorageKey); } catch { return empty; }
   if (value === raw) return cached; raw = value;
   try { const parsed = JSON.parse(value || "[]"); cached = Array.isArray(parsed) ? parsed.filter((item): item is PlannerVendorReply => item && ["id", "eventId", "vendor", "subject", "message", "createdAt"].every((key) => typeof item[key] === "string") && Number.isFinite(Date.parse(item.createdAt)) && ["unread", "read"].includes(item.status)) : empty; }
@@ -23,9 +24,9 @@ function read() {
 }
 function subscribe(callback: () => void) { window.addEventListener("storage", callback); window.addEventListener(changed, callback); return () => { window.removeEventListener("storage", callback); window.removeEventListener(changed, callback); }; }
 // The store contains received replies only; the overview may show a separate example when empty.
-export function usePlannerVendorReplies() { return useSyncExternalStore(subscribe, read, () => empty); }
+export function usePlannerVendorReplies() { return useSyncExternalStore(subscribe, readVendorReplies, () => empty); }
 export function markVendorReplyRead(id: string) {
-  const replies = read(); if (!replies.some((item) => item.id === id)) throw Error("This reply is no longer available.");
+  const replies = readVendorReplies(); if (!replies.some((item) => item.id === id)) throw Error("This reply is no longer available.");
   window.localStorage.setItem(vendorReplyStorageKey, JSON.stringify(replies.map((item) => item.id === id ? { ...item, status: "read" } : item)));
   raw = undefined; window.dispatchEvent(new Event(changed));
 }
@@ -33,10 +34,10 @@ export function markVendorReplyRead(id: string) {
 /** The prototype's vendor workspace reads these messages from the same persisted conversation. */
 export function respondToVendorReply(reply: PlannerVendorReply, kind: "accepted" | "declined" | "message", body: string) {
   if (!body.trim()) throw Error("Write a message for the vendor.");
-  const replies = read();
+  const replies = readVendorReplies();
   const current = replies.find(item => item.id === reply.id) ?? reply;
   if (kind !== "message" && current.decision) {
-    if (current.decision === kind) return;
+    if (current.decision === kind) return () => {};
     throw Error("This quote already has a decision.");
   }
   const next: PlannerVendorReply = {
@@ -46,4 +47,14 @@ export function respondToVendorReply(reply: PlannerVendorReply, kind: "accepted"
   };
   window.localStorage.setItem(vendorReplyStorageKey, JSON.stringify([...replies.filter(item => item.id !== next.id), next]));
   raw = undefined; window.dispatchEvent(new Event(changed));
+  return (verifyOnly = false) => {
+    const latest = readVendorReplies();
+    if (JSON.stringify(latest.find(item => item.id === next.id)) !== JSON.stringify(next)) {
+      throw Error("The vendor’s reply was updated. This booking can’t be undone here.");
+    }
+    if (verifyOnly) return;
+    window.localStorage.setItem(vendorReplyStorageKey, JSON.stringify(latest.flatMap(item => item.id === next.id
+      ? replies.filter(previous => previous.id === next.id) : [item])));
+    raw = undefined; window.dispatchEvent(new Event(changed));
+  };
 }

@@ -15,6 +15,7 @@ Module._load = function(id, parent, main) {
   if (id === '@/lib/planner-budget') return { currencies: [{ label: 'NGN', code: 'NGN' }], useBudgetStore: () => ({ items: budgetFixtureItems }), budgetContext: () => ({ items: budgetFixtureItems }), formatBudgetMoney: amount => `₦${amount}` };
   if (id === '@/lib/event-guest-pricing') return { perGuestItemCount: () => 0 };
   if (id === '@/lib/planner-task-templates') return { useMilestoneTemplates: () => [] };
+  if (id === '@/lib/planner-budget-templates') return { useBudgetTemplates: () => [], getBudgetTemplates: () => [] };
   if (id === '@/lib/planner-team') return { usePlannerTeam: () => [] };
   if (id.startsWith('@/components/')) return new Proxy({}, { get: (_, name) => name === '__esModule' ? true : stub(name) });
   if (id.startsWith('@/')) id = path.join(root, 'src', id.slice(2));

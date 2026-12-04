@@ -9,6 +9,8 @@ export const systemFileFolders = [
   { id: "system:budget-attachments", name: "Budget attachments" },
   { id: "system:invoices", name: "Invoices" },
 ] as const;
+export const moodboardPresentationsFolder = { id: "system:moodboard-presentations", name: "Mood board presentations" };
+
 export type EventFileFolder = { id: string; name: string; createdAt: string; updatedAt?: string };
 export type EventFileRecord = { id: string; folderId: string; name: string; type: string; size: number; createdAt: string; updatedAt?: string; storageId: string; sourceNoteId?: string };
 export type EventFileOverride = { name?: string; folderId?: string; updatedAt?: string };
@@ -37,7 +39,7 @@ export function fileSizeLabel(size?: number) {
 /** Live indexes, not copies: removing a source attachment removes its Files entry too. */
 export function eventFileFolders(event: PlannerEvent, budgetItems: readonly BudgetItem[] = []): EventFolderView[] {
   const folders: EventFolderView[] = [
-    ...systemFileFolders.map(folder => ({ ...folder, createdAt: event.createdAt, system: true, files: [] })),
+    ...[...systemFileFolders, ...(event.fileEntries?.some(file => file.folderId === moodboardPresentationsFolder.id) ? [moodboardPresentationsFolder] : [])].map(folder => ({ ...folder, createdAt: event.createdAt, system: true, files: [] })),
     ...(event.fileFolders ?? []).map(folder => ({ ...folder, system: false, files: [] })),
   ];
   for (const folder of folders) folder.updatedAt = event.fileFolderUpdatedAt?.[folder.id] || folder.updatedAt;
@@ -120,7 +122,7 @@ export function moveEventFile(event: PlannerEvent, fileId: string, folderId: str
 }
 export function addEventFileRecords(event: PlannerEvent, records: EventFileRecord[]): PlannerEvent {
   writable(event);
-  const folders = new Set(eventFileFolders(event).filter(folder => !folder.legacy).map(folder => folder.id));
+  const folders = new Set([...eventFileFolders(event).filter(folder => !folder.legacy).map(folder => folder.id), moodboardPresentationsFolder.id]);
   const ids = new Set((event.fileEntries ?? []).map(file => file.id));
   for (const record of records) {
     if (!folders.has(record.folderId)) throw new Error("This folder no longer exists. Choose another folder.");

@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { hasAttachedClient, updatePlannerEvent, type NewPlannerEvent, type PlannerEvent } from "@/lib/planner-events";
+import { eventAgenda, timeMinutes } from "@/lib/event-agenda";
 import { usePlannerTeam } from "@/lib/planner-team";
 
 const knownTypes = ["Wedding", "Corporate", "Party"];
@@ -34,7 +35,7 @@ function eventDetails(event: PlannerEvent): NewPlannerEvent {
   };
 }
 
-export function EventDetailsEditor({ event, className, open: controlledOpen, onOpenChange, hideTrigger = false }: { event: PlannerEvent; className?: string; open?: boolean; onOpenChange?: (open: boolean) => void; hideTrigger?: boolean }) {
+export function EventDetailsEditor({ event, className, open: controlledOpen, onOpenChange, hideTrigger = false, onStartTimeChanged }: { event: PlannerEvent; className?: string; open?: boolean; onOpenChange?: (open: boolean) => void; hideTrigger?: boolean; onStartTimeChanged?: (minutes: number) => void }) {
   const teamMembers = usePlannerTeam();
   const clients = usePlannerClients();
   const budget = useBudgetStore();
@@ -100,11 +101,18 @@ export function EventDetailsEditor({ event, className, open: controlledOpen, onO
     try {
       if (reprice) rollback = repriceBudgetGuestItems(event.id, Number(details.guestCount));
       let found = false;
-      updatePlannerEvent(event.id, (current) => { found = true; const next = { ...current, ...details, budget: current.budget, targetBudget: current.targetBudget, clientId: hasAttachedClient(current) ? current.clientId : details.clientId, name: details.name.trim(), type: details.type === "Other event" || !knownTypes.includes(details.type) ? otherType.trim() : details.type, location: details.location.trim(), clientName: hasAttachedClient(current) ? current.clientName : details.clientName.trim(), description: details.description.trim() }; return reprice ? repriceProposalGuestItems(next, Number(details.guestCount)) : next; });
+      let shift = 0;
+      updatePlannerEvent(event.id, (current) => { found = true;
+        if (onStartTimeChanged && !current.cancelledAt) {
+          const before = timeMinutes(current.startTime || ""), after = timeMinutes(details.startTime || "");
+          if (before >= 0 && after >= 0 && before !== after && eventAgenda(current).some((item) => item.agenda.track === "program" && timeMinutes(item.time) >= 0)) shift = after - before;
+        }
+        const next = { ...current, ...details, budget: current.budget, targetBudget: current.targetBudget, clientId: hasAttachedClient(current) ? current.clientId : details.clientId, name: details.name.trim(), type: details.type === "Other event" || !knownTypes.includes(details.type) ? otherType.trim() : details.type, location: details.location.trim(), clientName: hasAttachedClient(current) ? current.clientName : details.clientName.trim(), description: details.description.trim() }; return reprice ? repriceProposalGuestItems(next, Number(details.guestCount)) : next; });
       if (!found) throw new Error("This event no longer exists.");
       setConfirmGuestPricing(false);
       setOpen(false);
       setError("");
+      if (shift) onStartTimeChanged?.(shift);
     } catch (failure) { try { rollback?.(); } catch { setError("The guest-count update could not be completed. Check the event and budget before trying again."); return; } setError(failure instanceof Error ? failure.message : "These changes couldn’t be saved in this browser. Please try again."); }
   }
 

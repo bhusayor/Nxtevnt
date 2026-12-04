@@ -56,6 +56,17 @@ const client=clients.addPlannerClient('Fixture Client','client@example.test'),re
 const businessBefore=JSON.stringify(workspace.readBusinessWorkspace());failKey='nxtevnt.planner.business-workspace.v1';assert.throws(()=>workspace.saveBusinessVendor({...savedVendor,id:'new',name:'Unsaved vendor'}),/Storage full/);failKey='';assert.equal(JSON.stringify(workspace.readBusinessWorkspace()),businessBefore);
 const nav=plannerNavGroups.flatMap(group=>group.items.map(item=>item.label));for(const label of ['Bookings','Invoices','Templates','Profile','Team'])assert(nav.includes(label));assert(!nav.includes('Availability'));assert(!nav.includes('Questionnaires'));assert.deepEqual(plannerUtilityLinks.map(item=>item.label),['Guide','Settings']);
 const {BusinessInvoicesPage,QuoteLeadCreator}=require('../src/components/planner/business/business-invoices.tsx'),{BusinessTabs}=require('../src/components/planner/business/business-ui.tsx'),{PlannerInvoiceDialog}=require('../src/components/planner/business/invoice-dialog.tsx');
+const invoiceDates = render(BusinessInvoicesPage).filter(node => node.type === 'time');
+assert(invoiceDates.some(node => node.props.dateTime === day && text(node) === `2 Jan ${year}`));
+assert(invoiceDates.some(node => node.props.dateTime === `${year}-12-31` && text(node) === `31 Dec ${year}`));
+const feeRequest = { id: 'fee-request', name: 'Planner client', email: 'fee@example.test', subject: 'What is your planning fee?', message: 'We are planning a reception.', createdAt: day, status: 'open', senderType: 'client' };
+business.savePlannerInquiry(feeRequest);
+business.savePlannerInquiry({ ...feeRequest, id: 'vendor-quote', senderType: 'vendor', name: 'Vendor reply', subject: 'Venue quotation' });
+button(render(BusinessInvoicesPage), 'Open client requests').props.onClick();
+const clientRequests = render(BusinessInvoicesPage).find(node => node.props.title === 'Client requests');
+assert(text(clientRequests).includes(feeRequest.name));
+assert(!text(clientRequests).includes('Vendor reply'));
+clientRequests.props.onClose();
 const invoiceUI=()=>render(BusinessInvoicesPage);button(invoiceUI(),'New invoice').props.onClick();field(invoiceUI(),'Lead or event').props.onValueChange(lead.id);button(invoiceUI(),'Continue').props.onClick();assert.equal(invoiceUI().find(node=>node.type===PlannerInvoiceDialog).props.event.id,lead.id);invoiceUI().find(node=>node.type===BusinessTabs).props.onChange('earnings');assert(text(invoiceUI()).includes('Money received, month by month'));
 const {getCreditBalance}=require('../src/lib/planner-credits.ts');
 const creditBefore=getCreditBalance(),quoteRequest={id:'fresh-quote',name:'A new client',email:'new@example.test',subject:'Company dinner quote',message:'We need help with planning.',status:'open',createdAt:day,eventType:'Corporate',currency:'NGN',guestCount:100};

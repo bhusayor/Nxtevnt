@@ -4,14 +4,15 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ClipboardCheck, MessageCircleReply, MessageSquareText, Wallet } from "@/components/ui/icons";
 import { Select } from "@/components/ui/select";
-import { budgetContext, importBudgetData, legacyBudgetItems, useBudgetStore } from "@/lib/planner-budget";
+import { budgetContext, legacyBudgetItems, useBudgetStore } from "@/lib/planner-budget";
 import { openClientInquiries, resolvePlannerInquiry, usePlannerInquiries, type PlannerInquiry } from "@/lib/planner-business";
 import { dashboardPayments } from "@/lib/planner-dashboard";
 import { localEventToday } from "@/lib/event-weather";
 import { attentionDateRange, attentionInRange } from "@/lib/attention-date-range";
 import { formatEventDate, isEventCancelled, isTaskActive, isTaskComplete, usePlannerEvents } from "@/lib/planner-events";
 import { respondToVendorReply, usePlannerVendorReplies, type PlannerVendorReply } from "@/lib/planner-vendor-replies";
-import { vendorQuoteBudgetChange } from "@/lib/vendor-quote-budget";
+import { bookVendorReplyQuote } from "@/lib/event-quote-store";
+import { QuoteChangeNotice, type QuoteNotice } from "@/components/planner/budget/quote-change-notice";
 import { cn } from "@/lib/utils/cn";
 import { AttentionActionRow } from "./attention-action-row";
 import { AttentionDateFilter } from "./attention-date-filter";
@@ -36,6 +37,7 @@ export function AttentionQueue({ inquiriesOnly = false }: { inquiriesOnly?: bool
   const [selectedPayment, setSelectedPayment] = useState<AttentionItem | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [bookingNotice, setBookingNotice] = useState<QuoteNotice | null>(null);
   const [datePreset, setDatePreset] = useState("all");
   const [rangeStart, setRangeStart] = useState("");
   const [rangeEnd, setRangeEnd] = useState("");
@@ -68,7 +70,7 @@ export function AttentionQueue({ inquiriesOnly = false }: { inquiriesOnly?: bool
   const task = taskEvent?.sections.tasks.find(entry => entry.id === selectedTask?.id);
   const paymentItem = budgetItems.find(item => item.id === selectedPayment?.budgetItem?.id);
   const Icon = tab === "tasks" ? ClipboardCheck : tab === "payments" ? Wallet : tab === "vendors" ? MessageCircleReply : MessageSquareText;
-  const empty = tab === "tasks" ? ["No upcoming tasks", "Tasks you add to your events will appear here, with the nearest deadlines first."] : tab === "payments" ? ["No upcoming payments", "Add a due date or installment to a booked vendor’s budget item to track it here."] : tab === "vendors" ? ["No unread vendor replies", "Vendor replies will appear here when they arrive."] : ["No open client inquiries", "Client inquiries and leads will appear here until they become events or are closed."];
+  const empty = tab === "tasks" ? ["No upcoming tasks", "Tasks you add to your events will appear here, with the nearest deadlines first."] : tab === "payments" ? ["No upcoming payments", "Add a due date or installment to a budget item to track it here."] : tab === "vendors" ? ["No unread vendor replies", "Vendor replies will appear here when they arrive."] : ["No open client inquiries", "Client inquiries and leads will appear here until they become events or are closed."];
   const tabLabels = { tasks: "Upcoming tasks", payments: "Upcoming payments", inquiries: "Client inquiries", vendors: "Vendor replies" };
   function openItem(item: AttentionItem) {
     setAllOpen(false); setError("");
@@ -99,13 +101,14 @@ export function AttentionQueue({ inquiriesOnly = false }: { inquiriesOnly?: bool
     }} onSendMessage={body => {
       if (!selectedReply) return;
       respondToVendorReply(selectedReply, "message", body);
-    }} onAddQuote={destination => {
+    }} onAddQuote={(destination, replace) => {
       if (!selectedReply || !replyEvent) throw Error("The event for this reply isn’t available.");
-      const change = vendorQuoteBudgetChange(selectedReply, replyEvent, replyBudget.groups, replyBudget.items, destination);
-      importBudgetData(change.groups, change.items);
-      respondToVendorReply(selectedReply, "accepted", `Your quote for ${replyEvent.name} has been accepted. You are booked for ${destination.itemName || replyBudget.items.find(item => item.id === destination.itemId)?.name || selectedReply.requestedService || selectedReply.subject}.`);
-      setSelectedReply(null); setError(""); setNotice("Vendor booked and added to the event budget. Confirmation is in the vendor’s workspace.");
+      const undo = bookVendorReplyQuote(selectedReply, destination, replace);
+      setSelectedReply(null);
+      setError("");
+      setBookingNotice({ message: "Vendor booked and added to the event budget.", undo });
     }} />
+    <QuoteChangeNotice notice={bookingNotice} onChange={setBookingNotice} />
     <InquiryDetailDialog inquiry={selected} error={error} onClose={() => setSelected(null)} onResolve={() => {
       if (!selected) return;
       try { resolvePlannerInquiry(selected.id); setSelected(null); setNotice("Inquiry closed."); } catch { setError("This inquiry couldn’t be updated. Please try again."); }

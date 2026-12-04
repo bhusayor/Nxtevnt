@@ -5,6 +5,7 @@ import { guestCommunicationsMilestone } from "@/lib/event-setup-templates";
 import type { BudgetProposal } from "@/lib/budget-proposals";
 import type { MoodboardBoard } from "@/lib/planner-moodboards";
 import type { AgendaFields, AgendaSharing } from "@/lib/event-agenda";
+import type { AgendaTimeChange } from "@/lib/agenda-shift";
 import type { EventFileFolder, EventFileOverride, EventFileRecord } from "@/lib/event-files";
 
 export type EventItem = {
@@ -165,6 +166,8 @@ export type PlannerEvent = {
   guestTabInitialized?: boolean;
   guestWorkspace?: import("@/lib/event-guests").GuestWorkspaceData;
   guestServices?: import("./guest-services").GuestServices;
+  peopleAccess?: import("./event-access").EventAccess;
+  guestWebsiteUrl?: string;
   controlRoom?: import("./event-control-room").EventControlRoomData;
   description: string;
   image: string;
@@ -185,7 +188,9 @@ export type PlannerEvent = {
   taskGroups?: EventTaskGroup[];
   budgetProposals?: BudgetProposal[];
   moodboardBoards?: MoodboardBoard[];
+  moodboardPresentations?: import("./moodboard-presentations").MoodboardPresentation[];
   agendaSharing?: AgendaSharing;
+  agendaTimeChanges?: AgendaTimeChange[];
   sections: EventSections;
 };
 
@@ -481,6 +486,10 @@ export function formatEventDate(date: string, options?: Intl.DateTimeFormatOptio
   const parsed = new Date(`${date}T12:00:00`);
   if (Number.isNaN(parsed.getTime())) return date;
   return new Intl.DateTimeFormat("en-NG", options ?? { day: "numeric", month: "long", year: "numeric" }).format(parsed);
+}
+
+export function formatShortEventDate(date: string) {
+  return formatEventDate(date, { day: "numeric", month: "short", year: "numeric" });
 }
 
 export function formatNaira(value: number) {

@@ -21,12 +21,28 @@ import { migrateLegacyLeads } from "@/lib/planner-prospects";
 import { BrandMark } from "@/components/nextevnt/brand-logo";
 import { WorkspaceSwitcher, type WorkspaceRole } from "@/components/planner/workspace-switcher";
 import { useCreditBalance } from "@/lib/planner-credits";
-import { addGuestMilestoneToExistingEvents } from "@/lib/planner-events";
+import { addGuestMilestoneToExistingEvents, usePlannerEvents } from "@/lib/planner-events";
+import { eventAccess } from "@/lib/event-access";
 import { cn } from "@/lib/utils/cn";
 
 
 function isActive(pathname: string, href: string) {
   return href === "/planner" || href === "/client" ? pathname === href : pathname.startsWith(href);
+}
+
+const notificationClass = "relative flex size-9 shrink-0 items-center justify-center rounded-full border border-white/90 bg-white/85 text-text-secondary shadow-sm transition-colors hover:bg-white sm:size-10";
+
+function ClientAccessBell() {
+  const events = usePlannerEvents();
+  const accessUpdates = events.reduce((count, event) => {
+    const access = eventAccess(event);
+    return count + access.requests.filter(request => request.status === "pending").length +
+      access.partners.filter(person => person.from === "planner" && person.status === "waiting").length;
+  }, 0);
+  return <Link href="/client#event-access" className={notificationClass} aria-label={accessUpdates ? `Notifications · ${accessUpdates} event access updates` : "Notifications"}>
+    <Bell aria-hidden="true" className="size-5" weight="regular" />
+    {accessUpdates > 0 && <span className="absolute right-1 top-1 size-1.5 rounded-full bg-error ring-2 ring-white" />}
+  </Link>;
 }
 
 export function PlannerShell({ children, role = "planner" }: { children: ReactNode; role?: WorkspaceRole }) {
@@ -45,8 +61,16 @@ export function PlannerShell({ children, role = "planner" }: { children: ReactNo
   }, [role]);
 
   useEffect(() => {
-    if (role !== "planner" || !["/planner/invoices", "/planner/vendors", "/planner/clients", "/planner/team", "/planner/bookings", "/planner/settings", "/planner/templates", "/planner/guide"].some(path => pathname === path || pathname.startsWith(`${path}/`))) return;
-    void import("@/lib/seed-business-demo").then(module => module.seedBusinessDemoContent()).catch(() => { /* A storage restriction must not block the workspace. The next visit can retry. */ });
+    const plannerReview = role === "planner" && (pathname === "/planner" ||
+      ["events", "invoices", "vendors", "clients", "team", "bookings", "settings", "templates", "guide"].some(section => {
+        const path = `/planner/${section}`;
+        return pathname === path || pathname.startsWith(`${path}/`);
+      }));
+    if (!plannerReview && role !== "client") return;
+    void import("@/lib/seed-business-demo").then(module => {
+      if (plannerReview) module.seedBusinessDemoContent();
+      module.seedEventAccessDemoContent();
+    }).catch(() => { /* A storage restriction must not block the workspace. The next visit can retry. */ });
   }, [pathname, role]);
 
   return (
@@ -99,10 +123,10 @@ export function PlannerShell({ children, role = "planner" }: { children: ReactNo
               <span>{creditLabel}</span>
             </Link>
             <WorkspaceSwitcher role={role} />
-            <Link href="/planner/notifications" className="relative flex size-9 shrink-0 items-center justify-center rounded-full border border-white/90 bg-white/85 text-text-secondary shadow-sm transition-colors hover:bg-white sm:size-10" aria-label="Notifications">
+            {role === "client" ? <ClientAccessBell /> : <Link href="/planner/notifications" className={notificationClass} aria-label="Notifications">
               <Bell aria-hidden="true" className="size-5" weight="regular" />
               <span className="absolute right-1 top-1 size-1.5 rounded-full bg-error ring-2 ring-white" />
-            </Link>
+            </Link>}
             <Link href="/planner/profile" aria-label="Amaka Okafor, view your profile" className="flex size-9 shrink-0 items-center justify-center rounded-full border-2 border-white bg-[#8299a2] text-xs font-semibold text-[#10242c] shadow-sm transition-shadow hover:ring-2 hover:ring-border-default sm:size-10">
               AO
             </Link>

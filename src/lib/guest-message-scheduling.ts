@@ -1,4 +1,5 @@
 import { guestAccessCapabilities, guestGatePin, type GuestMessageRun, type GuestScheduledMessage, type GuestWorkspaceData } from "./event-guests";
+import { guestMessageCreditCost } from "./guest-message-credits";
 
 export function zonedGuestDateTime(iso: string, timeZone: string) {
   const parts = new Intl.DateTimeFormat("sv-SE", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(iso));
@@ -23,11 +24,11 @@ export function saveGuestSchedule(data: GuestWorkspaceData, schedule: GuestSched
   const recipients = [...new Set(schedule.recipientIds)].filter(id => data.guests.some(guest => guest.id === id && schedule.channels.some(channel => channel === "Email" ? guest.email : guest.phone)));
   if (!recipients.length) throw Error("No guests have contact details for these channels.");
   const previous = data.scheduledMessages?.find(item => item.id === schedule.id);
-  if (previous && previous.status !== "scheduled") throw Error("This message is no longer waiting to send.");
+  if (previous && previous.status !== "scheduled" && previous.status !== "failed") throw Error("This message is no longer waiting to send.");
   return { ...data, scheduledMessages: [...(data.scheduledMessages || []).filter(item => item.id !== schedule.id), { ...schedule, recipientIds: recipients, channels: [...new Set(schedule.channels)], status: "scheduled" as const }] };
 }
 /** Browser-local prototype dispatch. It never claims provider delivery or runs while the browser is closed. */
-export function processGuestSchedules(data: GuestWorkspaceData, origin: string, eventId: string, now = new Date().toISOString()): GuestWorkspaceData {
+export function processGuestSchedules(data: GuestWorkspaceData, origin: string, eventId: string, now: string, charge: (credits: number) => boolean): GuestWorkspaceData {
   if (!guestAccessCapabilities(data.clientAccessLevel || 3).sendMessages) return data;
   const due = (data.scheduledMessages || []).filter(schedule => schedule.status === "scheduled" && Date.parse(schedule.scheduledFor) <= Date.parse(now));
   if (!due.length) return data;
@@ -39,9 +40,13 @@ export function processGuestSchedules(data: GuestWorkspaceData, origin: string, 
     const body = ["Invitation", "Reminder"].includes(schedule.kind) ? `${schedule.body}\n\nRSVP: ${origin}/guest/${encodeURIComponent(eventId)}/rsvp` : schedule.body;
     const recipients = guests.flatMap(guest => schedule.channels.filter(channel => channel === "Email" ? guest.email : guest.phone).map(channel => ({ id: guest.id, name: guest.name, channel, status: "pending" as const, rsvp: guest.rsvp === "coming", body: schedule.kind === "Gate codes" ? `${body}\n\nYour entrance PIN: ${guestGatePin(guest.id)}` : body })));
     if (!recipients.length) return { ...schedule, status: "failed" as const, error: "No eligible recipients remain. Review contact details and create a new schedule." };
+    const credits = guestMessageCreditCost(recipients);
+    if (credits > 0 && !charge(credits)) {
+      return { ...schedule, status: "failed" as const, creditsNeeded: credits, error: "This message is still unsent. Edit the schedule to choose a new time." };
+    }
     if (schedule.kind === "Invitation") recipients.forEach(recipient => invitationIds.add(recipient.id));
     if (schedule.kind === "Gate codes") recipients.forEach(recipient => codeIds.add(recipient.id));
-    runs.push({ id: `scheduled:${schedule.id}`, scheduledId: schedule.id, prototype: true, kind: schedule.kind, sentAt: now, subject: schedule.subject, body, recipients, credits: recipients.filter(recipient => recipient.channel !== "Email").length * .01, author: "Planner" });
+    runs.push({ id: `scheduled:${schedule.id}`, scheduledId: schedule.id, prototype: true, kind: schedule.kind, sentAt: now, subject: schedule.subject, body, recipients, credits, author: "Planner" });
     return { ...schedule, status: "processed" as const };
   });
   return { ...data, scheduledMessages, messageRuns: [...runs, ...data.messageRuns], guests: data.guests.map(guest => ({ ...guest, ...(invitationIds.has(guest.id) ? { invitedAt: now, invitationFailedAt: undefined } : {}), ...(codeIds.has(guest.id) ? { gateCodeSentAt: now } : {}) })) };

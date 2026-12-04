@@ -21,6 +21,7 @@ export type EventGuest = {
   tableId?: string;
   ceremonyTableId?: string;
   checkedInAt?: string;
+  checkedInBy?: string;
   walkIn?: boolean;
   gateCodeSentAt?: string;
 };
@@ -84,7 +85,7 @@ export type GuestMessageRun = {
   scheduledId?: string;
   prototype?: boolean;
 };
-export type GuestScheduledMessage = { id: string; kind: GuestMessageKind; subject: string; body: string; channels: GuestMessageChannel[]; recipientIds: string[]; replyTo: string; scheduledFor: string; timeZone: string; createdAt: string; status: "scheduled" | "processed" | "cancelled" | "failed"; error?: string };
+export type GuestScheduledMessage = { id: string; kind: GuestMessageKind; subject: string; body: string; channels: GuestMessageChannel[]; recipientIds: string[]; replyTo: string; scheduledFor: string; timeZone: string; createdAt: string; status: "scheduled" | "processed" | "cancelled" | "failed"; error?: string; creditsNeeded?: number };
 export type GuestGateSettings = {
   allowWalkIns: boolean;
   automaticCodes: boolean;

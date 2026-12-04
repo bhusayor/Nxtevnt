@@ -1,15 +1,24 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { ArrowLeft, Check, Heart, ImagePlus, LayoutGrid, Link2, List, LoaderCircle, MessageSquareText, PanelLeft, Pencil, Plus, Send, Trash2, UploadCloud, X } from "@/components/ui/icons";
+import { useId, useRef, useState } from "react";
+import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Download, Heart, ImagePlus, LayoutGrid, Link2, List, LoaderCircle, MessageSquareText, MoreHorizontal, PanelLeft, Pencil, Plus, Send, Trash2, UploadCloud, X } from "@/components/ui/icons";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { MoodboardActivity } from "./moodboard-activity";
 import { MoodboardImage } from "./moodboard-image";
 import { MoodboardAvatar, MoodboardPublication, moodboardDate } from "./moodboard-presentation";
 import type { EventItem } from "@/lib/planner-events";
-import { isMoodboardImageLiked, isMoodboardPublished, moodboardImageApproved, moodboardLikeCount, orderMoodboardPhotos, type MoodboardBoard } from "@/lib/planner-moodboards";
+import { isMoodboardImageLiked, isMoodboardPublished, moodboardImageApproved, moodboardLikeCount, sortMoodboardPhotos, type MoodboardBoard, type MoodboardPhotoOrder } from "@/lib/planner-moodboards";
 import { cn } from "@/lib/utils/cn";
+
+const boardSortOptions = [
+  { value: "recent", label: "Recently updated" },
+  { value: "oldest", label: "Oldest first" },
+  { value: "name", label: "Name A–Z" },
+] as const satisfies { value: MoodboardPhotoOrder; label: string }[];
+const boardToolbarControl = "h-10 rounded-xl";
+const boardToolbarAction = "gap-2 border border-border-default bg-surface px-2.5 text-xs font-medium text-text-primary hover:bg-surface-subtle";
 
 type Props = {
   board: MoodboardBoard; items: EventItem[]; author: string; busy: string; lastViewedAt?: string; readOnly?: boolean;
@@ -18,26 +27,24 @@ type Props = {
   onBack: () => void; onUpload: (files: File[]) => void; onLink: () => void;
   onEditItem: (item: EventItem) => void; onDeleteItem: (item: EventItem) => void;
   onView: (item: EventItem) => void; onComment: (body: string) => boolean;
+  onExport: (order: MoodboardPhotoOrder) => void;
   actions: React.ComponentProps<typeof ActionMenu>["items"];
 };
 
-function imageUpdatedAt(photo: EventItem) {
-  return Math.max(Date.parse(photo.imageAddedAt || "") || 0, Date.parse(photo.designApproval?.at || "") || 0, ...(photo.comments || []).map(comment => Date.parse(comment.createdAt) || 0), ...(photo.imageLikes || []).map(like => Date.parse(like.createdAt) || 0));
-}
-
-export function MoodboardBoardDetail({ board, items, author, busy, onBack, onUpload, onLink, onEditItem, onDeleteItem, onView, onComment, actions, onLike, onNotThis, onApprove, onImageComment, onQuickComment, onPublish, lastViewedAt, readOnly = false }: Props) {
+export function MoodboardBoardDetail({ board, items, author, busy, onBack, onUpload, onLink, onEditItem, onDeleteItem, onView, onComment, onExport, actions, onLike, onNotThis, onApprove, onImageComment, onQuickComment, onPublish, lastViewedAt, readOnly = false }: Props) {
   const [view, setView] = useState<"grid" | "review">("grid");
   const [tab, setTab] = useState("images");
-  const [sort, setSort] = useState("recent");
+  const [sort, setSort] = useState<MoodboardPhotoOrder>("recent");
   const [showActivity, setShowActivity] = useState(true);
   const [dragging, setDragging] = useState(false);
   const [quickComments, setQuickComments] = useState<Record<string, string>>({});
   const [commentErrors, setCommentErrors] = useState<Record<string, string>>({});
+  const activityId = useId();
   const upload = useRef<HTMLInputElement>(null);
   const photos = items.filter(item => item.image), links = items.filter(item => !item.image);
   const activePhotos = photos.filter(photo => !photo.imageArchivedAt), archivedPhotos = photos.filter(photo => photo.imageArchivedAt);
   const activeTab = tab === "archived" && !archivedPhotos.length ? "images" : tab;
-  const shownPhotos = orderMoodboardPhotos([...(activeTab === "archived" ? archivedPhotos : activePhotos)].sort((a, b) => sort === "name" ? a.title.localeCompare(b.title) : sort === "oldest" ? (Date.parse(a.imageAddedAt || "") || 0) - (Date.parse(b.imageAddedAt || "") || 0) : imageUpdatedAt(b) - imageUpdatedAt(a)));
+  const shownPhotos = sortMoodboardPhotos(activeTab === "archived" ? archivedPhotos : activePhotos, sort);
   const locked = readOnly || Boolean(board.archivedAt) || Boolean(busy);
   const full = photos.length >= 50, published = isMoodboardPublished(board);
   const owner = board.createdBy || (board.source === "client" ? "Client" : "Planner");
@@ -70,15 +77,23 @@ export function MoodboardBoardDetail({ board, items, author, busy, onBack, onUpl
     </article>;
   }
 
-  const boardMenu = [...(board.source === "planner" ? [{ label: published ? "Unpublish board" : "Publish board", icon: <Check className="size-4" />, disabled: locked, onSelect: onPublish }] : []), ...(actions || [])];
+  const boardMenu = [...(board.source === "planner" ? [{ label: published ? "Unpublish board" : "Publish board", icon: <Check className="size-4" />, disabled: locked, onSelect: onPublish }] : []), { label: "Export", icon: <Download />, disabled: Boolean(board.archivedAt) || Boolean(busy), onSelect: () => onExport(sort) }, ...(actions || [])];
   return <div className="space-y-5">
     <button type="button" disabled={Boolean(busy)} onClick={onBack} className="inline-flex min-h-9 items-center gap-1.5 text-xs text-[#7d879c] hover:text-brand-primary disabled:opacity-40"><ArrowLeft className="size-3.5" />All boards</button>
     <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2.5"><h2 className="break-words text-xl font-semibold tracking-tight text-[#20242b]">{board.title}</h2><MoodboardAvatar name={owner} /><MoodboardPublication published={published} archived={Boolean(board.archivedAt)} /></div><p className="mt-2 text-xs text-[#7d879c]">{photos.length} of 50 items{board.description ? ` · ${board.description}` : ""}</p></div>
-      <div className="flex flex-wrap items-center gap-2"><div role="group" aria-label="Mood board view" className="inline-flex rounded-full border border-[#e1e4eb] bg-white p-0.5">{([{ id: "grid", label: "Grid", icon: LayoutGrid }, { id: "review", label: "Review", icon: List }] as const).map(option => <button type="button" key={option.id} aria-pressed={view === option.id} onClick={() => { setView(option.id); setShowActivity(option.id === "grid"); }} className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs", view === option.id ? "bg-[#f2f3f6] font-medium text-[#272b34]" : "text-[#7d879c]")}><option.icon className="size-3.5" />{option.label}</button>)}</div>
-        <select aria-label="Sort moodboard images" value={sort} onChange={event => setSort(event.target.value)} className="h-10 max-w-44 rounded-xl border border-[#e1e4eb] bg-white px-3 text-xs text-[#303642]"><option value="recent">Recently updated</option><option value="oldest">Oldest first</option><option value="name">Name A–Z</option></select>
-        <button type="button" aria-label={showActivity ? "Hide board activity" : "Show board activity"} aria-expanded={showActivity} onClick={() => setShowActivity(value => !value)} className="flex size-9 items-center justify-center rounded-lg text-[#343b42] hover:bg-background-subtle"><PanelLeft className="size-4 rotate-180" /></button><ActionMenu label={`Actions for ${board.title}`} items={boardMenu} triggerClassName="size-9" />
-        {board.source === "planner" && !published && !board.archivedAt && <Button type="button" size="sm" variant="outline" disabled={locked} onClick={onPublish}>Publish board</Button>}
-        <ActionMenu label="Add board content" triggerContent={<><Plus className="size-4" />Add</>} triggerClassName="h-10 w-auto min-w-20 gap-2 rounded-xl bg-brand-primary px-4 text-sm font-medium text-white shadow-sm hover:bg-brand-primary/90" items={[{ label: busy ? "Uploading…" : full ? "50 images added" : "Upload images", icon: <UploadCloud className="size-4" />, disabled: locked || full, onSelect: () => upload.current?.click() }, { label: "Add inspiration link", icon: <Link2 className="size-4" />, disabled: locked, onSelect: onLink }]} />
+      <div className="flex flex-wrap items-center gap-2" aria-label="Board controls">
+        <div role="group" aria-label="Mood board view" className={cn(boardToolbarControl, "inline-flex border border-border-default bg-surface p-0.5")}>
+          {([{ id: "grid", label: "Grid", icon: LayoutGrid }, { id: "review", label: "Review", icon: List }] as const).map(option => <button type="button" key={option.id} aria-pressed={view === option.id} onClick={() => { setView(option.id); setShowActivity(option.id === "grid"); }} className={cn("inline-flex items-center gap-1.5 rounded-[9px] px-2.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-brand-primary", view === option.id ? "bg-surface-selected text-brand-primary" : "text-text-secondary hover:bg-surface-subtle")}><option.icon className="size-4" aria-hidden="true" />{option.label}</button>)}
+        </div>
+        <Select ariaLabel="Sort moodboard images" value={sort} options={boardSortOptions} onValueChange={value => setSort(value as MoodboardPhotoOrder)} className={cn(boardToolbarControl, "w-auto min-w-40 bg-surface px-3 text-xs [&_svg]:transition-transform data-[state=open]:[&_svg]:rotate-180")} />
+        <button type="button" aria-label={showActivity ? "Hide board activity" : "Show board activity"} aria-expanded={showActivity} aria-controls={showActivity ? activityId : undefined} onClick={() => setShowActivity(value => !value)} className={cn(boardToolbarControl, boardToolbarAction, "inline-flex items-center focus-visible:outline-2 focus-visible:outline-brand-primary", showActivity && "border-brand-primary/25 bg-surface-selected text-brand-primary")}>
+          <PanelLeft className="size-4 -scale-x-100" aria-hidden="true" />Activity
+          {showActivity ? <ChevronRight className="hidden size-3 xl:block" aria-hidden="true" /> : <ChevronLeft className="hidden size-3 xl:block" aria-hidden="true" />}
+          <ChevronDown className={cn("size-3 xl:hidden", showActivity && "rotate-180")} aria-hidden="true" />
+        </button>
+        <ActionMenu label={`Actions for ${board.title}`} items={boardMenu} triggerContent={<><MoreHorizontal className="size-5" weight="bold" aria-hidden="true" />More</>} triggerClassName={cn(boardToolbarControl, boardToolbarAction, "w-auto aria-expanded:bg-surface-selected")} />
+        {board.source === "planner" && !published && !board.archivedAt && <Button type="button" size="sm" variant="outline" className={boardToolbarControl} disabled={locked} onClick={onPublish}>Publish board</Button>}
+        <ActionMenu label="Add board content" triggerContent={<><Plus className="size-4" aria-hidden="true" />Add<ChevronDown className="size-3" aria-hidden="true" /></>} triggerClassName={cn(boardToolbarControl, "w-auto gap-1.5 bg-brand-primary px-3 text-xs font-semibold text-white shadow-sm hover:bg-brand-primary-hover")} items={[{ label: busy ? "Uploading…" : full ? "50 images added" : "Upload images", icon: <UploadCloud className="size-4" />, disabled: locked || full, onSelect: () => upload.current?.click() }, { label: "Add inspiration link", icon: <Link2 className="size-4" />, disabled: locked, onSelect: onLink }]} />
       </div>
     </header>
     {board.archivedAt && <p className="rounded-xl border border-border-subtle bg-white px-4 py-3 text-xs leading-5 text-text-secondary">This board is archived and read-only. Restore it from the board menu to add images or continue the conversation.</p>}
@@ -91,7 +106,7 @@ export function MoodboardBoardDetail({ board, items, author, busy, onBack, onUpl
           {shownPhotos.length ? view === "grid" ? <div data-moodboard-masonry className={cn("columns-1 gap-4 sm:columns-2", showActivity ? "2xl:columns-3 min-[1900px]:columns-4" : "xl:columns-3 2xl:columns-4")}>{shownPhotos.map(gridImage)}</div> : <div aria-label="Moodboard review list" className="overflow-hidden rounded-2xl border border-[#e1e4eb] bg-white">{shownPhotos.map(reviewImage)}</div> : <div className="flex min-h-80 flex-col items-center justify-center rounded-2xl border border-dashed border-[#d9ddd6] bg-white px-6 py-10 text-center"><ImagePlus className="size-9 text-[#a29c8f]" /><h3 className="mt-4 text-base font-semibold">{photos.length ? "Your images are archived" : "Make the vision visible"}</h3><p className="mt-2 max-w-sm text-xs leading-6 text-text-secondary">{photos.length ? "Restore an image to bring it back into this board’s visual plan." : "Drop venue photos, colour palettes or the little details you love here."}</p><Button type="button" size="sm" variant="outline" className="mt-4" disabled={photos.length ? false : locked} onClick={() => photos.length ? setTab("archived") : upload.current?.click()}>{photos.length ? "View archived images" : "Choose images"}</Button></div>}
         </div>}
       </section>
-      {showActivity && <aside className="min-w-0 xl:sticky xl:top-24"><MoodboardActivity board={board} items={items} author={author} lastViewedAt={lastViewedAt} readOnly={readOnly} onImage={id => { const photo = photos.find(photo => photo.id === id); if (photo) onView(photo); }} onComment={onComment} /></aside>}
+      {showActivity && <aside id={activityId} className="min-w-0 xl:sticky xl:top-24"><MoodboardActivity board={board} items={items} author={author} lastViewedAt={lastViewedAt} readOnly={readOnly} onImage={id => { const photo = photos.find(photo => photo.id === id); if (photo) onView(photo); }} onComment={onComment} /></aside>}
     </div>
   </div>;
 }

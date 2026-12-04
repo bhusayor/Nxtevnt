@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-
-import { BudgetWorkspace } from "@/components/planner/budget/budget-workspace";
+import { redirect } from "next/navigation";
 
 export const metadata: Metadata = {
   title: "Event budget",
@@ -9,5 +8,5 @@ export const metadata: Metadata = {
 
 export default async function EventBudgetPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <BudgetWorkspace fixedEventId={id} />;
+  redirect(`/planner/events/${encodeURIComponent(id)}?section=budget`);
 }

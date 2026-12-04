@@ -3,8 +3,12 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
 const root = path.resolve(__dirname, '..'), ts = require('typescript'), React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 const load = Module._load, components = {}, states = [];
-let cursor = 0, saved, spent = 0, navigated, balance = 1, spentCost = [], effects = [];
+let cursor = 0, saved, spent = 0, navigated, balance = 1, spentCost = [], effects = [], importedBudget;
 const draftStorage = new Map();
+const budgetTemplate = { id: 'fit-fixture', name: 'Budget fit fixture', description: '', baselineGuests: 100, items: [
+  { group: 'Catering', name: 'Small chops', pricedAs: 'per-guest', unitPrice: 6000 },
+  { group: 'Venue', name: 'Tables', pricedAs: 'per-quantity', quantity: 10, unitPrice: 20000 },
+] };
 const stub = name => components[name] ||= Object.assign(() => null, { displayName: name });
 Module._load = function(id, parent, main) {
   if (id === 'next/link' || id === 'next/image') return stub(id);
@@ -14,8 +18,8 @@ Module._load = function(id, parent, main) {
   if (id === '@/lib/planner-events') return { useBrowserReady: () => true, eventCovers: [0, 1, 2, 3].map(n => ({ src: `cover-${n}` })), isCustomCover: src => src.startsWith('data:'), formatEventDate: date => date, createPlannerEvent: values => { saved = values; return { id: 'fixture-event' }; } };
   if (id === '@/lib/planner-clients') return { usePlannerClients: () => [] };
   if (id === '@/lib/planner-task-templates') return { useMilestoneTemplates: () => [] };
-  if (id === '@/lib/event-setup-templates') return { budgetTemplates: [] };
-  if (id === '@/lib/planner-budget') return { currencies: [{ label: 'NGN', code: 'NGN' }] };
+  if (id === '@/lib/planner-budget-templates') return { useBudgetTemplates: () => [budgetTemplate], getBudgetTemplates: () => [budgetTemplate] };
+  if (id === '@/lib/planner-budget') return { currencies: [{ label: 'NGN', code: 'NGN' }], formatBudgetMoney: amount => `₦${amount}`, importBudgetData: (_, items) => { importedBudget = items; } };
   if (id.startsWith('@/components/') && !id.endsWith('/event-type-picker')) {
     return new Proxy({}, { get: (_, name) => name === '__esModule' ? true : stub(name) });
   }
@@ -93,8 +97,15 @@ try {
   assert.equal(premiumSwitch.props['aria-checked'], false); premiumSwitch.props.onClick();
   assert.equal(render().find(n => n.props?.role === 'switch').props['aria-checked'], true);
   assert(render().some(n => n.type === components.Button && n.props.children === 'Create event · 2 credits'));
-  balance = 1; assert(render().some(n => n.props?.role === 'alert'), 'One credit is insufficient for premium');
-  assert.equal(render().find(n => n.type === components.Button && n.props.children === 'Create event · 2 credits').props.disabled, true);
+  balance = 1;
+  const premiumForm = walk(render().find(n => n.type === 'form'));
+  assert(premiumForm.some(n => n.type === components.CreditCost && n.props.required === 2 && n.props.balance === 1));
+  assert(!premiumForm.some(n => n.type === components.Button && n.props.type === 'submit'));
+  const buy = premiumForm.find(n => n.type === components.BuyCreditsButton);
+  assert.equal(buy.props.returnTo, '/planner/create-event');
+  buy.props.prepare();
+  submit();
+  assert.equal(spent, 1, 'Submitting an underfunded draft cannot deduct credits');
   assert.equal(field('event-name').props.value, 'Premium fixture', 'Changing the available balance keeps the form');
   render(); effects[0](); render(); effects[1]();
   assert.equal(JSON.parse(draftStorage.get('nxtevnt.planner.create-event-draft.v1')).values.tier, 'premium');
@@ -103,5 +114,19 @@ try {
   assert.equal(render().find(n => n.props?.role === 'switch').props['aria-checked'], true);
   balance = 2; submit(); assert.equal(saved.tier, 'premium'); assert.equal(spentCost[1], 2); assert.equal(spent, 2);
   assert.equal(draftStorage.size, 0, 'Creating the event clears the saved form');
+
+  render().find(n => n.type === components.Button && n.props.children === 'Advanced details').props.onClick();
+  const advanced = () => render().find(n => n.type === components.CreateEventAdvanced);
+  advanced().props.onUseBudgetSample(budgetTemplate.id, [{ ...budgetTemplate.items[0], unitPrice: 4500 }, budgetTemplate.items[1]]);
+  assert.equal(advanced().props.estimatedBudget, 650000);
+  assert(render().some(node => node.props?.label === 'Budget, fitted by Nimi' && node.props.value.includes('650000')));
+  field('event-guests').props.onChange({ target: { value: '120' } });
+  assert.equal(advanced().props.estimatedBudget, 740000);
+  submit();
+  assert.equal(saved.budget, '740000');
+  assert.deepEqual(importedBudget.map(({ pricedAs, unitPrice, quantity, budgeted }) => ({ pricedAs, unitPrice, quantity, budgeted })), [
+    { pricedAs: 'per-guest', unitPrice: 4500, quantity: 120, budgeted: 540000 },
+    { pricedAs: 'per-quantity', unitPrice: 20000, quantity: 10, budgeted: 200000 },
+  ]);
 } finally { React.useState = originalUseState; React.useEffect = originalUseEffect; Module._load = load; }
 console.log('PASS: four coloured icon cards, native radio selection, required custom Other, validation, live preview, cover preservation and isolated creation fixture.');

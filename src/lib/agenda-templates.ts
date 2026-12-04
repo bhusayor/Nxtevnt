@@ -2,14 +2,14 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 import type { PlannerEvent } from "./planner-events";
-import { agendaDateOffset, eventAgenda, saveAgendaActivity, shiftAgendaDate, timeMinutes, type AgendaActivity, type AgendaFields, type AgendaTrack } from "./event-agenda";
+import { agendaDateOffset, agendaDateTimeAt, agendaStartMinute, agendaTimeEditOffset, agendaTimesOverlap, agendaWindow, eventAgenda, saveAgendaActivity, shiftAgendaDate, timeMinutes, type AgendaActivity, type AgendaFields, type AgendaTimeEdit, type AgendaTrack } from "./event-agenda";
 
 export type AgendaTemplateRow = { title: string; time: string; anchorOffset?: number; fields: Omit<AgendaFields, "date" | "updatedAt"> };
 export type AgendaTemplate = { id: string; name: string; description: string; track: AgendaTrack; rows: AgendaTemplateRow[]; custom?: boolean };
 const row = (track: AgendaTrack, title: string, time: string, duration: number, extra: Partial<AgendaTemplateRow["fields"]> = {}, anchorOffset?: number): AgendaTemplateRow => ({ title, time, anchorOffset, fields: { track, dayOffset: 0, duration, visibility: track === "vendor" ? "vendors" : track === "ready" ? "priority" : "guests", ...extra } });
 export const starterAgendaTemplates: AgendaTemplate[] = [
-  { id: "wedding-program", name: "Wedding reception", description: "A welcoming flow from arrivals to the final dance. Timings start from your event’s start time.", track: "program", rows: [row("program", "Doors open & welcome drinks", "17:00", 30, {}, 0), row("program", "Welcome & introductions", "17:30", 15, { personnel: "MC" }, 30), row("program", "Couple entrance", "17:45", 15, { clientInvolvement: "Couple" }, 45), row("program", "Dinner service", "18:00", 60, {}, 60), row("program", "Speeches & toasts", "19:00", 30, { personnel: "MC", clientInvolvement: "Family" }, 120), row("program", "First dance", "19:30", 15, { clientInvolvement: "Couple" }, 150), row("program", "Open dance floor", "19:45", 90, { personnel: "DJ" }, 165), row("program", "Closing & guest departure", "21:15", 15, {}, 255)] },
-  { id: "conference-program", name: "Conference & corporate event", description: "Registration, opening remarks, sessions and networking. Starts at your event’s start time.", track: "program", rows: [row("program", "Guest registration", "09:00", 30, {}, 0), row("program", "Welcome & opening remarks", "09:30", 15, { personnel: "Host" }, 30), row("program", "Keynote session", "09:45", 45, { personnel: "Keynote speaker" }, 45), row("program", "Refreshment break", "10:30", 20, {}, 90), row("program", "Panel discussion", "10:50", 60, { personnel: "Moderator, panellists" }, 110), row("program", "Networking & close", "11:50", 40, {}, 170)] },
+  { id: "wedding-program", name: "Wedding reception", description: "A welcoming flow from arrivals to the final dance.", track: "program", rows: [row("program", "Doors open & welcome drinks", "17:00", 30, {}, 0), row("program", "Welcome & introductions", "17:30", 15, { personnel: "MC" }, 30), row("program", "Couple entrance", "17:45", 15, { clientInvolvement: "Couple" }, 45), row("program", "Dinner service", "18:00", 60, {}, 60), row("program", "Speeches & toasts", "19:00", 30, { personnel: "MC", clientInvolvement: "Family" }, 120), row("program", "First dance", "19:30", 15, { clientInvolvement: "Couple" }, 150), row("program", "Open dance floor", "19:45", 90, { personnel: "DJ" }, 165), row("program", "Closing & guest departure", "21:15", 15, {}, 255)] },
+  { id: "conference-program", name: "Conference & corporate event", description: "Registration, opening remarks, sessions and networking.", track: "program", rows: [row("program", "Guest registration", "09:00", 30, {}, 0), row("program", "Welcome & opening remarks", "09:30", 15, { personnel: "Host" }, 30), row("program", "Keynote session", "09:45", 45, { personnel: "Keynote speaker" }, 45), row("program", "Refreshment break", "10:30", 20, {}, 90), row("program", "Panel discussion", "10:50", 60, { personnel: "Moderator, panellists" }, 110), row("program", "Networking & close", "11:50", 40, {}, 170)] },
   { id: "vendor-setup", name: "Reception load-in & setup", description: "A day-before décor setup, followed by arrivals, checks and handover on event day.", track: "vendor", rows: [row("vendor", "Décor installation", "10:00", 360, { dayOffset: -1, vendorTeam: "Décor team", location: "Main hall", setupStatus: "tentative" }), row("vendor", "Furniture & rentals arrival", "08:00", 60, { vendorTeam: "Rentals team", location: "Loading bay", setupStatus: "tentative" }), row("vendor", "Sound & lighting setup", "10:00", 120, { vendorTeam: "Production team", location: "Stage", setupStatus: "tentative" }), row("vendor", "Catering load-in", "12:00", 90, { vendorTeam: "Catering team", location: "Kitchen", setupStatus: "tentative" }), row("vendor", "Sound check", "14:00", 60, { vendorTeam: "Production team", location: "Stage", setupStatus: "tentative" }), row("vendor", "Final venue walkthrough", "15:00", 30, { vendorTeam: "Planning team", visibility: "planner", setupStatus: "tentative" })] },
   { id: "vendor-corporate", name: "Corporate production setup", description: "A clear run-in for registration, staging, AV and catering teams.", track: "vendor", rows: [row("vendor", "AV & stage load-in", "06:00", 90, { vendorTeam: "Production team", setupStatus: "tentative" }), row("vendor", "Registration desk setup", "07:00", 45, { vendorTeam: "Registration team", setupStatus: "tentative" }), row("vendor", "Catering station setup", "07:30", 45, { vendorTeam: "Catering team", setupStatus: "tentative" }), row("vendor", "Microphone & presentation checks", "08:00", 30, { vendorTeam: "Production team", setupStatus: "tentative" })] },
   { id: "wedding-prep", name: "Wedding morning", description: "Preparation, dressing, portraits and a little breathing room before departure.", track: "ready", rows: [row("ready", "Hair & makeup begins", "08:00", 150, { personGroup: "Bride & bridal party", responsible: "Glam team", location: "Bridal suite" }), row("ready", "Groom preparation", "09:30", 60, { personGroup: "Groom & groomsmen", location: "Groom suite" }), row("ready", "Bridal party dressing", "10:30", 45, { personGroup: "Bridal party", location: "Bridal suite" }), row("ready", "Family photographs", "11:15", 45, { personGroup: "Family", responsible: "Photographer", visibility: "client" }), row("ready", "Couple portraits", "12:00", 45, { personGroup: "Couple", responsible: "Photographer", visibility: "client" }), row("ready", "Final touch-ups & departure", "12:45", 30, { personGroup: "Wedding party" })] },
@@ -20,15 +20,46 @@ function raw() { if (typeof window === "undefined") return "[]"; try { return wi
 function parse(value: string): AgendaTemplate[] { try { const data = JSON.parse(value); return Array.isArray(data) ? data.filter((entry) => entry && typeof entry.id === "string" && typeof entry.name === "string" && ["program", "vendor", "ready"].includes(entry.track) && Array.isArray(entry.rows) && entry.rows.every((item: AgendaTemplateRow) => item && typeof item.title === "string" && typeof item.time === "string" && item.fields && item.fields.track === entry.track)) : []; } catch { return []; } }
 function subscribe(callback: () => void) { window.addEventListener(changeEvent, callback); window.addEventListener("storage", callback); return () => { window.removeEventListener(changeEvent, callback); window.removeEventListener("storage", callback); }; }
 export function useAgendaTemplates() { const value = useSyncExternalStore(subscribe, raw, () => "[]"); return useMemo(() => [...starterAgendaTemplates, ...parse(value)], [value]); }
-export function applyAgendaTemplate(event: PlannerEvent, template: AgendaTemplate, at: string, makeId = () => crypto.randomUUID()) {
-  if (!template.rows.length) throw new Error("This template has no activities.");
-  let next = event;
-  for (const entry of template.rows) {
-    const minute = entry.anchorOffset !== undefined ? Math.max(0, timeMinutes(event.startTime) >= 0 ? timeMinutes(event.startTime) : 17 * 60) + entry.anchorOffset : timeMinutes(entry.time);
-    const offset = (entry.fields.dayOffset || 0) + Math.floor(minute / 1440);
-    const date = shiftAgendaDate(event.date, offset), time = `${String(Math.floor(minute % 1440 / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
-    const item: AgendaActivity = { id: makeId(), title: entry.title, time, agenda: { ...entry.fields, track: template.track, dayOffset: offset, date } };
-    next = saveAgendaActivity(next, item, at);
+export type AgendaTemplateTiming = "match" | "template" | "custom";
+export type AgendaTemplateOptions = { timing: AgendaTemplateTiming; customTime?: string; timeEdit?: AgendaTimeEdit; replace?: boolean };
+
+export function previewAgendaTemplate(event: PlannerEvent, template: AgendaTemplate, options: AgendaTemplateOptions) {
+  const existing = eventAgenda(event).filter((item) => item.agenda.track === template.track);
+  const original: AgendaActivity[] = template.rows.map((entry, index) => ({
+    id: String(index), title: entry.title, time: entry.time,
+    agenda: { ...entry.fields, track: template.track, date: shiftAgendaDate(event.date, entry.fields.dayOffset ?? 0) },
+  }));
+  original.sort((a, b) => agendaStartMinute(a) - agendaStartMinute(b));
+  const window = agendaWindow(original);
+  const empty = { activities: [], overlaps: [], existingCount: existing.length };
+  if (!window || original.some((item) => !Number.isFinite(agendaStartMinute(item)))) return empty;
+
+  const eventTime = timeMinutes(event.startTime || "");
+  const offset = options.timing === "custom"
+    ? agendaTimeEditOffset(window, options.timeEdit ?? { edge: "start", time: options.customTime || "" })
+    : options.timing === "match" && eventTime >= 0 ? eventTime - timeMinutes(original[0].time) : 0;
+  if (!Number.isFinite(offset)) return empty;
+
+  const activities = original.map((item) => {
+    const { date, time } = agendaDateTimeAt(agendaStartMinute(item) + offset);
+    return { ...item, time, agenda: { ...item.agenda, date, dayOffset: agendaDateOffset(date, event.date) } };
+  });
+  const overlaps = options.replace ? [] : activities.filter((item) => existing.some((other) => agendaTimesOverlap(item, other)));
+  return { activities, overlaps, existingCount: existing.length };
+}
+
+export function applyAgendaTemplate(event: PlannerEvent, template: AgendaTemplate, at: string, makeId = () => crypto.randomUUID(), options: AgendaTemplateOptions = { timing: "match" }) {
+  const { activities } = previewAgendaTemplate(event, template, options);
+  if (!activities.length) throw new Error("Choose a template with valid activity times and enter a start or end time.");
+  let next = options.replace
+    ? { ...event, sections: { ...event.sections, agenda: event.sections.agenda.filter((item) => (item.agenda?.track ?? "program") !== template.track) } }
+    : event;
+  const usedIds = new Set(event.sections.agenda.map((item) => item.id));
+  for (const activity of activities) {
+    const id = makeId();
+    if (usedIds.has(id)) throw new Error("The template couldn’t be loaded. Please try again.");
+    usedIds.add(id);
+    next = saveAgendaActivity(next, { ...activity, id }, at);
   }
   return next;
 }

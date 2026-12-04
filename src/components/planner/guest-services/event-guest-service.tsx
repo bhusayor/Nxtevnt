@@ -1,39 +1,148 @@
 "use client";
+
 import { useState } from "react";
 import Link from "next/link";
-import { Copy, Eye, Plus, ShieldCheck, UsersRound } from "@/components/ui/icons";
+import { Copy, Eye, Plus, UsersRound } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
 import { formatBudgetMoney } from "@/lib/planner-budget";
-import { getPlannerEventById, updatePlannerEvent, type PlannerEvent } from "@/lib/planner-events";
-import { eventGuestServices, serviceNames, servicePaid, serviceStatuses, serviceSummary, type GuestServiceKind, type GuestServiceOption, type ServiceActor } from "@/lib/guest-services";
+import { formatShortEventDate, getPlannerEventById, updatePlannerEvent, type PlannerEvent } from "@/lib/planner-events";
+import { getAreaAccess } from "@/lib/event-access";
+import { guestServicePath, publicServiceOptionOpen, serviceNames, servicePaid, serviceStatuses, serviceStatusLabel, serviceSummary, type GuestServiceKind, type GuestServiceOption, type ServiceActor } from "@/lib/guest-services";
 import { cn } from "@/lib/utils/cn";
-import { PlannerClientService } from "./planner-client-service";
+import { AreaAccessCard, InviteAreaPartner } from "../event-access/area-access";
+import { PeopleOnEvent } from "../event-access/people-on-event";
 import { ServiceOptionDialog } from "./service-option-dialog";
 import { ServiceRequestDialog } from "./service-request-dialog";
 import { ServiceRequestDetails } from "./service-request-details";
 import { ServiceOptionCard } from "./service-option-card";
-import { ConciergePartner, ServiceMetric, ServiceMoney, ServiceStatus, serviceIcons, serviceTones } from "./service-ui";
-export function EventGuestService({event,kind,actor="planner"}: {event:PlannerEvent;kind:GuestServiceKind;actor?:ServiceActor}) {
-  // Planner creation is intentionally parked. Keep add/edit forms mounted only from Client Hub.
-  if (actor !== "client") return <PlannerClientService key={`${event.id}-${kind}`} event={event} kind={kind} />;
-  return <ClientGuestServiceManager key={`${event.id}-${kind}`} event={event} kind={kind} actor="client" />;
+import { ConciergePartner } from "./concierge-partner";
+import { ServiceDialog, ServiceMetric, ServiceMoney, ServiceStatus, serviceIcons, serviceTones } from "./service-ui";
+
+export function EventGuestService({ event, kind, actor = "planner", onInvite }: {
+  event: PlannerEvent; kind: GuestServiceKind; actor?: ServiceActor; onInvite?: () => void;
+}) {
+  const level = getAreaAccess(event, actor, kind);
+  if (level === "none") return null;
+  return <ClientGuestServiceManager key={`${event.id}:${kind}:${actor}:${level}`} event={event} kind={kind} actor={actor} onInvite={onInvite} />;
 }
-export function ClientGuestServiceManager({event,kind,actor}: {event:PlannerEvent;kind:GuestServiceKind;actor:"client"}) {
-  const [tab,setTab]=useState<"options"|"requests">("options"),[editing,setEditing]=useState<GuestServiceOption|null|undefined>(undefined),[requesting,setRequesting]=useState<string|null>(null),[detail,setDetail]=useState<string|null>(null),[status,setStatus]=useState("all"),[notice,setNotice]=useState(""),[error,setError]=useState("");
-  const data=eventGuestServices(event), options=data.options.filter(option=>option.kind===kind), requests=data.requests.filter(request=>request.kind===kind), summary=serviceSummary([event],kind), Icon=serviceIcons[kind];
-  const requestedOption=options.find(option=>option.id===requesting), request=data.requests.find(request=>request.id===detail), disabled=Boolean(event.cancelledAt);
-  function save(recipe:(event:PlannerEvent)=>PlannerEvent) {try {if(!getPlannerEventById(event.id))throw Error("This event is no longer available.");updatePlannerEvent(event.id,recipe);setError("");return true;}catch(problem){setError(problem instanceof Error?problem.message:"Could not save this change.");return false;}}
-  async function copyLink() {try {await navigator.clipboard.writeText(`${window.location.origin}/guest-services/${event.id}/${kind}`);setNotice("Guest service link copied.");}catch{setError("Could not copy the link. Use Open guest page to copy its address.");}}
-  const requestLabel=kind==="aso-ebi"?"Orders":"Requests";
-  return <div className="space-y-5"><header className="flex flex-wrap items-start justify-between gap-4"><div className="flex items-start gap-3"><span className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl",serviceTones[kind])}><Icon className="size-5"/></span><div><p className="text-[10px] font-semibold uppercase tracking-[.13em] text-[#a18450]">Guest services</p><h2 className="mt-1 text-2xl font-semibold tracking-tight">{serviceNames[kind]}</h2><p className="mt-1 text-sm text-text-secondary">{kind==="aso-ebi"?"Fabrics, outfits and the people wearing them.":kind==="accommodation"?"A comfortable stay, with clear room requests and allocations.":"Help guests prepare for the journey and a smooth arrival."}</p></div></div><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" leadingIcon={<Copy className="size-3.5"/>} onClick={()=>void copyLink()}>Copy guest link</Button><Link target="_blank" href={`/guest-services/${event.id}/${kind}`} className="inline-flex min-h-8 items-center gap-2 rounded-lg border border-border-default bg-white px-3 text-xs font-semibold text-text-primary"><Eye className="size-3.5"/>Open guest page</Link><Button size="sm" disabled={disabled} leadingIcon={<Plus className="size-3.5"/>} onClick={()=>setEditing(null)}>Add option</Button></div></header>
-    <div className="flex items-start gap-3 rounded-xl border border-[#dce7df] bg-[#f3f8f4] px-4 py-3 text-xs leading-5 text-text-secondary"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-brand-primary"/><p><strong className="text-brand-primary">{actor==="client"?"You own these arrangements.":`Client owned · ${event.clientName||"the host"}`}</strong> {actor==="client"?"Your planner can view the details you share from the event.":"You’re helping manage the same options and requests the host sees in Client Hub."}</p></div>
-    {kind==="visa-travel"&&<p className="rounded-xl border border-[#e2dced] bg-[#f8f5fd] px-4 py-3 text-sm leading-6 text-[#6e5b84]">NXTEVNT never stores passports or identity documents. Keep requests to contact details and the help guests need.</p>}
-    {(notice||error)&&<p role={error?"alert":"status"} className={cn("rounded-lg px-4 py-3 text-sm",error?"bg-error-soft text-error":"bg-success-soft text-success")}>{error||notice}</p>}
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><ServiceMetric kind={kind} label={kind==="accommodation"?"Room requests":kind==="aso-ebi"?"Collected":"Requests"} value={kind==="aso-ebi"?<ServiceMoney amounts={summary.collected}/>:summary.total} detail={kind==="aso-ebi"?"Recorded payments received":`${summary.options.length} options · ${summary.requested} ${kind==="accommodation"?"rooms requested":"guests"}`}/><ServiceMetric kind={kind} label={kind==="visa-travel"?"Awaiting action":"Awaiting confirmation"} value={summary.awaiting} detail="Requests waiting for an update"/><ServiceMetric kind={kind} label={kind==="accommodation"?"Rooms held":kind==="aso-ebi"?"Orders":"Collected"} value={kind==="accommodation"?`${summary.held} / ${summary.requested}`:kind==="aso-ebi"?summary.total:<ServiceMoney amounts={summary.collected}/>} detail={kind==="accommodation"?"Held against rooms requested":kind==="aso-ebi"?`${summary.statuses.Confirmed||0} confirmed · ${summary.statuses.Collected||0} collected`:"Recorded payments received"}/><ServiceMetric kind={kind} label="Nearest cutoff" value={summary.cutoff||"—"} detail="Across options accepting requests"/></div>
-    <div className="flex flex-wrap items-center justify-between gap-3"><div className="inline-flex rounded-xl border border-border-subtle bg-white p-1" role="tablist" aria-label={`${serviceNames[kind]} views`}>{(["options","requests"] as const).map(value=><button type="button" key={value} role="tab" aria-selected={tab===value} onClick={()=>setTab(value)} className={cn("min-h-9 rounded-lg px-4 text-xs font-semibold",tab===value?"bg-[#e7f0e9] text-brand-primary":"text-text-secondary")}>{value==="options"?"Options":requestLabel} <span className="ml-1 opacity-60">{value==="options"?options.length:requests.length}</span></button>)}</div>{tab==="requests"&&<div className="w-60"><Select ariaLabel="Filter service requests by status" value={status} onValueChange={setStatus} options={[{value:"all",label:"All statuses"},...serviceStatuses[kind].map(value=>({value,label:value}))]}/></div>}</div>
-    {tab==="options"?<>{options.length?<div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">{options.map(option=><ServiceOptionCard key={option.id} event={event} option={option} onEdit={()=>setEditing(option)} onRequest={()=>setRequesting(option.id)}/>)}</div>:<div className="rounded-2xl border border-dashed border-[#ccdcd0] bg-white px-6 py-12 text-center"><Icon className="mx-auto size-9 text-[#a3b4a7]"/><h3 className="mt-4 text-lg font-semibold">Start with one thoughtful option.</h3><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-text-secondary">{kind==="accommodation"?"Add a hotel, room types and rates. Publish an allocation or let guests check availability directly with the hotel.":kind==="aso-ebi"?"Add a fabric or outfit with a price and quantity, or link guests to an external ordering service.":"Share entry guidance, visa help or airport transfers. Guest requests come back here for the host to manage."}</p><Button className="mt-5" size="sm" disabled={disabled} onClick={()=>setEditing(null)}>Add first option</Button></div>}{kind==="aso-ebi"&&<div className="rounded-xl border border-dashed border-[#e3d6bb] bg-[#fffaf1] px-5 py-4"><p className="text-xs font-semibold text-[#977643]">Logistics partner · Coming soon</p><p className="mt-1 text-xs leading-5 text-text-secondary">A partner to help handle aso ebi fulfilment and delivery.</p></div>}</>:<div className="overflow-x-auto rounded-2xl border border-border-subtle bg-white"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-[#f4f8f5] text-xs text-text-secondary"><tr>{["Guest","Option / quantity","Status",kind==="accommodation"?"Stay dates":"Collected / value","Received",""].map((label,index)=><th key={index} className="px-5 py-3 font-medium">{label}</th>)}</tr></thead><tbody className="divide-y divide-border-subtle">{requests.filter(request=>status==="all"||request.status===status).map(request=><tr key={request.id} className="hover:bg-[#fcfdfb]"><th className="px-5 py-4 font-semibold"><button type="button" onClick={()=>setDetail(request.id)} className="text-left hover:text-brand-primary hover:underline">{request.name}</button><span className="mt-1 block text-xs font-normal text-text-tertiary">{request.email||request.phone}</span></th><td className="px-5 py-4 text-xs">{request.optionTitle}<span className="mt-1 block text-text-tertiary">{request.quantity} {request.roomTypeName||"requested"}</span></td><td className="px-5 py-4"><ServiceStatus status={request.status}/></td><td className="px-5 py-4 text-xs tabular-nums">{kind==="accommodation"?[request.arrival,request.departure].filter(Boolean).join(" → ")||"Not provided":`${formatBudgetMoney(servicePaid(request),request.currency)} / ${formatBudgetMoney(request.unitPrice*request.quantity,request.currency)}`}</td><td className="whitespace-nowrap px-5 py-4 text-xs text-text-secondary">{new Date(request.receivedAt).toLocaleDateString("en-GB")}</td><td className="px-5 py-4"><Button size="sm" variant="outline" onClick={()=>setDetail(request.id)}>Review</Button></td></tr>)}</tbody></table>{!requests.some(request=>status==="all"||request.status===status)&&<div className="px-6 py-12 text-center"><UsersRound className="mx-auto size-7 text-text-tertiary"/><p className="mt-3 text-sm font-semibold">{requests.length?"No requests match this status":"Guest requests will arrive here."}</p><p className="mt-1 text-xs text-text-secondary">Publish an option and share its guest link.</p></div>}</div>}
-    {kind!=="aso-ebi"&&<ConciergePartner/>}
-    {editing!==undefined&&<ServiceOptionDialog key={editing?.id||"new"} event={event} kind={kind} actor={actor} initial={editing||undefined} save={save} onClose={()=>setEditing(undefined)}/>}{requestedOption&&<ServiceRequestDialog event={event} option={requestedOption} actor={actor} save={save} onSaved={()=>setTab("requests")} onClose={()=>setRequesting(null)}/>}{request&&<ServiceRequestDetails event={event} request={request} actor={actor} save={save} onClose={()=>setDetail(null)}/>}
+
+export function ClientGuestServiceManager({ event, kind, actor, onInvite }: {
+  event: PlannerEvent; kind: GuestServiceKind; actor: ServiceActor; onInvite?: () => void;
+}) {
+  const [tab, setTab] = useState<"options" | "requests">("options");
+  const [editing, setEditing] = useState<GuestServiceOption | null | undefined>();
+  const [viewing, setViewing] = useState<string>();
+  const [requesting, setRequesting] = useState<string>();
+  const [detail, setDetail] = useState<string>();
+  const [status, setStatus] = useState("all");
+  const [search, setSearch] = useState("");
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [inviting, setInviting] = useState(false);
+  const summary = serviceSummary([event], kind);
+  const { options, requests } = summary;
+  const Icon = serviceIcons[kind];
+  const editingOption = options.find(option => option.id === viewing);
+  const requestedOption = options.find(option => option.id === requesting);
+  const request = requests.find(item => item.id === detail);
+  const visibleRequests = requests.filter(item => (status === "all" || item.status === status) &&
+    `${item.name} ${item.optionTitle}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const canEdit = getAreaAccess(event, actor, kind) === "full" && !event.cancelledAt;
+  const requestLabel = kind === "aso-ebi" ? "Orders" : kind === "accommodation" ? "Room requests" : "Requests";
+  const guestLink = guestServicePath(event.id, kind);
+  const publicOptions = event.cancelledAt ? [] : options.filter(option => publicServiceOptionOpen(option));
+  const hasPublicOptions = publicOptions.length > 0;
+  const roomRequestsOpen = kind === "accommodation" && publicOptions.some(option => option.mode === "managed");
+  function save(recipe: (event: PlannerEvent) => PlannerEvent) {
+    try {
+      if (!getPlannerEventById(event.id)) throw Error("This event is no longer available.");
+      updatePlannerEvent(event.id, recipe);
+      setError("");
+      return true;
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "Couldn’t save this change.");
+      return false;
+    }
+  }
+
+  async function copyLink() {
+    try { await navigator.clipboard.writeText(new URL(guestLink, window.location.origin).href); setNotice("Guest link copied."); }
+    catch { setError("Open the guest page to copy the link."); }
+  }
+
+  const guestActions = hasPublicOptions && <div className="flex flex-wrap gap-2">
+    <Button size="sm" variant="outline" leadingIcon={<Copy className="size-4" />} onClick={() => void copyLink()}>Copy guest link</Button>
+    <Link href={guestLink} target="_blank" className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border-default bg-white px-3 text-xs font-semibold"><Eye className="size-4" />Open guest page</Link>
+  </div>;
+
+  return <div className="space-y-5">
+    <header className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex items-start gap-3">
+        <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", serviceTones[kind])}><Icon className="size-5" /></span>
+        <div><h2 className="text-2xl font-semibold tracking-tight">{serviceNames[kind]}</h2><p className="mt-1 text-sm text-text-secondary">{kind === "accommodation" ? "Hotels, room allocations and guest requests." : kind === "aso-ebi" ? "Fabric options, orders and collection." : "Travel options and requests for help."}</p></div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {!roomRequestsOpen && guestActions}
+        {canEdit && <Button size="sm" leadingIcon={<Plus className="size-4" />} onClick={() => setEditing(null)}>Add option</Button>}
+      </div>
+    </header>
+    <AreaAccessCard event={event} area={kind} actor={actor} />
+    {roomRequestsOpen && <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#dce7df] bg-white px-4 py-3">
+      <div><h3 className="text-sm font-semibold">Room requests are open</h3><p className="mt-1 text-xs text-text-secondary">Guests can request rooms on the guest website. Their requests appear here.</p></div>
+      {guestActions}
+    </section>}
+    {kind === "visa-travel" && <p className="rounded-xl border border-[#e2dced] bg-[#f8f5fd] px-4 py-3 text-sm text-[#6e5b84]">NXTEVNT never stores passports or identity documents.</p>}
+    {(notice || error) && <p role={error ? "alert" : "status"} className={cn("rounded-lg px-4 py-3 text-sm", error ? "bg-error-soft text-error" : "bg-success-soft text-success")}>{error || notice}</p>}
+    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <ServiceMetric kind={kind} label={requestLabel} value={summary.total} detail={kind === "accommodation" ? `${summary.statuses.Confirmed || 0} confirmed · ${summary.awaiting} booked · ${summary.statuses.Requested || 0} requested` : `${options.length} options`} />
+      <ServiceMetric kind={kind} label={kind === "visa-travel" ? "Awaiting action" : "Awaiting confirmation"} value={summary.awaiting} />
+      <ServiceMetric kind={kind} label={kind === "accommodation" ? "Rooms held" : "Collected"} value={kind === "accommodation" ? summary.held : <ServiceMoney amounts={summary.collected} />} detail={kind === "accommodation" ? summary.allocated === undefined ? `${summary.requested} rooms requested` : `Of ${summary.allocated} allocated rooms` : undefined} />
+      <ServiceMetric kind={kind} label="Nearest cutoff" value={summary.cutoff ? formatShortEventDate(summary.cutoff) : "—"} />
+    </div>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div role="tablist" aria-label={`${serviceNames[kind]} views`} className="inline-flex rounded-xl border border-border-subtle bg-white p-1">
+        {(["options", "requests"] as const).map(value => <button type="button" key={value} role="tab" aria-selected={tab === value} onClick={() => setTab(value)} className={cn("min-h-9 rounded-lg px-3 text-sm font-medium", tab === value ? "bg-[#e7f0e9] text-brand-primary" : "text-text-secondary")}>
+          {value === "options" ? "Options" : requestLabel}<span className="ml-1.5 text-xs tabular-nums opacity-70">{value === "options" ? options.length : requests.length}</span>
+        </button>)}
+      </div>
+      {tab === "requests" && <div className="flex flex-wrap items-center gap-2">
+        <div className="w-44"><Input aria-label="Search requests" placeholder="Find a guest or option" value={search} onChange={e => setSearch(e.target.value)} className="min-w-0" /></div>
+        <div className="w-36"><Select ariaLabel="Filter requests by status" value={status} onValueChange={setStatus} options={[{ value: "all", label: "All statuses" }, ...serviceStatuses[kind].map(value => ({ value, label: serviceStatusLabel(value) }))]} /></div>
+        {canEdit && <Button size="sm" disabled={!options.length} leadingIcon={<Plus className="size-4" />} onClick={() => setRequesting(options[0]?.id)}>{kind === "aso-ebi" ? "Add order" : "Add request"}</Button>}
+      </div>}
+    </div>
+    {tab === "options" ? options.length > 0 ? <div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {options.map(option => <ServiceOptionCard key={option.id} event={event} option={option} workspace
+        onEdit={canEdit ? () => setEditing(option) : undefined} onRequest={canEdit ? () => setRequesting(option.id) : undefined}
+        onView={!canEdit ? () => setViewing(option.id) : undefined} />)}
+    </div> : <section className="rounded-2xl border border-dashed border-border-default bg-white p-8 text-center">
+      <Icon className="mx-auto size-7 text-brand-primary" /><h3 className="mt-3 font-semibold">No options yet</h3>
+      <p className="mx-auto mt-1 max-w-sm text-sm text-text-secondary">{canEdit ? "Add the first option to start tracking guest requests." : "Options and requests will appear here once they’re added to the event."}</p>
+      {canEdit && <Button className="mt-4" size="sm" onClick={() => setEditing(null)}>Add first option</Button>}
+    </section> : <div className="overflow-hidden rounded-2xl border border-border-subtle bg-white">
+      {visibleRequests.length > 0 ? <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm">
+        <thead className="bg-[#f4f8f5] text-xs text-text-secondary"><tr>{["Guest", "Option", kind === "accommodation" ? "Stay" : "Collected / value", "Status", "Proof", ""].map((label, index) => <th key={index} scope="col" className="px-4 py-3 font-medium">{label}</th>)}</tr></thead>
+        <tbody className="divide-y divide-border-subtle">{visibleRequests.map(item => <tr key={item.id} className="hover:bg-[#fbfcfb]">
+          <th scope="row" className="px-4 py-3"><button type="button" onClick={() => setDetail(item.id)} className="text-left font-semibold hover:underline">{item.name}</button>
+            <span className="mt-0.5 block text-xs font-normal text-text-tertiary">{item.source || "Guest website"}</span></th>
+          <td className="px-4 py-3">{item.optionTitle}<span className="block text-xs text-text-secondary">{item.quantity} {item.roomTypeName || (kind === "accommodation" ? "rooms" : "requested")}</span></td>
+          <td className="px-4 py-3 text-xs">{kind === "accommodation" ? [item.arrival, item.departure].filter(Boolean).map(date => formatShortEventDate(date)).join(" to ") || "—" : `${formatBudgetMoney(servicePaid(item), item.currency)} / ${formatBudgetMoney(item.quantity * item.unitPrice, item.currency)}`}</td>
+          <td className="px-4 py-3"><ServiceStatus status={item.status} /></td>
+          <td className="px-4 py-3 text-xs">{item.proof ? "Attached" : "—"}</td>
+          <td className="px-4 py-3 text-right"><Button size="sm" variant="outline" onClick={() => setDetail(item.id)}>{canEdit ? "Review" : "View details"}</Button></td>
+        </tr>)}</tbody>
+      </table></div> : <div className="p-8 text-center"><UsersRound className="mx-auto size-7 text-text-tertiary" /><p className="mt-3 text-sm font-semibold">{requests.length ? "No requests match these filters" : kind === "aso-ebi" ? "No orders yet" : "No requests yet"}</p>
+        <p className="mt-1 text-xs text-text-secondary">{!requests.length && canEdit ? options.length ? "Log an offline request here or share a published option with guests." : "Add an option before logging requests." : ""}</p>
+      </div>}
+    </div>}
+    {kind !== "aso-ebi" && <ConciergePartner />}
+    <InviteAreaPartner onInvite={event.cancelledAt ? undefined : actor === "client" ? () => setInviting(true) : onInvite} />
+    {inviting && <PeopleOnEvent event={event} actor="client" initialArea={kind} onClose={() => setInviting(false)} />}
+    {canEdit && editing !== undefined && <ServiceOptionDialog key={editing?.id || "new"} event={event} kind={kind} actor={actor} initial={editing ?? undefined} save={save} onClose={() => setEditing(undefined)} />}
+    {canEdit && requestedOption && <ServiceRequestDialog event={event} option={requestedOption} options={options} actor={actor} save={save} onSaved={() => { setTab("requests"); setSearch(""); setStatus("all"); }} onClose={() => setRequesting(undefined)} />}
+    {request && <ServiceRequestDetails key={request.id} event={event} request={request} actor={actor} save={save} readOnly={!canEdit} onClose={() => setDetail(undefined)} />}
+    {editingOption && <ServiceDialog title="Option details" onClose={() => setViewing(undefined)}><ServiceOptionCard event={event} option={editingOption} workspace /></ServiceDialog>}
   </div>;
 }

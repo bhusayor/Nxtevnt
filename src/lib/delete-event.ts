@@ -12,7 +12,7 @@ export async function deleteEventWithContents(event: PlannerEvent, budgetItems: 
     ...item.attachments.map(attachment => attachment.id),
     ...(item.payments ?? []).flatMap(payment => payment.receipt ? [payment.receipt.id] : []),
   ]);
-  await deleteBudgetAttachments(attachments);
+  await deleteBudgetAttachments([...attachments, ...(current.guestServices?.requests ?? []).flatMap(request => request.proof ? [request.proof.id] : [])]);
   deleteBudgetForEvent(event.id);
   deletePlannerEvent(event.id);
   await deleteBudgetAttachments((event.fileEntries ?? []).map(file => file.storageId)).catch(() => undefined);
