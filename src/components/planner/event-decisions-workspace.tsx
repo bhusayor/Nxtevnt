@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Clock3, Copy, Pencil, Pin, Plus, ReceiptText, UsersRound } from "@/components/ui/icons";
+import { BriefcaseBusiness, CalendarClock, CircleDollarSign, ClipboardCheck, Clock3, Copy, ImageIcon, Info, List, Pencil, Pin, Plus, ReceiptText, SlidersHorizontal, UserRound, UsersRound, type PhosphorIcon } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { SearchInput } from "@/components/ui/search-input";
 import { Select } from "@/components/ui/select";
+import { OverviewMetricCard } from "@/components/planner/overview-metric-card";
 import { MoodboardImage } from "./moodboard-image";
 import { ChangeDecisionDialog } from "./change-decision-dialog";
 import { EventDecisionDetails } from "./event-decision-details";
-import { MAX_PINNED_DECISIONS, acceptEventDecisionChange, currentEventDecisions, decisionAttachment, decisionCategories, decisionFacts, decisionIsSuperseded, eventDecisionState, pinEventDecision, respondToEventDecision } from "@/lib/event-decisions";
+import { MAX_PINNED_DECISIONS, acceptEventDecisionChange, currentEventDecisions, decisionAttachment, decisionCategories, decisionCategoryLabel, decisionFacts, decisionIsSuperseded, eventDecisionState, pinEventDecision, respondToEventDecision } from "@/lib/event-decisions";
 import { decisionDemo } from "@/lib/decision-demo";
 import { updatePlannerEvent, type EventItem, type PlannerEvent } from "@/lib/planner-events";
 import { usePlannerTeam } from "@/lib/planner-team";
@@ -17,6 +18,16 @@ import { cn } from "@/lib/utils/cn";
 
 const labels = { "pending-planner": "Pending planner", confirmed: "Confirmed", "pending-client": "Pending client", "needs-discussion": "Needs discussion", discussing: "Discussing", changed: "Changed", "not-going-ahead": "Not going ahead" };
 const categoryColors = ["bg-[#b68a27]", "bg-[#df920b]", "bg-[#5c7cbd]", "bg-[#b25179]", "bg-[#b49539]", "bg-[#89909e]"];
+const categoryFilters = ["All", ...decisionCategories] as const;
+const categoryIcons = {
+  All: List,
+  Budget: CircleDollarSign,
+  Design: ImageIcon,
+  Vendors: BriefcaseBusiness,
+  Guests: UsersRound,
+  "Venue & dates": Info,
+  Programme: CalendarClock,
+} satisfies Record<(typeof categoryFilters)[number], PhosphorIcon>;
 const emptyDecision: EventItem = { id: "new-decision", title: "", decisionCategory: "Budget" };
 function date(value?: string) { return value ? new Date(value.length === 10 ? value + "T12:00:00Z" : value).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos" }) : "Date not recorded"; }
 
@@ -25,7 +36,7 @@ export function EventDecisionsWorkspace({ event, demoOnly = false }: { event: Pl
   const [demo, setDemo] = useState(demoOnly);
   const [examples, setExamples] = useState(() => decisionDemo(event));
   const source = demo ? examples : event, decisions = currentEventDecisions(source);
-  const [category, setCategory] = useState("All"), [state, setState] = useState("all"), [query, setQuery] = useState("");
+  const [category, setCategory] = useState<(typeof categoryFilters)[number]>("All"), [state, setState] = useState("all"), [query, setQuery] = useState("");
   const [recording, setRecording] = useState(false), [opened, setOpened] = useState<{ id: string; change?: boolean } | null>(null), [notice, setNotice] = useState("");
   const [page, setPage] = useState(1);
   useEffect(() => {
@@ -36,6 +47,11 @@ export function EventDecisionsWorkspace({ event, demoOnly = false }: { event: Pl
   }, [event.id]);
   const pendingClient = decisions.filter(item => eventDecisionState(item) === "pending-client").length;
   const pendingPlanner = decisions.filter(item => eventDecisionState(item) === "pending-planner").length;
+  const metrics = [
+    { label: "Total decisions", value: source.sections.decisions.length, filter: "all", icon: ClipboardCheck, tone: "sage" },
+    { label: "Pending with client", value: pendingClient, filter: "pending-client", icon: UserRound, tone: "amber" },
+    { label: "Pending with planner", value: pendingPlanner, filter: "pending-planner", icon: SlidersHorizontal, tone: "blue" },
+  ] as const;
   const pins = (source.pinnedDecisionIds || []).filter(id => decisions.some(item => item.id === id));
   const showingPendingRequests = state === "pending-planner" && category === "All" && !query.trim();
   function status(item: EventItem) {
@@ -75,7 +91,7 @@ export function EventDecisionsWorkspace({ event, demoOnly = false }: { event: Pl
     const timestamp = record && record.decidedOn !== record.recordedAt.slice(0, 10) && record.decidedBy === "on-behalf"
       ? "decided " + date(record.decidedOn) + " · recorded " + date(record.recordedAt) : date(facts.when);
     return <article key={decision.id} id={"decision-" + encodeURIComponent(decision.id)} data-decision-row={decision.id} className={cn("grid min-w-0 grid-cols-[14px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-t border-border-subtle px-4 py-3 sm:grid-cols-[14px_minmax(0,1fr)_38px_124px_78px_32px] sm:px-5", state === "pending-planner" ? "bg-[#fffcf5]" : state === "changed" ? "bg-[#fafbfc]" : "bg-white")}>
-      <span className="flex items-center justify-center self-start pt-1.5">{isPinned ? <Pin className="size-3.5 text-[#bd943d]" weight="fill" aria-label="Pinned" /> : <span className={cn("size-1.5 rounded-full", categoryColors[categoryIndex] || "bg-text-tertiary")} title={decision.decisionCategory} />}</span>
+      <span className="flex items-center justify-center self-start pt-1.5">{isPinned ? <Pin className="size-3.5 text-[#bd943d]" weight="fill" aria-label="Pinned" /> : <span className={cn("size-1.5 rounded-full", categoryColors[categoryIndex] || "bg-text-tertiary")} title={decisionCategoryLabel(decision.decisionCategory)} />}</span>
       <div className="min-w-0">
         {previous && state === "pending-planner" && <p className="mb-1 text-[11px] leading-4 text-text-tertiary">{record?.name || source.clientName || "Client"} asked to change: <del>{previous.title}</del></p>}
         <button type="button" onClick={() => setOpened({ id: decision.id })} className={cn("block text-left text-sm font-medium leading-5 hover:text-brand-primary", state === "changed" && "text-text-tertiary line-through")}>{decision.title}</button>
@@ -111,8 +127,21 @@ export function EventDecisionsWorkspace({ event, demoOnly = false }: { event: Pl
       <p>Try pinning a decision, logging a reminder or accepting a change. Your changes stay in this preview.</p>
       <button type="button" onClick={() => { setExamples(decisionDemo(event)); setNotice(""); }} className="min-h-7 font-semibold underline">Reset examples</button>
     </div>}
-    <div className="grid grid-cols-3 divide-x divide-border-subtle overflow-hidden rounded-xl border border-border-subtle bg-white">{[{ label: "Total decisions", count: source.sections.decisions.length, value: "all" }, { label: "Pending with client", count: pendingClient, value: "pending-client" }, { label: "Pending with planner", count: pendingPlanner, value: "pending-planner" }].map(item => <button key={item.label} type="button" aria-pressed={state === item.value} onClick={() => { setState(item.value); setPage(1); }} className={cn("px-3 py-4 text-left sm:px-5", state === item.value && "bg-[#f7faf5]")}><span className="block text-[11px] leading-4 text-text-tertiary sm:text-xs">{item.label}</span><span className="mt-1.5 block text-xl font-semibold tabular-nums">{item.count}</span></button>)}</div>
-    <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex flex-wrap gap-1.5">{["All", ...decisionCategories].map((value, index) => <button key={value} type="button" aria-pressed={category === value} onClick={() => { setCategory(value); setPage(1); }} className={cn("inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 text-xs", category === value ? "bg-text-primary font-semibold text-white" : "text-text-secondary hover:bg-white")}>{index > 0 && <span className={cn("size-1.5 rounded-full", categoryColors[index - 1])} />}{value}</button>)}</div><div className="flex w-full flex-wrap gap-2 sm:w-auto"><div className="w-52 shrink-0"><Select ariaLabel="Filter decisions by state" className="whitespace-nowrap" indicatorPosition="start" contentClassName="max-h-96" value={state} onValueChange={value => { setState(value); setPage(1); }} options={[{ value: "all", label: "Any state" }, ...Object.entries(labels).map(([value, label]) => ({ value, label }))]} /></div><div className="min-w-48 flex-1 sm:w-56"><SearchInput aria-label="Search decisions" placeholder="Search decisions" value={query} onChange={e => { setQuery(e.target.value); setPage(1); }} onClear={() => setQuery("")} /></div></div></div>
+    <section aria-label="Decision summary" className="grid grid-cols-3 gap-2 sm:gap-3">
+      {metrics.map(({ label, value, filter, icon, tone }) => <OverviewMetricCard key={filter} label={label} value={value} icon={icon} tone={tone} pressed={state === filter} onClick={() => { setState(filter); setPage(1); }}
+        compact readable animate={false} className="p-2.5 sm:p-4 [&>div:first-child]:w-full max-sm:[&>div:first-child]:min-h-[5.25rem] max-sm:[&>div:first-child]:flex-col-reverse max-sm:[&>div:first-child]:justify-end max-sm:[&>div:first-child>span:first-child]:text-xs" />)}
+    </section>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div role="group" aria-label="Decision categories" className="flex flex-wrap gap-1.5">
+        {categoryFilters.map(value => {
+          const Icon = categoryIcons[value];
+          return <button key={value} type="button" aria-pressed={category === value} onClick={() => { setCategory(value); setPage(1); }} className={cn("inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary", category === value ? "border-brand-primary bg-brand-primary font-semibold text-white" : "border-border-subtle bg-white text-text-secondary hover:bg-background-subtle")}>
+            <Icon className="size-3.5 shrink-0" aria-hidden="true" />{value === "All" ? value : decisionCategoryLabel(value)}
+          </button>;
+        })}
+      </div>
+      <div className="flex w-full flex-wrap gap-2 sm:w-auto"><div className="w-52 shrink-0"><Select ariaLabel="Filter decisions by state" className="whitespace-nowrap" indicatorPosition="start" contentClassName="max-h-96" value={state} onValueChange={value => { setState(value); setPage(1); }} options={[{ value: "all", label: "Any state" }, ...Object.entries(labels).map(([value, label]) => ({ value, label }))]} /></div><div className="min-w-48 flex-1 sm:w-56"><SearchInput aria-label="Search decisions" placeholder="Search decisions" value={query} onChange={e => { setQuery(e.target.value); setPage(1); }} onClear={() => setQuery("")} /></div></div>
+    </div>
     {pendingPlanner > 0 && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#eed8a4] bg-[#fff9eb] px-3 py-2 text-xs"><p><span className="mr-2 inline-block size-1.5 rounded-full bg-[#df9b29]" /><strong className="font-semibold">{pendingPlanner} pending {pendingPlanner === 1 ? "request" : "requests"} for you</strong><span className="ml-2 text-text-tertiary">— {source.clientName || "Your client"} is waiting for your confirmation</span></p><button type="button" aria-pressed={showingPendingRequests} onClick={() => { setState(showingPendingRequests ? "all" : "pending-planner"); setCategory("All"); setQuery(""); setPage(1); }} className="min-h-7 whitespace-nowrap underline underline-offset-2">{showingPendingRequests ? "Show all decisions" : "Show only these"}</button></div>}
     {notice && <p role="status" className="rounded-lg bg-[#edf5ed] px-3 py-2 text-xs text-brand-primary">{notice}</p>}
     <div className="overflow-hidden rounded-xl border border-border-subtle bg-white">

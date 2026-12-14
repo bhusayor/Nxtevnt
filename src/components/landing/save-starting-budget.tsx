@@ -35,7 +35,7 @@ export function SaveStartingBudget({ budget }: { budget: StartingBudget }) {
       <Dialog.Content className={`${landing.page} ${styles.budgetDialog}`}>
         <Dialog.Close asChild><button type="button" className={styles.budgetClose} aria-label="Close account options"><X aria-hidden="true" /></button></Dialog.Close>
         <Dialog.Title>Save your starting budget</Dialog.Title>
-        <Dialog.Description>Choose an account type. Your estimate will be in your workspace in this browser after signup.</Dialog.Description>
+        <Dialog.Description>Choose an account type to keep your estimate when you sign up.</Dialog.Description>
         <div className={styles.budgetPreview}>
           <strong>{formatCostRange(budget)}</strong>
           <span>{budget.level} · {budget.eventType} in {budget.city} · {budget.guests.toLocaleString("en-NG")} guests</span>

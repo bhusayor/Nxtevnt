@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, Check } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { useBrowserReady } from "@/lib/planner-events";
 import { useHasSavedPlannerProfile, usePlannerProfile } from "@/lib/planner-business";
+import { useBusinessViewer } from "@/lib/planner-business-workspace";
 import type { PlannerProfile } from "@/lib/planner-profile-types";
 import { readVerificationMemoryDraft, saveVerificationCheckpoint, useVerificationCheckpoint } from "@/lib/planner-verification";
 import { assertVerificationReady, createVerificationDraft, firstIncompleteVerificationStep, pendingVerificationChecks, verificationCheckpoint, verificationStepErrors, verificationSteps, type DocumentReceipt, type VerificationApplication, type VerificationCheckpoint, type VerificationDraft, type VerificationErrors } from "@/lib/verification-model";
@@ -24,15 +25,18 @@ const stepCopy = [
   { title: "Tell us how you plan", description: "Choose the route that fits you. We’ll only ask for the information that route needs." },
   { title: "Review your application", description: "Check your information and finish any pending checks before submitting." },
 ];
-export function VerificationWorkspace() {
+export function VerificationWorkspace({ fromSettings = false }: { fromSettings?: boolean }) {
   const ready = useBrowserReady(), profile = usePlannerProfile(), hasProfile = useHasSavedPlannerProfile(), checkpoint = useVerificationCheckpoint();
+  const viewer = useBusinessViewer();
   if (!ready) return <div className="mx-auto max-w-5xl rounded-2xl border border-border-subtle bg-white p-8 text-sm text-text-secondary" role="status">Loading your verification roadmap…</div>;
-  return <VerificationFlow profile={hasProfile ? profile : undefined} checkpoint={checkpoint} service={process.env.NODE_ENV === "development" ? verificationWalkthrough : verificationService} />;
+  if (viewer !== "owner") return <section className="mx-auto max-w-5xl rounded-2xl border border-border-subtle bg-white p-6"><h1 className="text-xl font-semibold">Planner verification</h1><p className="mt-2 text-sm text-text-secondary">Your business owner manages planner verification.</p></section>;
+  return <VerificationFlow fromSettings={fromSettings} profile={hasProfile ? profile : undefined} checkpoint={checkpoint} service={process.env.NODE_ENV === "development" ? verificationWalkthrough : verificationService} />;
 }
-export function VerificationFlow({ profile, checkpoint, service = verificationService }: { profile?: PlannerProfile; checkpoint: VerificationCheckpoint; service?: VerificationService }) {
+export function VerificationFlow({ profile, checkpoint, service = verificationService, fromSettings = false }: { profile?: PlannerProfile; checkpoint: VerificationCheckpoint; service?: VerificationService; fromSettings?: boolean }) {
   const router = useRouter(), heading = useRef<HTMLHeadingElement>(null), form = useRef<HTMLFormElement>(null), busyRef = useRef(false);
+  const returnHref = fromSettings ? "/planner/settings?tab=verification" : "/planner";
   const [draft, setDraft] = useState<VerificationDraft>(() => readVerificationMemoryDraft() || createVerificationDraft(profile, checkpoint));
-  const draftRef = useRef(draft); draftRef.current = draft;
+  const draftRef = useRef(draft);
   const [step, setStep] = useState(checkpoint.step), [errors, setErrors] = useState<VerificationErrors>({}), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false), [checkingIdentity, setCheckingIdentity] = useState(false), [application, setApplication] = useState<VerificationApplication | null>(null);
   const [identityOpen, setIdentityOpen] = useState(false);
@@ -89,14 +93,14 @@ export function VerificationFlow({ profile, checkpoint, service = verificationSe
   }
   return <div className="mx-auto max-w-5xl space-y-5 pb-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <Link href="/planner" className="inline-flex min-h-8 items-center gap-1.5 text-xs font-semibold text-brand-primary hover:underline"><ArrowLeft className="size-3.5" />Back to overview</Link>
+      <Link href={returnHref} className="inline-flex min-h-8 items-center gap-1.5 text-xs font-semibold text-brand-primary hover:underline"><ArrowLeft className="size-3.5" aria-hidden="true" />{fromSettings ? "Back to Settings" : "Back to overview"}</Link>
       {service.mode === "walkthrough" && <span className="rounded-full border border-[#e6decd] bg-[#fcf8ed] px-2.5 py-1.5 text-[0.625rem] text-[#8b754e]">Test mode · Nothing is sent</span>}
     </div>
     {!detailsOpen ? <>
       <VerificationDashboard draft={draft} errors={errors} update={update} service={service} application={application} onBusiness={() => go(Object.keys(verificationStepErrors(draft, 1)).length || pending.some((item) => item.step === 1) ? 1 : 2)} onReview={() => go(3)} onRetry={() => { if (application?.status !== "needs-info" && application?.status !== "declined") return; setPreviousApplication(application); setApplication(null); setStep(1); setDetailsOpen(true); setError(""); setErrors({}); }} />
       {application && <VerificationOutcome application={application} />}
       {error && <p role="alert" className="rounded-xl bg-error-soft p-3 text-xs text-error">{error}</p>}
-      {!application && <div className="flex flex-wrap items-center justify-between gap-3 px-1"><p className="max-w-xl text-[0.625rem] leading-5 text-text-tertiary">Your private fields and images stay in temporary memory. Saving progress keeps your step choices, not your documents or verification results.</p><button type="button" onClick={() => saveChoices(step, "/planner")} className="min-h-9 text-xs font-semibold text-brand-primary hover:underline">Save progress &amp; exit</button></div>}
+      {!application && <div className="flex flex-wrap items-center justify-between gap-3 px-1"><p className="max-w-xl text-[0.625rem] leading-5 text-text-tertiary">Your private fields and images stay in temporary memory. Saving progress keeps your step choices, not your documents or verification results.</p><button type="button" onClick={() => saveChoices(step, returnHref)} className="min-h-9 text-xs font-semibold text-brand-primary hover:underline">Save progress &amp; exit</button></div>}
     </> : <div className="mx-auto max-w-3xl space-y-4">
       <button type="button" disabled={submitting || checkingIdentity} onClick={() => { setDetailsOpen(false); setError(""); }} className="inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-brand-primary hover:underline disabled:opacity-40"><ArrowLeft className="size-3.5" />All verification checks</button>
       <div><h1 className="text-xl font-semibold tracking-tight">Business verification</h1><p className="mt-2 text-xs leading-6 text-text-secondary">Three short sections. Add your documents, then review everything before submitting.</p></div>
@@ -112,7 +116,7 @@ export function VerificationFlow({ profile, checkpoint, service = verificationSe
             {error && <p role="alert" className="mb-5 rounded-xl bg-error-soft px-3 py-2.5 text-xs leading-5 text-error">{error}</p>}
             {step === 1 ? <VerificationIdentityFields draft={draft} errors={errors} update={update} service={service} onUpload={upload} onIdentityCheck={() => { void startIdentity(); }} checkingIdentity={checkingIdentity} /> : step === 2 ? <VerificationBusinessFields draft={draft} errors={errors} update={update} service={service} onUpload={upload} profile={profile} onProfile={() => saveChoices(step, "/planner/profile")} /> : <VerificationReviewFields draft={draft} errors={errors} update={update} profile={profile} onEdit={go} />}
           </div>
-          <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle bg-[#fdfefb] px-5 py-4 sm:px-6"><div className="flex items-center gap-1">{step > 1 && <Button type="button" size="sm" variant="ghost" leadingIcon={<ArrowLeft className="size-3" />} onClick={() => go(step - 1)}>Back</Button>}<button type="button" onClick={() => saveChoices(step, "/planner")} className="min-h-9 px-2 text-xs font-semibold text-text-secondary hover:text-brand-primary">Save progress &amp; exit</button></div><Button type="submit" size="sm" disabled={submitting || step === 3 && pending.length > 0} loading={submitting} trailingIcon={step < 3 ? <ArrowRight className="size-3.5" /> : <Check className="size-3.5" />}>{step === 3 ? "Submit for verification" : `Continue to ${verificationSteps[step + 1].title.toLowerCase()}`}</Button></footer>
+          <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle bg-[#fdfefb] px-5 py-4 sm:px-6"><div className="flex items-center gap-1">{step > 1 && <Button type="button" size="sm" variant="ghost" leadingIcon={<ArrowLeft className="size-3" />} onClick={() => go(step - 1)}>Back</Button>}<button type="button" onClick={() => saveChoices(step, returnHref)} className="min-h-9 px-2 text-xs font-semibold text-text-secondary hover:text-brand-primary">Save progress &amp; exit</button></div><Button type="submit" size="sm" disabled={submitting || step === 3 && pending.length > 0} loading={submitting} trailingIcon={step < 3 ? <ArrowRight className="size-3.5" /> : <Check className="size-3.5" />}>{step === 3 ? "Submit for verification" : `Continue to ${verificationSteps[step + 1].title.toLowerCase()}`}</Button></footer>
         </fieldset>
       </form>
       <p className="px-1 text-[0.625rem] leading-5 text-text-tertiary">{step < 3 ? `Next up: ${verificationSteps[step].next}. ` : "Complete the pending checks above to submit your application. "}You can return to the other checks without starting over.</p>

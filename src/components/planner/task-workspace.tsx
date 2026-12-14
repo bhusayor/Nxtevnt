@@ -164,7 +164,7 @@ export function TaskWorkspace({ event, initialTaskId, initialAction, onActionCon
         if (entry.groupId) setCollapsedIds((current) => current.filter((id) => id !== entry.groupId));
       }
       setEditor(null); setPageError("");
-    } catch { setError("We couldn’t save this in your browser. Please try again."); }
+    } catch { setError("We couldn’t save this. Please try again."); }
   }
 
   function moveTask(taskId: string, nextStatus: TaskStatus) {

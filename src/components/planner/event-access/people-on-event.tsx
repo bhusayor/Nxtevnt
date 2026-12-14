@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Check, Copy, ShieldCheck, UsersRound } from "@/components/ui/icons";
 import {
-  accessLevelNames, accessValues, areaName, decideAreaAccess, editPartnerAccess, endPartnerAccess, eventAccess,
+  accessLevelNames, accessValues, areaName, controlRoomAreas, decideAreaAccess, editPartnerAccess, endPartnerAccess, eventAccess,
   eventAreaAvailable, getAreaAccess, guestAreas, inviteEventPartner, partnerAccessSummary, planningAreas, setPlannerAreaAccess, setStaffAccess,
   type AccessLevel, type AreaAccess, type EventArea, type EventPartner,
 } from "@/lib/event-access";
@@ -25,7 +25,7 @@ function PermissionPill({ value }: { value: AccessLevel }) {
 }
 
 export function PeopleOnEvent({ event, actor, initialArea, onClose }: {
-  event: PlannerEvent; actor: "planner" | "client"; initialArea?: EventArea; onClose?: () => void;
+  event: PlannerEvent; actor: "planner" | "client"; initialArea?: EventArea; onClose: () => void;
 }) {
   const [screen, setScreen] = useState<"people" | "invite">(initialArea ? "invite" : "people");
   const [view, setView] = useState<"people" | "matrix">("people");
@@ -106,12 +106,12 @@ export function PeopleOnEvent({ event, actor, initialArea, onClose }: {
         }}>{copied ? "Copied" : "Copy invite link"}</Button>
       </div>}>
       <input id="event-invitation-link" className="w-full rounded-lg border border-border-default p-3 text-sm" readOnly aria-label="Invite link" value={new URL(partnerPath(share), window.location.origin).href} />
-      <p className="mt-3 text-xs text-text-secondary">The client can see the invite in People & access. This preview uses the same browser’s event data.</p>
+      <p className="mt-3 text-xs text-text-secondary">The invite appears under People & access in the client preview.</p>
     </ServiceDialog>;
     return null;
   }
   const dialog = accessDialog();
-  if (dialog && onClose) return dialog;
+  if (dialog) return dialog;
 
   const title = "People on this event";
   const description = `${client} can change or remove access at any time.`;
@@ -166,7 +166,7 @@ export function PeopleOnEvent({ event, actor, initialArea, onClose }: {
     </> : <div className="overflow-auto rounded-xl border border-border-subtle" tabIndex={0} aria-label="Access matrix">
       <table className="w-full min-w-[560px] text-left text-sm">
         <thead className="bg-[#f4f7f4]"><tr><th scope="col" className="sticky left-0 bg-[#f4f7f4] px-4 py-3">Area</th>{roster.map(person => <th scope="col" className="min-w-36 px-3 py-3" key={person.id}>{person.name}<span className="block text-xs font-normal text-text-secondary">{person.kind}</span></th>)}</tr></thead>
-        {[{ title: "Guest areas", rows: guestAreas }, { title: "Planning areas", rows: planningAreas }].map(group => <tbody key={group.title} className="divide-y divide-border-subtle">
+        {[{ title: "Guest areas", rows: guestAreas }, { title: "Planning areas", rows: [...planningAreas, ...controlRoomAreas] }].map(group => <tbody key={group.title} className="divide-y divide-border-subtle">
           <tr><th className="bg-background-subtle px-4 py-2 text-xs uppercase tracking-wide text-text-secondary" colSpan={roster.length + 1}>{group.title}</th></tr>
           {group.rows.map(([area, label]) => <tr key={area}>
             <th scope="row" className="sticky left-0 z-[1] whitespace-nowrap bg-white px-4 py-3 text-xs font-semibold">{label}</th>
@@ -180,11 +180,5 @@ export function PeopleOnEvent({ event, actor, initialArea, onClose }: {
     </div>}
   </div>;
 
-  if (onClose) return <ServiceDialog wide title={title} description={description} onClose={onClose} contentClassName="max-w-5xl" bodyClassName="p-4 sm:p-6">{content}</ServiceDialog>;
-
-  return <section className="space-y-5 rounded-2xl border border-border-subtle bg-white p-4 sm:p-6" aria-label="People & access">
-    <header><h2 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h2><p className="mt-1 text-sm text-text-secondary">{description}</p></header>
-    {content}
-    {dialog}
-  </section>;
+  return <ServiceDialog wide title={title} description={description} onClose={onClose} contentClassName="max-w-5xl" bodyClassName="p-4 sm:p-6">{content}</ServiceDialog>;
 }

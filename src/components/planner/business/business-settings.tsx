@@ -1,17 +1,53 @@
 "use client";
-import { useState } from "react";
+
 import { useSearchParams } from "next/navigation";
-import Link from "next/link";
-import { usePlannerProfile, usePlannerVerified } from "@/lib/planner-business";
 import { useBusinessViewer } from "@/lib/planner-business-workspace";
-import { useCreditBalance } from "@/lib/planner-credits";
-import { BusinessBadge, BusinessEmpty, BusinessHeader, BusinessTabs, businessPanel } from "./business-ui";
+import { CreditsPage } from "../credits-page";
+import { BusinessEmpty, BusinessHeader, BusinessTabs } from "./business-ui";
+import { PlannerRegionalSettings } from "./profile-plan-settings";
+import { AccountSettings, PayAsYouPlan, VerificationSettings } from "./planner-account-settings";
+import { PlannerProSettings } from "./planner-pro-settings";
 import { PaymentAccounts } from "./payment-accounts";
-import { cn } from "@/lib/utils/cn";
-const tabs = [{ value: "account", label: "Account" }, { value: "plan", label: "Plan" }, { value: "verification", label: "Verification" }, { value: "wallet", label: "Wallet" }, { value: "payment-accounts", label: "Payment accounts" }];
+
+const tabs = [
+  { value: "account", label: "Account" },
+  { value: "location", label: "Location & availability" },
+  { value: "plan", label: "Plan" },
+  { value: "go-pro", label: "Go Pro" },
+  { value: "verification", label: "Verification" },
+  { value: "wallet", label: "Wallet" },
+  { value: "payment-accounts", label: "Payment accounts" },
+] as const;
+
 export function BusinessSettings() {
-  const viewer = useBusinessViewer(), search = useSearchParams(), profile = usePlannerProfile(), verified = usePlannerVerified(), credits = useCreditBalance();
-  const [tab, setTab] = useState(tabs.some(tab => tab.value === search.get("tab")) ? search.get("tab")! : "account");
-  if (viewer !== "owner") return <div className="mx-auto max-w-5xl space-y-5"><BusinessHeader title="Settings" description="Business account settings are managed by the owner." /><BusinessEmpty title="Your owner manages these settings" detail="Payment accounts, the wallet and verification belong to the business owner." /></div>;
-  return <div className="mx-auto max-w-6xl space-y-6"><BusinessHeader title="Settings" description="Your account, your plan and where your money goes." /><BusinessTabs value={tab} onChange={setTab} items={tabs} />{tab === "payment-accounts" ? <PaymentAccounts /> : <section className={cn(businessPanel, "grid gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_300px]")}><div><BusinessBadge tone={tab === "verification" && verified ? "green" : "neutral"}>{tab === "account" ? "Business account" : tab === "plan" ? "Pay as you plan" : tab === "verification" ? verified ? "Verified" : "Verification pending" : "NXTEVNT credits"}</BusinessBadge><h2 className="mt-4 text-xl font-semibold">{tab === "account" ? profile.brand : tab === "plan" ? "One workspace, flexible events" : tab === "verification" ? "Build trust in your planning brand" : `${credits.toLocaleString("en-NG", { maximumFractionDigits: 2 })} credits available`}</h2><p className="mt-3 max-w-xl text-sm leading-7 text-text-secondary">{tab === "account" ? "Keep your public profile and contact details current. Your team has its own space for staff, roles and private monthly check-ins." : tab === "plan" ? "Leads are free to add. Use a credit when you create or convert an event; choose Premium when you need the additional workspace tabs." : tab === "verification" ? "Manage your business verification separately from editing your public profile. Continue from the details you have already provided." : "Review your balance, credit purchases and event usage. Client payments go to Payment accounts, separately from these credits."}</p><Link className="mt-5 inline-flex rounded-lg bg-brand-primary px-4 py-2.5 text-xs font-semibold text-white" href={tab === "verification" ? "/planner/verification" : tab === "wallet" || tab === "plan" ? "/planner/credits" : "/planner/profile"}>{tab === "verification" ? verified ? "View verification" : "Continue verification" : tab === "wallet" ? "Open wallet" : tab === "plan" ? "View credits & usage" : "Edit public profile"}</Link></div><div className="space-y-3 rounded-xl bg-[#f5f8f3] p-5"><h3 className="text-xs font-semibold">Find it quickly</h3>{[{ label: "Profile & services", href: "/planner/profile" }, { label: "Staff & permissions", href: "/planner/team" }, { label: "Wallet & credit history", href: "/planner/credits" }, { label: "Verification", href: "/planner/verification" }, { label: "Reusable templates", href: "/planner/templates" }].map(item => <Link key={item.href} className="block text-xs text-brand-primary hover:underline" href={item.href}>{item.label} →</Link>)}</div></section>}</div>;
+  const viewer = useBusinessViewer();
+  const search = useSearchParams();
+  const tab = tabs.find(item => item.value === search.get("tab"))?.value ?? "account";
+
+  function setTab(value: string) {
+    if (value === tab) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("view");
+    url.searchParams.delete("activity");
+    if (value === "account") url.searchParams.delete("tab");
+    else url.searchParams.set("tab", value);
+    window.history.pushState(null, "", url);
+  }
+
+  if (viewer !== "owner") return <div className="mx-auto max-w-5xl space-y-5">
+    <BusinessHeader title="Settings" description="Business account settings are managed by the owner." />
+    <BusinessEmpty title="Your owner manages these settings" detail="Ask your business owner to update workspace defaults, billing or verification." />
+  </div>;
+
+  return <div className="mx-auto max-w-6xl space-y-6">
+    <BusinessHeader title="Settings" description="Manage your planner account, defaults and billing." />
+    <BusinessTabs value={tab} onChange={setTab} items={tabs} label="Settings tabs" />
+    {tab === "account" && <AccountSettings />}
+    {tab === "location" && <PlannerRegionalSettings />}
+    {tab === "plan" && <PayAsYouPlan />}
+    {tab === "go-pro" && <PlannerProSettings />}
+    {tab === "verification" && <VerificationSettings />}
+    {tab === "wallet" && <CreditsPage embedded />}
+    {tab === "payment-accounts" && <PaymentAccounts />}
+  </div>;
 }

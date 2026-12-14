@@ -1,34 +1,45 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, CreditCard, History, Plus, ReceiptText, ShieldCheck, Ticket, Wallet } from "@/components/ui/icons";
-
-import { Button } from "@/components/ui/button";
-import { CreditPackPicker } from "@/components/planner/credit-pack-picker";
-import { OverviewMetricCard } from "@/components/planner/overview-metric-card";
+import { useSearchParams } from "next/navigation";
+import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, CreditCard, Plus, ShieldCheck, Ticket, Wallet } from "@/components/ui/icons";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { BusinessBadge, BusinessHeader, BusinessTabs, businessPanel } from "./business/business-ui";
+import { CreditPackPicker } from "./credit-pack-picker";
+import { CreditHistory, type CreditHistoryView, creditDate, creditUsageLabel } from "./credit-history";
+import { OverviewMetricCard } from "./overview-metric-card";
+import { formatBudgetMoney } from "@/lib/planner-budget";
+import { completeDemoCreditPurchase, creditAmount, creditPacks, useCreditBalance, useCreditWallet, useLastExpiredCreditTime, type CreditPackId, type CreditPurchase } from "@/lib/planner-credits";
+import { useBusinessViewer } from "@/lib/planner-business-workspace";
 import { cn } from "@/lib/utils/cn";
-import { completeDemoCreditPurchase, creditAmount, creditPacks, useCreditBalance, useCreditWallet, type CreditPackId, type CreditPurchase, type CreditUsage } from "@/lib/planner-credits";
 
 type PageView = "overview" | "buy" | "history";
-type HistoryView = "events" | "purchases";
-type BuyStage = "choose" | "checkout" | "success";
+type Checkout = { reference: string; packId: CreditPackId; purchase?: CreditPurchase };
+const views = [
+  { value: "overview", label: "Overview" },
+  { value: "buy", label: "Buy credits" },
+  { value: "history", label: "History" },
+];
+const walletOrigin = "/planner/settings?tab=wallet";
+const planOrigin = "/planner/settings?tab=plan";
+const naira = (amount: number) => formatBudgetMoney(amount, "NGN");
 
-const naira = (amount: number) => `₦${amount.toLocaleString("en-NG")}`;
-const dateText = (value: string) => new Date(value).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" });
-
-function EmptyHistory({ kind, onBuy }: { kind: HistoryView; onBuy: () => void }) {
-  return <div className="rounded-2xl border border-dashed border-border-default bg-white px-6 py-14 text-center"><span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-[#edf4ee] text-brand-primary">{kind === "events" ? <Ticket className="size-5" aria-hidden="true" /> : <ReceiptText className="size-5" aria-hidden="true" />}</span><h3 className="mt-5 text-base font-semibold">{kind === "events" ? "No credits used yet" : "No credit purchases yet"}</h3><p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-text-secondary">{kind === "events" ? "Event and guest message credit usage will appear here." : "Your credit packs and payment references will appear here after a purchase."}</p>{kind === "purchases" && <Button type="button" size="sm" className="mt-5" onClick={onBuy}>Explore credit packs</Button>}</div>;
-}
-
-function usageLabel(kind: CreditUsage["kind"]) {
-  if (kind === "upgrade") return "Premium upgrade";
-  if (kind === "guest-message") return "Guest messages";
-  return "Event created";
-}
-
-export function CreditsPage({ initialView = "overview", returnTo }: { initialView?: PageView; returnTo?: string }) {
+export function CreditsPage({ returnTo, embedded = false }: { returnTo?: string; embedded?: boolean }) {
+  const search = useSearchParams();
+  const key = embedded ? "view" : "tab";
+  const selection = search.get(key);
+  const view: PageView = selection === "buy" || selection === "history" ? selection : "overview";
+  const historyView: CreditHistoryView = search.get("activity") === "purchases" ? "purchases" : "events";
   const balance = useCreditBalance();
+  const wallet = useCreditWallet();
+  const lastExpiry = useLastExpiredCreditTime();
+  const viewer = useBusinessViewer();
+  const [selectedPackId, selectPack] = useState<CreditPackId>("growth");
+  const [checkout, setCheckout] = useState<Checkout | null>(null);
+  const [error, setError] = useState("");
+  const confirming = useRef(false);
+
   const returnQuery = new URLSearchParams(returnTo?.split("?")[1]);
   const action = returnQuery.get("action");
   const returnLabel = returnTo?.startsWith("/planner/create-event") ? "Back to your event draft"
@@ -36,47 +47,101 @@ export function CreditsPage({ initialView = "overview", returnTo }: { initialVie
       : action === "compose-message" ? "Back to your message"
         : action === "upgrade" ? "Back to Premium upgrade"
           : returnQuery.get("tab") === "messages" ? "Back to messages"
-            : returnTo ? "Back to your workspace" : "Back to create event";
-  const wallet = useCreditWallet();
-  const [view, setView] = useState<PageView>(initialView);
-  const [historyView, setHistoryView] = useState<HistoryView>("events");
-  const [buyStage, setBuyStage] = useState<BuyStage>("choose");
-  const [selectedPackId, setSelectedPackId] = useState<CreditPackId>("growth");
-  const [completedPurchase, setCompletedPurchase] = useState<CreditPurchase | null>(null);
-  const [paymentError, setPaymentError] = useState("");
-  const selectedPack = creditPacks.find((pack) => pack.id === selectedPackId)!;
-  const purchasedCount = wallet.purchases.reduce((sum, purchase) => sum + purchase.count, 0);
-  const nextExpiry = wallet.purchases.filter((purchase) => purchase.remaining > 0).sort((a, b) => Date.parse(a.expiresAt) - Date.parse(b.expiresAt))[0];
+            : returnTo ? "Back to your event" : "Back to Settings";
 
-  function showBuy() { setView("buy"); setBuyStage("choose"); setPaymentError(""); }
+  function changeView(next: PageView, history: CreditHistoryView = "events") {
+    const url = new URL(window.location.href);
+    if (next === "overview") url.searchParams.delete(key);
+    else url.searchParams.set(key, next);
+    if (next === "history" && history === "purchases") url.searchParams.set("activity", history);
+    else url.searchParams.delete("activity");
+    if (url.href !== window.location.href) window.history.pushState(null, "", url);
+    setCheckout(null);
+    setError("");
+  }
 
   function completePayment() {
-    setPaymentError("");
+    if (!checkout || checkout.purchase || confirming.current) return;
+    confirming.current = true;
+    setError("");
     try {
-      const purchase = completeDemoCreditPurchase(selectedPackId);
-      setCompletedPurchase(purchase);
-      setBuyStage("success");
+      const purchase = completeDemoCreditPurchase(checkout.packId, checkout.reference);
+      setCheckout({ ...checkout, purchase });
     } catch {
-      setPaymentError("We couldn’t save this purchase in your browser. Check site storage and try again.");
+      setError("This purchase couldn’t be saved. Try again.");
+      confirming.current = false;
     }
   }
 
-  return <div className="mx-auto w-full max-w-[1240px] space-y-7 pb-10">
-    <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-[0.6875rem] font-bold uppercase tracking-[0.13em] text-brand-primary">Planner workspace / Credits</p><h1 className="mt-2 text-[1.75rem] font-semibold tracking-tight text-text-primary sm:text-[2rem]">Your credits</h1><p className="mt-2 text-sm text-text-secondary">Everything you need to track, use and add credits.</p></div><Link href={returnTo || "/planner/create-event"} className="inline-flex min-h-10 items-center gap-2 text-xs font-semibold text-brand-primary hover:underline"><ArrowLeft className="size-4" aria-hidden="true" />{returnLabel}</Link></div>
+  const heading = embedded ? <h2 className="text-xl font-semibold tracking-tight">Credit wallet</h2>
+    : <BusinessHeader title="Your credits" description="Buy credits and see when they were added or used." action={<Link href={returnTo ?? walletOrigin} className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary hover:underline"><ArrowLeft className="size-4" aria-hidden="true" />{returnLabel}</Link>} />;
 
-    <div className="flex gap-1 overflow-x-auto border-b border-border-subtle" role="tablist" aria-label="Credit sections">{([["overview", "Overview", Wallet], ["buy", "Buy more credits", Plus], ["history", "History", History]] as const).map(([key, label, Icon]) => <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => setView(key)} className={cn("inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-4 text-xs font-semibold transition-colors sm:text-sm", view === key ? "border-brand-primary text-brand-primary" : "border-transparent text-text-secondary hover:text-text-primary")}><Icon className="size-4" aria-hidden="true" />{label}</button>)}</div>
+  if (viewer !== "owner") return <div className="mx-auto max-w-5xl space-y-5">
+    <BusinessHeader title="Credit wallet" description="Your business owner manages credit purchases and history." />
+    {returnTo && <Link href={returnTo} className={buttonVariants({ variant: "outline" })}>{returnLabel}</Link>}
+  </div>;
 
-    {view === "overview" && <div className="space-y-6" role="tabpanel">
-      <section className="relative overflow-hidden rounded-[1.5rem] bg-[#244e3c] p-6 text-white sm:p-8"><div className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full border-[55px] border-white/5" aria-hidden="true" /><div className="relative flex flex-col justify-between gap-6 sm:flex-row sm:items-end"><div><span className="flex size-11 items-center justify-center rounded-xl bg-white/12"><Wallet className="size-5" aria-hidden="true" /></span><p className="mt-6 text-xs font-semibold uppercase tracking-[0.15em] text-white/70">Available to use</p><p className="mt-2 text-5xl font-semibold tracking-[-0.06em]">{balance} <span className="text-lg font-medium tracking-normal text-white/75">{balance === 1 ? "credit" : "credits"}</span></p><p className="mt-3 max-w-lg text-sm leading-6 text-white/80">Standard events use 1 credit; Premium events use 2. Purchased credits are valid for 12 months.</p></div><Button type="button" variant="secondary" size="md" onClick={showBuy} leadingIcon={<Plus className="size-4" aria-hidden="true" />} className="border-white bg-white text-brand-primary hover:bg-[#f1f7f2]">Buy more credits</Button></div></section>
-      <div className="grid gap-4 sm:grid-cols-3"><OverviewMetricCard icon={Wallet} label="Available credits" value={balance} detail="For events and guest messages" tone="sage" /><OverviewMetricCard icon={CreditCard} label="Credits purchased" value={purchasedCount} detail="Across all credit packs" tone="amber" /><OverviewMetricCard icon={Ticket} label="Events created" value={wallet.usages.filter((usage) => !usage.kind || usage.kind === "create").length} detail="Standard uses 1 credit · Premium uses 2" tone="blue" /></div>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_310px]"><section className="rounded-2xl border border-border-subtle bg-white p-5 sm:p-6"><div className="flex items-center justify-between gap-3"><div><h2 className="text-base font-semibold">Recent activity</h2><p className="mt-1 text-xs text-text-secondary">Your latest purchases and credit use.</p></div><button type="button" onClick={() => setView("history")} className="inline-flex items-center gap-1 text-xs font-semibold text-brand-primary hover:underline">View history <ArrowRight className="size-3.5" /></button></div>{wallet.purchases.length + wallet.usages.length === 0 ? <div className="mt-6 rounded-xl bg-[#f8faf8] px-5 py-8 text-center"><span className="mx-auto flex size-10 items-center justify-center rounded-xl bg-white text-brand-primary"><Ticket className="size-5" /></span><p className="mt-3 text-sm font-semibold">Your credit story starts here</p><p className="mt-1 text-xs text-text-secondary">Purchases and events will show up as you use NXTEVNT.</p></div> : <div className="mt-5 divide-y divide-border-subtle">{[
-        ...wallet.purchases.map((purchase) => ({ id: purchase.id, title: purchase.packName, date: purchase.purchasedAt, amount: `+${purchase.count}`, type: "Purchase" })),
-        ...wallet.usages.map((usage) => ({ id: usage.id, title: usage.eventName, date: usage.usedAt, amount: `−${usage.count ?? 1}`, type: usageLabel(usage.kind) })),
-      ].sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, 4).map((item) => <div key={item.id} className="flex items-center gap-3 py-3"><span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", item.type === "Purchase" ? "bg-[#eaf3ed] text-brand-primary" : "bg-[#eaf2fa] text-[#42729b]")}>{item.type === "Purchase" ? <CreditCard className="size-4" /> : <Ticket className="size-4" />}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{item.title}</p><p className="mt-0.5 text-[0.6875rem] text-text-tertiary">{item.type} · {dateText(item.date)}</p></div><span className={cn("text-sm font-semibold", item.type === "Purchase" ? "text-brand-primary" : "text-text-primary")}>{item.amount}</span></div>)}</div>}</section><aside className="rounded-2xl border border-[#e9e4d9] bg-[#fbf7ef] p-5 sm:p-6"><span className="flex size-10 items-center justify-center rounded-xl bg-white text-[#a66c36]"><Clock3 className="size-5" aria-hidden="true" /></span><h2 className="mt-5 text-base font-semibold">A little clarity on credits</h2><p className="mt-2 text-xs leading-6 text-text-secondary">Use a credit when you create an event. Your event stays in your workspace after the credit is used.</p><div className="mt-5 border-t border-[#e7dfd1] pt-4"><p className="text-[0.6875rem] font-semibold uppercase tracking-wide text-text-tertiary">Next credit expiry</p><p className="mt-1 text-sm font-semibold">{nextExpiry ? dateText(nextExpiry.expiresAt) : "No purchased credits yet"}</p></div></aside></div>
+  const nextExpiry = wallet.purchases
+    .filter(purchase => purchase.remaining > 0 && Date.parse(purchase.expiresAt) > lastExpiry)
+    .sort((first, second) => Date.parse(first.expiresAt) - Date.parse(second.expiresAt))[0];
+  const recentActivity = [
+    ...wallet.purchases.map(purchase => ({ id: purchase.id, title: purchase.packName, date: purchase.purchasedAt, amount: `+${creditAmount(purchase.count)}`, purchase: true, label: "Purchase" })),
+    ...wallet.usages.map(usage => ({ id: usage.id, title: usage.eventName, date: usage.usedAt, amount: `−${creditAmount(usage.count ?? 1)}`, purchase: false, label: creditUsageLabel(usage.kind) })),
+  ].sort((first, second) => Date.parse(second.date) - Date.parse(first.date)).slice(0, 4);
+  const checkoutPack = checkout && creditPacks.find(pack => pack.id === checkout.packId);
+
+  return <section className="mx-auto w-full max-w-[1240px] space-y-5 pb-6" aria-label="Credit wallet">
+    {heading}
+    {embedded && <p className="text-sm text-text-secondary">Buy credits and see when they were added or used.</p>}
+    <BusinessTabs value={view} items={views} label="Credit sections" onChange={value => changeView(value as PageView)} />
+
+    {view === "overview" && <div role="tabpanel" aria-label="Credit overview" className="space-y-5">
+      <section className="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-[#244e3c] p-6 text-white sm:p-8">
+        <div><p className="flex items-center gap-2 text-sm font-medium text-white/85"><Wallet className="size-5" aria-hidden="true" /> Available to use</p><p className="mt-2 text-4xl font-semibold tracking-tight">{creditAmount(balance)}</p></div>
+        <Button type="button" variant="secondary" onClick={() => changeView("buy")} leadingIcon={<Plus className="size-4" aria-hidden="true" />}>Buy credits</Button>
+      </section>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <OverviewMetricCard icon={CreditCard} label="Credits purchased" value={wallet.purchases.reduce((total, purchase) => total + purchase.count, 0)} detail="Across all credit packs" tone="amber" />
+        <OverviewMetricCard icon={Ticket} label="Credits used" value={Number(wallet.usages.reduce((total, usage) => total + (usage.count ?? 1), 0).toFixed(2))} detail="Events, upgrades and messages" tone="blue" />
+        <section className={cn(businessPanel, "p-5")}>
+          <div className="flex justify-between gap-2"><h3 className="text-xs font-medium text-text-secondary">Next credit expiry</h3><Clock3 className="size-5 text-brand-primary" aria-hidden="true" /></div>
+          <p className="mt-3 text-lg font-semibold">{nextExpiry ? creditDate(nextExpiry.expiresAt) : "—"}</p>
+          <p className="mt-1 text-xs text-text-secondary">{nextExpiry ? `${creditAmount(nextExpiry.remaining)} in ${nextExpiry.packName}` : "No unused purchased credits with an upcoming expiry."}</p>
+        </section>
+      </div>
+      <section className={cn(businessPanel, "p-5 sm:p-6")}>
+        <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-base font-semibold">Recent activity</h3><button type="button" onClick={() => changeView("history")} className="inline-flex items-center gap-2 text-sm font-semibold text-brand-primary hover:underline">View history <ArrowRight className="size-4" aria-hidden="true" /></button></div>
+        {recentActivity.length ? <ul className="mt-3 divide-y divide-border-subtle">{recentActivity.map(item => <li key={item.id} className="flex flex-wrap items-center gap-3 py-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-secondary text-brand-primary">{item.purchase ? <CreditCard className="size-4" aria-hidden="true" /> : <Ticket className="size-4" aria-hidden="true" />}</span>
+          <div className="min-w-0 flex-[1_1_9rem]"><p className="break-words text-sm font-semibold">{item.title}</p><p className="mt-1 text-xs text-text-secondary">{item.label} · {creditDate(item.date)}</p></div><span className="text-sm font-semibold tabular-nums">{item.amount}</span>
+        </li>)}</ul> : <p className="mt-4 rounded-xl bg-background-subtle p-4 text-sm text-text-secondary">Your purchases and usage will appear here.</p>}
+      </section>
+      <Link href={planOrigin} className="inline-flex items-center gap-2 text-sm font-semibold text-brand-primary hover:underline">See what credits cover <ArrowRight className="size-4" aria-hidden="true" /></Link>
     </div>}
 
-    {view === "buy" && <div role="tabpanel">{buyStage === "choose" ? <CreditPackPicker balance={balance} selectedPackId={selectedPackId} onSelect={setSelectedPackId} onContinue={() => setBuyStage("checkout")} /> : buyStage === "checkout" ? <section className="mx-auto max-w-lg overflow-hidden rounded-[1.5rem] border border-border-subtle bg-white shadow-[0_15px_45px_-38px_rgba(10,35,24,.4)]"><div className="bg-[#f5f9fc] px-6 py-6 sm:px-8"><button type="button" onClick={() => setBuyStage("choose")} className="inline-flex items-center gap-1.5 text-xs font-semibold text-text-secondary hover:text-brand-primary"><ArrowLeft className="size-4" />Change pack</button><div className="mt-6 flex items-center justify-between gap-3"><span className="text-sm font-semibold tracking-tight text-[#123b61]">NXTEVNT <span className="font-normal text-text-tertiary">×</span> Paystack</span><span className="rounded-full bg-white px-2.5 py-1 text-[0.625rem] font-semibold text-[#3977a2]">TEST CHECKOUT</span></div><p className="mt-5 text-xs text-text-secondary">Amount due</p><p className="mt-1 text-4xl font-semibold tracking-tight text-text-primary">{naira(selectedPack.price)}</p></div><div className="p-6 sm:p-8"><div className="flex items-center justify-between gap-3 rounded-xl border border-border-subtle p-4"><div><p className="text-sm font-semibold">{selectedPack.name}</p><p className="mt-1 text-xs text-text-secondary">{selectedPack.count} {selectedPack.count === 1 ? "credit" : "credits"} added on completion</p></div><CreditCard className="size-5 text-brand-primary" aria-hidden="true" /></div><div className="mt-5 flex items-start gap-3 rounded-xl bg-[#eef6fa] p-4"><ShieldCheck className="mt-0.5 size-5 shrink-0 text-[#3c7ea5]" aria-hidden="true" /><p className="text-xs leading-5 text-[#3a6078]">This is a Paystack-style preview. No card details are collected and no money is charged. Confirming simulates a successful payment and adds credits to this browser.</p></div>{paymentError && <p role="alert" className="mt-4 rounded-lg bg-error-soft px-4 py-3 text-xs text-error">{paymentError}</p>}<Button type="button" fullWidth size="lg" className="mt-6" onClick={completePayment}>Complete test payment</Button><p className="mt-3 text-center text-[0.6875rem] text-text-tertiary">Real Paystack checkout can be connected later.</p></div></section> : <section className="mx-auto max-w-xl rounded-[1.5rem] border border-border-subtle bg-white px-6 py-10 text-center shadow-[0_15px_45px_-38px_rgba(10,35,24,.4)] sm:px-10"><span className="mx-auto flex size-16 items-center justify-center rounded-full bg-[#e9f7ed] text-[#2e8d58]"><CheckCircle2 className="size-8" aria-hidden="true" /></span><p className="mt-6 text-[0.6875rem] font-bold uppercase tracking-[0.14em] text-[#2e8d58]">Test payment successful</p><h2 className="mt-2 text-2xl font-semibold tracking-tight">Your credits are ready</h2><p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-text-secondary">{completedPurchase?.count} {completedPurchase?.count === 1 ? "credit has" : "credits have"} been added. You now have <span className="font-semibold text-text-primary">{balance} {balance === 1 ? "credit" : "credits"}</span> to use for your events.</p><div className="mx-auto mt-6 max-w-sm rounded-xl bg-[#f7f9f7] p-4 text-left"><div className="flex justify-between gap-3 text-xs"><span className="text-text-tertiary">Pack</span><span className="font-semibold">{completedPurchase?.packName}</span></div><div className="mt-3 flex justify-between gap-3 text-xs"><span className="text-text-tertiary">Payment reference</span><span className="font-semibold">{completedPurchase?.reference}</span></div></div><div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row"><Button type="button" variant="outline" onClick={() => { setHistoryView("purchases"); setView("history"); }}>View purchase history</Button><Link href={returnTo || "/planner/create-event"} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-brand-primary bg-[image:var(--action-primary-gradient)] hover:bg-[image:var(--action-primary-gradient-hover)] active:bg-[image:var(--action-primary-gradient-active)] px-5 text-sm font-semibold text-white hover:bg-brand-primary-hover"> {returnTo ? returnLabel : "Create an event"} <ArrowRight className="size-4" /></Link></div></section>}</div>}
+    {view === "history" && <CreditHistory wallet={wallet} balance={balance} lastExpiry={lastExpiry} active={historyView} onChange={value => changeView("history", value)} onBuy={() => changeView("buy")} />}
 
-    {view === "history" && <section className="rounded-[1.5rem] border border-border-subtle bg-white p-5 sm:p-7" role="tabpanel"><div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-brand-primary">Credit activity</p><h2 className="mt-2 text-xl font-semibold tracking-tight">History</h2><p className="mt-1 text-sm text-text-secondary">A record of credits purchased and used.</p></div><button type="button" onClick={showBuy} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border-default px-4 text-xs font-semibold text-brand-primary hover:bg-background-subtle"><Plus className="size-4" />Buy credits</button></div><div className="mt-6 flex gap-2 border-b border-border-subtle" role="tablist" aria-label="Credit history type"><button type="button" role="tab" aria-selected={historyView === "events"} onClick={() => setHistoryView("events")} className={cn("min-h-10 border-b-2 px-3 text-xs font-semibold", historyView === "events" ? "border-brand-primary text-brand-primary" : "border-transparent text-text-secondary")}>Credit usage <span className="ml-1 text-text-tertiary">{wallet.usages.length}</span></button><button type="button" role="tab" aria-selected={historyView === "purchases"} onClick={() => setHistoryView("purchases")} className={cn("min-h-10 border-b-2 px-3 text-xs font-semibold", historyView === "purchases" ? "border-brand-primary text-brand-primary" : "border-transparent text-text-secondary")}>Purchases <span className="ml-1 text-text-tertiary">{wallet.purchases.length}</span></button></div><div className="mt-5">{historyView === "events" ? wallet.usages.length === 0 ? <EmptyHistory kind="events" onBuy={showBuy} /> : <div className="divide-y divide-border-subtle">{wallet.usages.map((usage) => <div key={usage.id} className="flex flex-wrap items-center gap-3 py-4"><span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#eaf2fa] text-[#42729b]"><Ticket className="size-5" aria-hidden="true" /></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{usage.eventName}</p><p className="mt-1 text-xs text-text-tertiary">{usageLabel(usage.kind)} · {dateText(usage.usedAt)}</p></div><span className="rounded-full bg-[#f2f5f3] px-3 py-1.5 text-xs font-semibold text-text-secondary">−{creditAmount(usage.count ?? 1)}</span></div>)}</div> : wallet.purchases.length === 0 ? <EmptyHistory kind="purchases" onBuy={showBuy} /> : <div className="divide-y divide-border-subtle">{wallet.purchases.map((purchase) => <div key={purchase.id} className="flex flex-wrap items-start gap-3 py-4"><span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#eaf3ed] text-brand-primary"><ReceiptText className="size-5" aria-hidden="true" /></span><div className="min-w-0 flex-1"><p className="text-sm font-semibold">{purchase.packName} <span className="ml-1 text-xs font-medium text-brand-primary">+{purchase.count} credits</span></p><p className="mt-1 text-xs text-text-tertiary">{dateText(purchase.purchasedAt)} · {purchase.reference} · Test checkout</p><p className="mt-1 text-xs text-text-tertiary">{purchase.remaining} remaining · Expires {dateText(purchase.expiresAt)}</p></div><span className="text-sm font-semibold">{naira(purchase.amount)}</span></div>)}</div>}</div></section>}
-  </div>;
+    {view === "buy" && <div role="tabpanel" aria-label="Buy credits">
+      {!checkout || !checkoutPack ? <CreditPackPicker balance={balance} selectedPackId={selectedPackId} onSelect={selectPack} onContinue={() => {
+        confirming.current = false;
+        setCheckout({ packId: selectedPackId, reference: crypto.randomUUID() });
+      }} /> : checkout.purchase ? <section className={cn(businessPanel, "mx-auto max-w-xl p-6 text-center sm:p-8")}>
+        <CheckCircle2 className="mx-auto size-9 text-brand-primary" aria-hidden="true" />
+        <h3 className="mt-3 text-2xl font-semibold">Your credits are ready</h3>
+        <p className="mt-2 text-sm text-text-secondary">{creditAmount(checkout.purchase.count)} added. You now have <strong className="font-semibold text-text-primary">{creditAmount(balance)}</strong>.</p>
+        <p className="mt-3 text-sm text-text-secondary">{checkout.purchase.packName} · {checkout.purchase.reference}</p>
+        <div className="mt-5 flex flex-wrap justify-center gap-2"><Button variant="outline" onClick={() => changeView("history", "purchases")}>View purchase history</Button>{returnTo ? <Link href={returnTo} className={buttonVariants()}>{returnLabel}</Link> : <Button onClick={() => changeView("overview")}>Back to wallet</Button>}</div>
+      </section> : <section className={cn(businessPanel, "mx-auto max-w-lg p-6 sm:p-8")}>
+        <button type="button" onClick={() => setCheckout(null)} className="inline-flex items-center gap-2 text-sm font-semibold text-brand-primary hover:underline"><ArrowLeft className="size-4" aria-hidden="true" /> Change pack</button>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3"><h3 className="text-xl font-semibold">Review credit purchase</h3><BusinessBadge tone="gold">Test checkout</BusinessBadge></div>
+        <dl className="mt-4 space-y-3 rounded-xl bg-background-subtle p-4 text-sm">
+          <div className="flex justify-between gap-3"><dt>{checkoutPack.name}</dt><dd>{creditAmount(checkoutPack.count)}</dd></div>
+          <div className="flex justify-between gap-3 border-t border-border-subtle pt-3 font-semibold"><dt>Amount due</dt><dd>{naira(checkoutPack.price)}</dd></div>
+        </dl>
+        <p className="mt-4 flex gap-2 text-sm text-text-secondary"><ShieldCheck className="size-5 shrink-0 text-brand-primary" aria-hidden="true" />Complete a test payment to add credits to your wallet.</p>
+        {error && <p role="alert" className="mt-3 text-sm text-error">{error}</p>}
+        <Button type="button" fullWidth className="mt-5" onClick={completePayment}>Complete test payment</Button>
+      </section>}
+    </div>}
+  </section>;
 }

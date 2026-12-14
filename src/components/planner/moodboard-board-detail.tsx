@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Download, Heart, ImagePlus, LayoutGrid, Link2, List, LoaderCircle, MessageSquareText, MoreHorizontal, PanelLeft, Pencil, Plus, Send, Trash2, UploadCloud, X } from "@/components/ui/icons";
+import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Download, EyeOff, Heart, ImagePlus, LayoutGrid, Link2, List, LoaderCircle, MessageSquareText, MoreHorizontal, PanelLeft, Pencil, Plus, Send, Trash2, UploadCloud, UsersRound, X } from "@/components/ui/icons";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -77,7 +77,8 @@ export function MoodboardBoardDetail({ board, items, author, busy, onBack, onUpl
     </article>;
   }
 
-  const boardMenu = [...(board.source === "planner" ? [{ label: published ? "Unpublish board" : "Publish board", icon: <Check className="size-4" />, disabled: locked, onSelect: onPublish }] : []), { label: "Export", icon: <Download />, disabled: Boolean(board.archivedAt) || Boolean(busy), onSelect: () => onExport(sort) }, ...(actions || [])];
+  const sharingLabel = published ? "Stop sharing" : "Share with client";
+  const boardMenu = [...(board.source === "planner" ? [{ label: sharingLabel, icon: published ? <EyeOff /> : <UsersRound />, disabled: locked, onSelect: onPublish }] : []), { label: "Export", icon: <Download />, disabled: Boolean(board.archivedAt) || Boolean(busy), onSelect: () => onExport(sort) }, ...(actions || [])];
   return <div className="space-y-5">
     <button type="button" disabled={Boolean(busy)} onClick={onBack} className="inline-flex min-h-9 items-center gap-1.5 text-xs text-[#7d879c] hover:text-brand-primary disabled:opacity-40"><ArrowLeft className="size-3.5" />All boards</button>
     <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2.5"><h2 className="break-words text-xl font-semibold tracking-tight text-[#20242b]">{board.title}</h2><MoodboardAvatar name={owner} /><MoodboardPublication published={published} archived={Boolean(board.archivedAt)} /></div><p className="mt-2 text-xs text-[#7d879c]">{photos.length} of 50 items{board.description ? ` · ${board.description}` : ""}</p></div>
@@ -92,7 +93,7 @@ export function MoodboardBoardDetail({ board, items, author, busy, onBack, onUpl
           <ChevronDown className={cn("size-3 xl:hidden", showActivity && "rotate-180")} aria-hidden="true" />
         </button>
         <ActionMenu label={`Actions for ${board.title}`} items={boardMenu} triggerContent={<><MoreHorizontal className="size-5" weight="bold" aria-hidden="true" />More</>} triggerClassName={cn(boardToolbarControl, boardToolbarAction, "w-auto aria-expanded:bg-surface-selected")} />
-        {board.source === "planner" && !published && !board.archivedAt && <Button type="button" size="sm" variant="outline" className={boardToolbarControl} disabled={locked} onClick={onPublish}>Publish board</Button>}
+        {board.source === "planner" && !published && !board.archivedAt && <Button type="button" size="sm" variant="outline" className={boardToolbarControl} disabled={locked} onClick={onPublish}>{sharingLabel}</Button>}
         <ActionMenu label="Add board content" triggerContent={<><Plus className="size-4" aria-hidden="true" />Add<ChevronDown className="size-3" aria-hidden="true" /></>} triggerClassName={cn(boardToolbarControl, "w-auto gap-1.5 bg-brand-primary px-3 text-xs font-semibold text-white shadow-sm hover:bg-brand-primary-hover")} items={[{ label: busy ? "Uploading…" : full ? "50 images added" : "Upload images", icon: <UploadCloud className="size-4" />, disabled: locked || full, onSelect: () => upload.current?.click() }, { label: "Add inspiration link", icon: <Link2 className="size-4" />, disabled: locked, onSelect: onLink }]} />
       </div>
     </header>

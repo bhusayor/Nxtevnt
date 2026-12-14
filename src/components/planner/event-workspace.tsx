@@ -62,6 +62,10 @@ const sections = [
   { id: "files", label: "Files", icon: Folder, description: "Keep event uploads and documents organised." },
 ] as const satisfies readonly { id: SectionId; label: string; icon: typeof BookOpenText; description: string }[];
 
+const overviewActionsId = "event-overview-actions";
+const peopleHeaderId = "event-people-header";
+const peopleControlId = "event-people-control";
+
 const sectionCopy: Record<CollectionId, { heading: string; empty: string; action: string; placeholder: string; tone: string }> = {
   tasks: { heading: "Plan the next steps", empty: "No tasks yet. Add the first thing that needs doing.", action: "Add task", placeholder: "e.g. Confirm venue booking", tone: "bg-[#eef5f0] text-[#487156]" },
   expenses: { heading: "Budget items", empty: "No expenses yet. Add costs as you plan.", action: "Add expense", placeholder: "e.g. Catering deposit", tone: "bg-[#faf2e9] text-[#90683b]" },
@@ -104,12 +108,12 @@ function CollectionPanel({ event, section }: { event: PlannerEvent; section: Col
     if (usesTime && !time) { setError("Choose a time for this agenda item."); return; }
     const item: EventItem = { id: crypto.randomUUID(), title: title.trim(), detail: detail.trim() || undefined, amount: usesAmount ? Number(amount) : undefined, time: usesTime ? time : undefined, url: usesUrl ? url.trim() : undefined, done: false };
     try { if (section === "decisions") updatePlannerEvent(event.id, (current) => ({ ...current, sections: { ...current.sections, decisions: [...current.sections.decisions, item] } })); else updateSection(event.id, section, [...items, item]); setTitle(""); setDetail(""); setAmount(""); setTime(""); setUrl(""); setError(""); if (section === "proposal") setAddingProposal(false); }
-    catch { setError("This item couldn’t be saved in this browser. Please try again."); }
+    catch { setError("This item couldn’t be saved. Please try again."); }
   }
 
   function changeItems(next: EventItem[]) {
     try { updateSection(event.id, section, next); setError(""); return true; }
-    catch { setError("Your change couldn’t be saved in this browser. Please try again."); return false; }
+    catch { setError("Your change couldn’t be saved. Please try again."); return false; }
   }
 
   const form = <form onSubmit={add} className={cn("h-fit p-5 sm:p-6", section !== "proposal" && "rounded-xl border border-[#e0e9e2] bg-[#f3f7f3]")}>
@@ -162,7 +166,9 @@ export function EventWorkspace({ id: routeId, initialSection, initialTab, initia
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [tabsOpen, setTabsOpen] = useState(false);
-  const [people, setPeople] = useState<{ area?: EventArea }>();
+  const [people, setPeople] = useState<{ area?: EventArea; returnFocusId?: string } | undefined>(
+    initialSection === "people-access" ? { returnFocusId: peopleHeaderId } : undefined,
+  );
   const [shiftOffer, setShiftOffer] = useState(0);
   const [reviewShift, setReviewShift] = useState(0);
   const [premiumBannerDismissed, setPremiumBannerDismissed] = useState(false);
@@ -190,7 +196,7 @@ export function EventWorkspace({ id: routeId, initialSection, initialTab, initia
   }
 
   if (!ready) return <div className="h-96 animate-pulse rounded-xl bg-white" aria-label="Loading event" />;
-  if (!event) return <div className="mx-auto max-w-lg rounded-xl border border-border-subtle bg-white p-8 text-center"><CalendarDays className="mx-auto size-9 text-brand-primary" aria-hidden="true" /><h1 className="mt-4 text-xl font-semibold">Event not found</h1><p className="mt-2 text-sm text-text-secondary">This event may be saved in another browser or may have been removed.</p><Link href="/planner/events" className={cn(buttonVariants({ size: "md" }), "mt-5")}>Back to events</Link></div>;
+  if (!event) return <div className="mx-auto max-w-lg rounded-xl border border-border-subtle bg-white p-8 text-center"><CalendarDays className="mx-auto size-9 text-brand-primary" aria-hidden="true" /><h1 className="mt-4 text-xl font-semibold">Event not found</h1><Link href="/planner/events" className={cn(buttonVariants({ size: "md" }), "mt-5")}>Back to events</Link></div>;
 
   if (partnerToken && !actorPartner(event, actor)) return null;
   const cancelled = isEventCancelled(event);
@@ -199,29 +205,30 @@ export function EventWorkspace({ id: routeId, initialSection, initialTab, initia
   const openRemoval = () => { setDeleteError(""); setDeleting(true); };
   const enabledTabs = event.guestTabInitialized ? visibleEventTabs(event.visibleTabs) : [...new Set([...visibleEventTabs(event.visibleTabs), "guests" as const])];
   function level(section: SectionId) {
-    if (section === "people-access") return owner ? "full" : "none";
-    return section === "control-room" ? owner && event!.tier === "premium" ? "full" : "none" : getAreaAccess(event!, actor, section);
+    return getAreaAccess(event!, actor, section);
   }
   const allowedOptional = optionalEventSections.filter(item => level(item.id) !== "none");
-  const peopleTab = { id: "people-access", label: "People & access", icon: UsersRound } as const;
-  const visibleSections = [sections[0], peopleTab, ...sections.slice(1), ...allowedOptional.filter(item => !owner || enabledTabs.includes(item.id))].filter(item => level(item.id) !== "none");
+  const visibleSections = [...sections, ...allowedOptional.filter(item => !owner || enabledTabs.includes(item.id))].filter(item => level(item.id) !== "none");
   const visibleActive = visibleSections.some(item => item.id === active) ? active : visibleSections[0]?.id;
   const restrictedOverview = !owner || planningAreas.some(([area]) => getAreaAccess(event, actor, area) !== "full");
   const readOnlyPanel = visibleActive && (level(visibleActive) === "view" && visibleActive !== "guests" || visibleActive === "overview" && restrictedOverview || !owner && visibleActive === "guests" && level("guests") === "view") &&
     visibleActive !== "website" && visibleActive !== "aso-ebi" && visibleActive !== "accommodation" && visibleActive !== "visa-travel" && visibleActive !== "control-room";
   const inviteFromArea = (area: EventArea) => owner && !cancelled ? () => setPeople({ area }) : undefined;
-  function toggleEventTab(tab: OptionalWorkspaceSection, enabled: boolean) {
+  function toggleEventTabs(tabs: readonly OptionalWorkspaceSection[], enabled: boolean) {
     if (!owner) return;
     updatePlannerEvent(id, current => {
-      if (tab === "control-room" ? current.tier !== "premium" : getAreaAccess(current, actor, tab) === "none") return current;
-      return { ...current, guestTabInitialized: true, visibleTabs: enabled ? [...new Set([...visibleEventTabs(current.visibleTabs), tab])] : visibleEventTabs(current.visibleTabs).filter(item => item !== tab) };
+      const manageable = tabs.filter(tab => getAreaAccess(current, actor, tab) !== "none");
+      if (!manageable.length) return current;
+      const visible = visibleEventTabs(current.visibleTabs);
+      return { ...current, guestTabInitialized: true, visibleTabs: enabled ? [...new Set([...visible, ...manageable])] : visible.filter(tab => !manageable.includes(tab)) };
     });
-    if (!enabled && active === tab) setActive("overview");
+    if (!enabled && tabs.some(tab => tab === active)) setActive("overview");
   }
   return <div className="w-full min-w-0 space-y-4">
-    <header className="flex min-w-0 flex-wrap items-center gap-3 py-1">
-      <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-[#e5e9df] bg-white/80 text-brand-primary"><CalendarDays className="size-5" /></span>
-      <h1 className="min-w-0 break-words text-xl font-semibold leading-tight tracking-[-0.035em] text-text-primary sm:text-2xl">{event.name}</h1>
+    <header className="flex min-w-0 items-center gap-3 py-1">
+      <span aria-hidden="true" className="hidden size-10 shrink-0 items-center justify-center rounded-xl border border-[#e5e9df] bg-white/80 text-brand-primary sm:flex"><CalendarDays className="size-5" /></span>
+      <h1 className="min-w-0 flex-1 text-xl font-semibold leading-tight tracking-[-0.035em] text-text-primary [overflow-wrap:anywhere] sm:text-2xl">{event.name}</h1>
+      {owner && <Button id={peopleHeaderId} type="button" variant="outline" size="sm" aria-haspopup="dialog" className="h-9 shrink-0 rounded-full px-3 text-brand-primary" leadingIcon={<UsersRound className="size-4" aria-hidden="true" />} onClick={() => setPeople({ returnFocusId: peopleHeaderId })}>People &amp; access</Button>}
     </header>
     {partner && <div className="space-y-1 text-sm text-text-secondary">
       <p>Invited by {partner.invitedBy} · {partner.role === "partner" ? "Event partner" : "Client collaborator"}</p>
@@ -229,8 +236,14 @@ export function EventWorkspace({ id: routeId, initialSection, initialTab, initia
     </div>}
     {visibleSections.length ? <nav aria-label="Event sections" className="flex min-w-0 items-center rounded-xl border border-border-subtle bg-white px-2 sm:px-3"><div className={cn("flex min-w-0 flex-1 gap-1 overflow-x-auto", event.tier === "premium" && "md:flex-wrap md:overflow-x-visible")} role="tablist" aria-label="Event sections">{visibleSections.map((item) => <button key={item.id} id={`event-tab-${item.id}`} type="button" role="tab" aria-selected={visibleActive === item.id} aria-controls="event-panel" onClick={() => { setSelectedTaskId(undefined); setAddingMoodboardPhoto(false); if (item.id !== "agenda") setReviewShift(0); setActive(item.id); }} className={cn("flex min-h-12 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-primary", visibleActive === item.id ? "border-brand-primary font-semibold text-brand-primary" : "border-transparent text-text-secondary hover:border-border-subtle hover:text-text-primary")}><item.icon className="size-4 shrink-0" aria-hidden="true" />{item.label}{partner && level(item.id) === "view" && <span className="rounded-full bg-background-subtle px-2 py-0.5 text-[10px] text-text-secondary">View only</span>}</button>)}</div>{owner && <button type="button" aria-label="Add tabs to this event" title="Add to this event" onClick={() => setTabsOpen(true)} className="my-1 ml-2 flex size-10 shrink-0 items-center justify-center rounded-lg border border-[#dec486] bg-[#fff8e9] text-[#846022] hover:bg-[#f9edca] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a97921]"><Plus className="size-5" aria-hidden="true" /></button>}</nav> : <p className="rounded-xl border border-border-subtle bg-white p-5 text-sm text-text-secondary">The client hasn’t shared any areas with you.</p>}
     {owner && quickAction === "upgrade" && !cancelled && event.tier !== "premium" && <EventTierChip eventId={event.id} eventName={event.name} tier={event.tier} mode="resume" />}
-    {owner && <EventTabManager event={event} open={tabsOpen} onOpenChange={setTabsOpen} visibleTabs={enabledTabs} onToggle={toggleEventTab} allowedTabs={optionalEventSections.filter(item => level(item.id) !== "none" || item.premium && event.tier !== "premium").map(item => item.id)} />}
-    {people && <PeopleOnEvent event={event} actor="planner" initialArea={people.area} onClose={() => setPeople(undefined)} />}
+    {owner && <EventTabManager event={event} open={tabsOpen} onOpenChange={setTabsOpen} visibleTabs={enabledTabs} onToggle={toggleEventTabs} allowedTabs={optionalEventSections.filter(item => level(item.id) !== "none" || item.premium && event.tier !== "premium").map(item => item.id)} />}
+    {owner && people && <PeopleOnEvent key={event.id} event={event} actor="planner" initialArea={people.area} onClose={() => {
+      const { returnFocusId } = people;
+      setPeople(undefined);
+      if (returnFocusId && typeof window !== "undefined") {
+        window.requestAnimationFrame(() => document.getElementById(returnFocusId)?.focus({ preventScroll: true }));
+      }
+    }} />}
     {owner && event.tier === "premium" && !premiumBannerDismissed && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#e3c370] bg-linear-to-r from-[#fff8e7] to-[#fffdf7] px-4 py-3 text-sm text-[#72501c]"><Crown className="size-4 shrink-0" weight="fill" aria-hidden="true" /><p className="min-w-0 flex-1">This event is Premium. Add tabs for {premiumTabList}.</p><Button type="button" variant="outline" size="sm" onClick={() => setTabsOpen(true)}>Add tabs</Button><button type="button" aria-label="Dismiss Premium message" onClick={() => setPremiumBannerDismissed(true)} className="flex size-7 items-center justify-center rounded-md hover:bg-[#f5e9cb]"><X className="size-3.5" aria-hidden="true" /></button></div>}
     {cancelled && <div className="flex items-start gap-3 rounded-xl border border-[#f0dcdc] bg-[#fcf5f5] p-4 text-sm text-[#824949]"><Ban className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><div><p className="font-semibold">This event is cancelled</p><p className="mt-1 text-xs leading-5">It won’t appear in upcoming plans. All planning details remain here{event.cancellationReason ? ` · ${event.cancellationReason}` : "."}</p></div></div>}
     {shiftOffer !== 0 && visibleActive === "overview" && level("agenda") === "full" && !cancelled && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border-subtle bg-white px-4 py-3">
@@ -239,9 +252,8 @@ export function EventWorkspace({ id: routeId, initialSection, initialTab, initia
       <Button type="button" size="sm" variant="outline" onClick={() => { setReviewShift(shiftOffer); setShiftOffer(0); setActive("agenda"); }}>Review programme shift</Button>
     </div>}
     {visibleActive && <div id="event-panel" role="tabpanel" aria-labelledby={`event-tab-${visibleActive}`} className="min-w-0">
-        {visibleActive === "people-access" && owner && <PeopleOnEvent key={event.id} event={event} actor="planner" />}
         {readOnlyPanel && <AccessPlanningPreview key={visibleActive} event={event} area={visibleActive as EventArea} actor={actor} />}
-        {!readOnlyPanel && visibleActive === "overview" && <EventOverviewPanel event={event} onStartTimeChanged={(minutes) => setShiftOffer((current) => current + minutes)} onOpenTasks={(taskId) => { setSelectedTaskId(taskId); setActive("tasks"); }} onOpenMoodboard={(addPhoto) => { setAddingMoodboardPhoto(Boolean(addPhoto)); setActive("moodboard"); }} onOpenDecisions={() => { setNotesTab("decisions"); setActive("notes"); }} onCancelEvent={() => setCancelling(true)} onReopenEvent={() => reopenPlannerEvent(event.id)} onRemoveEvent={openRemoval} />}
+        {!readOnlyPanel && visibleActive === "overview" && <EventOverviewPanel event={event} actionsId={overviewActionsId} onOpenPeople={() => setPeople({ returnFocusId: overviewActionsId })} onStartTimeChanged={(minutes) => setShiftOffer((current) => current + minutes)} onOpenTasks={(taskId) => { setSelectedTaskId(taskId); setActive("tasks"); }} onOpenMoodboard={(addPhoto) => { setAddingMoodboardPhoto(Boolean(addPhoto)); setActive("moodboard"); }} onOpenDecisions={() => { setNotesTab("decisions"); setActive("notes"); }} onCancelEvent={() => setCancelling(true)} onReopenEvent={() => reopenPlannerEvent(event.id)} onRemoveEvent={openRemoval} />}
         {!readOnlyPanel && visibleActive === "notes" && <EventNotesQuestionnaires key={event.id} event={event} initialTab={notesTab} decisions={<EventDecisionsWorkspace event={event} />} initialAction={quickAction} onActionConsumed={() => setQuickAction(undefined)} />}
         {!readOnlyPanel && visibleActive === "proposal" && <EventBudgetProposals key={event.id} event={event} initialTab={budgetWorkspaceTab(initialSection, initialTab)} initialQuoteId={initialQuoteId} />}
         {!readOnlyPanel && visibleActive === "tasks" && <TaskWorkspace event={event} initialTaskId={selectedTaskId} initialAction={quickAction} onActionConsumed={() => setQuickAction(undefined)} />}
@@ -253,7 +265,9 @@ export function EventWorkspace({ id: routeId, initialSection, initialTab, initia
         {visibleActive === "website" && <PlannerClientWebsite key={event.id} event={event} actor={actor} onInvite={inviteFromArea("website")} />}
         {(visibleActive === "aso-ebi" || visibleActive === "accommodation" || visibleActive === "visa-travel") && <EventGuestService key={`${event.id}-${visibleActive}`} event={event} kind={visibleActive} actor={actor} onInvite={inviteFromArea(visibleActive)} /> }
     </div>}
-    {owner && visibleActive === "overview" && level("overview") === "full" && <section aria-label="Event controls" className="flex flex-col gap-4 border-t border-border-subtle pt-5 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-semibold text-text-secondary">Event controls</p><p className="mt-1 text-xs text-text-tertiary">Manage this event’s status or remove it.</p></div><div className="flex flex-wrap gap-2">{cancelled ? <button type="button" onClick={() => reopenPlannerEvent(event.id)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#cfe1d3] bg-white px-3.5 text-xs font-semibold text-brand-primary hover:bg-[#eaf3ed]"><RotateCcw className="size-4" aria-hidden="true" />Reopen event</button> : <button type="button" onClick={() => setCancelling(true)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#edcaca] bg-white px-3.5 text-xs font-semibold text-[#a34c4c] hover:bg-[#fcf2f2]"><Ban className="size-4" aria-hidden="true" />Cancel event</button>}<button type="button" onClick={openRemoval} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#edcaca] bg-white px-3.5 text-xs font-semibold text-[#a34c4c] hover:bg-[#fcf2f2]">{leave ? <LogOut className="size-4" aria-hidden="true" /> : <Trash2 className="size-4" aria-hidden="true" />}{leave ? "Leave event" : "Delete event"}</button></div></section>}
+    {owner && visibleActive === "overview" && level("overview") === "full" && <section aria-label="Event controls" className="flex flex-col gap-4 border-t border-border-subtle pt-5 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-semibold text-text-secondary">Event controls</p><p className="mt-1 text-xs text-text-tertiary">Manage access and this event’s status.</p></div><div className="flex flex-wrap gap-2">
+      <Button id={peopleControlId} type="button" variant="outline" size="sm" className="h-10 px-3.5" leadingIcon={<UsersRound className="size-4" aria-hidden="true" />} onClick={() => setPeople({ returnFocusId: peopleControlId })}>People &amp; access</Button>
+      {cancelled ? <button type="button" onClick={() => reopenPlannerEvent(event.id)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#cfe1d3] bg-white px-3.5 text-xs font-semibold text-brand-primary hover:bg-[#eaf3ed]"><RotateCcw className="size-4" aria-hidden="true" />Reopen event</button> : <button type="button" onClick={() => setCancelling(true)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#edcaca] bg-white px-3.5 text-xs font-semibold text-[#a34c4c] hover:bg-[#fcf2f2]"><Ban className="size-4" aria-hidden="true" />Cancel event</button>}<button type="button" onClick={openRemoval} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#edcaca] bg-white px-3.5 text-xs font-semibold text-[#a34c4c] hover:bg-[#fcf2f2]">{leave ? <LogOut className="size-4" aria-hidden="true" /> : <Trash2 className="size-4" aria-hidden="true" />}{leave ? "Leave event" : "Delete event"}</button></div></section>}
     <EventCancellationDialog event={cancelling ? event : null} onClose={() => setCancelling(false)} />
     <DeleteConfirmation open={deleting} onOpenChange={setDeleting} title={leave ? "Leave event?" : "Delete event?"} description={leave ? eventLeaveDescription(event) : `This permanently removes “${event.name}”, its notes, tasks, questionnaires, budget and attached documents from this browser. This can’t be undone.`} confirmationName={leave ? undefined : event.name} cancelLabel={leave ? "Keep event" : "Cancel"} error={deleteError} busy={deleteBusy} onConfirm={confirmDelete} confirmLabel={leave ? "Leave event" : "Delete event"} />
   </div>;

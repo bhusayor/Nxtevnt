@@ -8,8 +8,6 @@ import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { CollectFormsWorkspace } from "@/components/planner/collect-forms-workspace";
 import { GuestAgeToggle } from "@/components/planner/guest-age-toggle";
-import { refundCreditUse, spendCreditsForGuestMessage } from "@/lib/planner-credits";
-import { processGuestSchedules } from "@/lib/guest-message-scheduling";
 import { getAreaAccess, type EventActor } from "@/lib/event-access";
 import { AreaAccessCard } from "@/components/planner/event-access/area-access";
 import { GuestClientAccessCard } from "@/components/planner/guest-client-access-card";
@@ -194,33 +192,8 @@ export function EventGuestsWorkspace({ event, actor = "planner", initialTab, res
         return { ...current, guestWorkspace: { ...next, clientAccessLevel: latest.clientAccessLevel } };
       });
       return true;
-    } catch (problem) { setFlash(problem instanceof Error ? problem.message : "This change could not be saved in this browser. Please try again."); return false; }
+    } catch (problem) { setFlash(problem instanceof Error ? problem.message : "This change could not be saved. Please try again."); return false; }
   }
-  useEffect(() => {
-    if (actor !== "planner") return;
-    function processDue() {
-      const current = getPlannerEventById(event.id);
-      if (!current || current.cancelledAt || getAreaAccess(current, "planner", "guests") !== "full") return;
-      const workspace = guestWorkspaceData(current.guestWorkspace);
-      if (!guestAccessCapabilities(workspace.clientAccessLevel ?? 3).sendMessages) return;
-      if (!(workspace.scheduledMessages || []).some(message => message.status === "scheduled" && Date.parse(message.scheduledFor) <= Date.now())) return;
-      const charges: string[] = [];
-      try {
-        updatePlannerEvent(event.id, latest => ({
-          ...latest,
-          guestWorkspace: processGuestSchedules(guestWorkspaceData(latest.guestWorkspace), window.location.origin, event.id, new Date().toISOString(), credits => {
-            const usage = spendCreditsForGuestMessage(latest.id, latest.name, credits);
-            if (usage) charges.push(usage.id);
-            return Boolean(usage);
-          }),
-        }));
-      } catch {
-        for (const id of charges) refundCreditUse(id);
-      }
-    }
-    const first = window.setTimeout(processDue, 0), timer = window.setInterval(processDue, 15000);
-    return () => { window.clearTimeout(first); window.clearInterval(timer); };
-  }, [event.id, actor]);
   const props: WorkspaceProps = { event, data, save, notice: setFlash };
   function prepareInvitation(kind: InvitationKind, recipientIds?: string[], sendLater = false) {
     invitationMenu.current?.removeAttribute("open");

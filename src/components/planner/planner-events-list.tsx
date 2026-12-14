@@ -55,7 +55,7 @@ export function PlannerEventsList({ initialTab = "upcoming" }: { initialTab?: Ev
   const filtered = browseEvents(selected, query, filters, order);
   const calendarFocusDate = tab === "completed" ? filtered[0]?.date : tab === "upcoming" ? filtered[0]?.date : upcoming[0]?.date ?? filtered.at(-1)?.date;
   const tabs = [{ id: "upcoming" as const, label: "Upcoming", count: upcoming.length }, { id: "prospect" as const, label: "Prospect", count: prospects.filter(event => !event.prospect?.closedAt).length }, { id: "completed" as const, label: "Completed", count: completed.length }, { id: "cancelled" as const, label: "Cancelled", count: cancelled.length }, { id: "all" as const, label: "All events", count: sorted.length }];
-  const views = [{ id: "cards" as const, label: "Cards view", icon: LayoutGrid }, { id: "calendar" as const, label: "Calendar view", icon: CalendarDays }, { id: "list" as const, label: "List view", icon: List }];
+  const views = [{ id: "cards" as const, label: "Cards view", icon: LayoutGrid }, { id: "list" as const, label: "List view", icon: List }, { id: "calendar" as const, label: "Calendar view", icon: CalendarDays }];
 
   return <div className="@container/events w-full min-w-0 space-y-7">
     <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><h1 className="text-[1.75rem] font-semibold tracking-[-0.04em] sm:text-[2rem]">Events</h1><p className="mt-1 text-sm text-text-secondary">Every celebration, from first idea to final detail.</p></div><div className="flex flex-wrap items-center gap-2"><AddLeadDialog /><Link href="/planner/create-event" className={cn(buttonVariants({ size: "md" }), "create-event-live")}><Plus className="size-4" aria-hidden="true" />Create event</Link></div></header>

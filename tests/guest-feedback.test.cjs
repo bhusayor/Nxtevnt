@@ -28,6 +28,7 @@ const submit = nodes => nodes.find(node => node.type === 'form').props.onSubmit(
 const { emptyGuestWorkspace, guestWorkspaceData, guestAccessCapabilities, guestAge, withGuestAge, guestGroupMembers, linkGuestGroup, guestGatePin } = require('../src/lib/event-guests.ts');
 const { guestCollectForms, collectFormData, createCollectForm, updateCollectForm, renameCollectForm, collectBranding } = require('../src/lib/guest-collect-forms.ts');
 const { guestScheduledInstant, saveGuestSchedule, processGuestSchedules } = require('../src/lib/guest-message-scheduling.ts');
+const { animatedInvitation, guestDeliveryBody, guestMessageDelivery, readAnimatedInvitation } = require('../src/lib/guest-invitations.ts');
 const { GuestList } = require('../src/components/planner/event-guests-workspace.tsx');
 const { EventCheckinPanel } = require('../src/components/planner/event-checkin-panel.tsx');
 const { EventGuestMessagesPanel } = require('../src/components/planner/event-guest-messages-panel.tsx');
@@ -90,6 +91,30 @@ const pins = processGuestSchedules(saveGuestSchedule(data, {...scheduled,id:'cod
 assert(pins.messageRuns[0].recipients.every(r => r.body.includes(guestGatePin(r.id)))); assert(pins.guests.every(g => g.gateCodeSentAt));
 assert.equal(pins.guests[0].invitedAt, undefined, 'Gate codes do not change invitation state');
 const fixture = { id:'e', name:'Celebration', date:'2030-05-20', city:'Lagos', timeZone:'Africa/Lagos', tier:'standard' };
+const invitationEvent = { ...fixture, name: 'Ada & Tobi', location: 'The Garden', eventTypeCategory: 'party', guestWebsiteDesign: 'golden', guestWebsiteUrl: 'https://wedding.example.test/details' };
+assert.equal(animatedInvitation(invitationEvent, 'Invitation', { animation: 'theme' }).motion, 'lights');
+assert.equal(animatedInvitation({ ...invitationEvent, guestWebsiteDesign: 'classic' }, 'Invitation', { animation: 'theme' }).motion, 'reveal');
+const emailDelivery = guestMessageDelivery({ kind: 'Invitation', body: '<b>Details</b>', animation: 'theme', includeWebsiteLink: false }, 'https://example.test', 'e', ['Email', 'SMS'], invitationEvent);
+assert.match(emailDelivery.animatedDelivery.emailHtml, /href="https:\/\/example\.test\/guest\/invitation#[^"]+"[^>]+>Play invitation<\/a>/);
+assert(emailDelivery.animatedDelivery.emailHtml.includes('&lt;b&gt;Details&lt;/b&gt;'));
+assert(!emailDelivery.animatedDelivery.emailHtml.includes(invitationEvent.guestWebsiteUrl));
+assert.equal(guestMessageDelivery({ kind: 'Invitation', body: 'Message', animation: 'theme' }, 'https://example.test', 'e', ['WhatsApp'], invitationEvent).animatedDelivery.emailHtml, undefined);
+const animatedSchedule = { ...scheduled, appearance: 'custom', animation: 'sweep', includeWebsiteLink: false };
+const sentInvitation = processGuestSchedules(saveGuestSchedule(data, animatedSchedule, now), 'https://example.test', 'e', '2030-01-02T09:00:01Z', charge, invitationEvent).messageRuns[0];
+assert.match(sentInvitation.animatedDelivery.emailHtml, /Play invitation<\/a>/);
+assert(sentInvitation.body.includes('/guest/e/rsvp'));
+assert(!sentInvitation.body.includes(invitationEvent.guestWebsiteUrl));
+assert.deepEqual(readAnimatedInvitation(new URL(sentInvitation.body.split('Play invitation: ')[1]).hash), {
+  kind: 'Invitation', title: 'Ada & Tobi', date: '2030-05-20', venue: 'The Garden', appearance: 'custom', motion: 'sweep',
+});
+const saveTheDateBody = guestDeliveryBody({ kind: 'Save the date', body: 'Save the date', animation: 'theme' }, 'https://example.test', 'e', invitationEvent);
+assert(saveTheDateBody.includes(invitationEvent.guestWebsiteUrl));
+assert(saveTheDateBody.includes('Play invitation: '));
+assert(!saveTheDateBody.includes('/guest/e/rsvp'));
+const reminderBody = guestDeliveryBody({ kind: 'Reminder', body: 'Reminder', animation: 'theme' }, 'https://example.test', 'e', invitationEvent);
+assert(reminderBody.includes('/guest/e/rsvp'));
+assert(!reminderBody.includes(invitationEvent.guestWebsiteUrl));
+assert(!reminderBody.includes('Play invitation: '));
 const save = recipe => { if (failSave) return false; try { data = recipe(data); return true; } catch { return false; } };
 const guestProps = () => ({ event:fixture, data, save, notice() {}, access:guestAccessCapabilities(3), onCompose:(kind,ids) => { composed={kind,ids}; } });
 const draw = () => render(GuestList, guestProps());

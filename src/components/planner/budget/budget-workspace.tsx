@@ -56,7 +56,7 @@ export function BudgetWorkspace({ fixedEventId, embedded = false, unassignedOnly
 
   if (!ready) return <div className="h-80 animate-pulse rounded-xl bg-white" aria-label="Loading budget" />;
   if (fixedEventId && events.find(event => event.id === fixedEventId)?.stage === "prospect") return <div className="rounded-2xl border border-border-subtle bg-white p-8 text-center"><h1 className="text-xl font-semibold">Full planning starts after conversion.</h1><p className="mt-2 text-sm text-text-secondary">Proposals, your fee and invoices are available on the prospect’s page.</p><Link href={`/planner/events/${fixedEventId}`} className={cn(buttonVariants(), "mt-5")}>Open prospect</Link></div>;
-  if (fixedEventId && !events.some((event) => event.id === fixedEventId)) return <div className="rounded-xl border border-border-subtle bg-white px-6 py-12 text-center"><h1 className="text-lg font-semibold">Event not found</h1><p className="mt-2 text-sm text-text-secondary">This event may be saved in another browser.</p><Link href="/planner/events" className={cn(buttonVariants({ size: "sm" }), "mt-5")}>Back to events</Link></div>;
+  if (fixedEventId && !events.some((event) => event.id === fixedEventId)) return <div className="rounded-xl border border-border-subtle bg-white px-6 py-12 text-center"><h1 className="text-lg font-semibold">Event not found</h1><Link href="/planner/events" className={cn(buttonVariants({ size: "sm" }), "mt-5")}>Back to events</Link></div>;
 
   const eventId = fixedEventId ?? null;
   const context = budgetContext(events, store, eventId, currency);

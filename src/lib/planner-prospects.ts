@@ -4,7 +4,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { createPlannerEvent, eventCovers, getPlannerEventById, isEventCancelled, isProspect, updatePlannerEvent, usePlannerEvents, type PlannerEvent } from "./planner-events";
 import { refundCreditUse, spendCreditForEvent } from "./planner-credits";
 import { addPlannerClient } from "./planner-clients";
-import { convertPlannerInquiry, getPlannerInquiries } from "./planner-business";
+import { convertPlannerInquiry, getPlannerInquiries, getPlannerProfile } from "./planner-business";
 
 export type LeadStatus = "enquiry" | "in-talks" | "booked";
 export type FeePayment = { id: string; amount: number; date: string; reference: string; invoiceId?: string; creditAllocationId?: string };
@@ -20,7 +20,7 @@ export type LeadDraft = {
   budget: string; fee: string; currency: string; location: string; guests: string; foundVia: string; notes: string;
 };
 export const leadStatuses: { value: LeadStatus; label: string }[] = [{ value: "enquiry", label: "Enquiry" }, { value: "in-talks", label: "In talks" }, { value: "booked", label: "Booked" }];
-export const emptyLeadDraft = (): LeadDraft => ({ name: "", clientId: "", clientName: "", email: "", phone: "", inviteClient: false, type: "Wedding", otherType: "", status: "enquiry", pendingDate: "", budget: "", fee: "", currency: "NGN", location: "", guests: "", foundVia: "", notes: "" });
+export const emptyLeadDraft = (): LeadDraft => ({ name: "", clientId: "", clientName: "", email: "", phone: "", inviteClient: false, type: "Wedding", otherType: "", status: "enquiry", pendingDate: "", budget: "", fee: "", currency: getPlannerProfile().defaultCurrency ?? "NGN", location: "", guests: "", foundVia: "", notes: "" });
 export function leadDraftFromEvent(event: PlannerEvent): LeadDraft {
   const known = ["Wedding", "Corporate", "Party"].includes(event.type);
   return { ...emptyLeadDraft(), name: event.name, clientId: event.clientId || "", clientName: event.clientName, email: event.prospect?.clientEmail || "", phone: event.prospect?.clientPhone || "", inviteClient: event.prospect?.inviteClient || false, type: known && event.eventTypeCategory !== "other" ? event.type : "Others", otherType: known && event.eventTypeCategory !== "other" ? "" : event.type, status: event.prospect?.status || "enquiry", pendingDate: event.prospect?.pendingDate || event.date, budget: event.targetBudget || event.budget, fee: event.prospect?.fee ? String(event.prospect.fee) : "", currency: event.currency || "NGN", location: event.location, guests: event.guestCount, notes: event.description, foundVia: event.prospect?.foundVia || "" };
@@ -53,7 +53,7 @@ export function saveProspect(draft: LeadDraft, existingId?: string, sourceInquir
     updatePlannerEvent(existing.id, current => ({ ...current, ...fields }));
     return getPlannerEventById(existing.id)!;
   }
-  const event = createPlannerEvent({ ...fields, sourceInquiryId, startTime: "", endTime: "", timeZone: "Africa/Lagos", image: eventCovers[draft.type === "Corporate" ? 2 : draft.type === "Party" ? 3 : 1].src }, newId);
+  const event = createPlannerEvent({ ...fields, sourceInquiryId, startTime: "", endTime: "", timeZone: getPlannerProfile().timeZone ?? "Africa/Lagos", image: eventCovers[draft.type === "Corporate" ? 2 : draft.type === "Party" ? 3 : 1].src }, newId);
   // createPlannerEvent deliberately has no credit side effect; conversion owns credit use.
   return event;
 }

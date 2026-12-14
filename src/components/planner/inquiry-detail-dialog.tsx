@@ -29,7 +29,7 @@ export function InquiryDetailContent({ inquiry, error, example = false, onClose,
   const budget = inquiryBudget(inquiry);
   const emailHref = links.email && draft.trim() ? `${links.email}&body=${encodeURIComponent(draft.trim())}` : links.email;
   function saveDraft() {
-    try { window.localStorage.setItem(draftStorageKey(inquiry.id), draft.trim()); setDraftNotice("Draft saved in this browser."); }
+    try { window.localStorage.setItem(draftStorageKey(inquiry.id), draft.trim()); setDraftNotice("Draft saved."); }
     catch { setDraftNotice("Draft couldn’t be saved. Please try again."); }
   }
   return <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }}><Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" /><Dialog.Content className="fixed left-1/2 top-1/2 z-50 flex max-h-[85dvh] w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-border-subtle bg-white shadow-2xl">

@@ -169,7 +169,7 @@ export function InlineNoteComposer({ onSave, initialNote, onCancel, autoFocus = 
       setHasContent(false); setLinkOpen(false); setEmojiOpen(false); setError("");
       setTitle("");
       setUsedVoice(false);
-    } else setError("Your note couldn’t be saved in this browser. Please try again.");
+    } else setError("Your note couldn’t be saved. Please try again.");
   }
 
   return <section aria-label={initialNote ? "Edit note inline" : "Capture a thought"} className="overflow-hidden rounded-2xl border border-border-subtle bg-white shadow-[0_8px_28px_-24px_rgba(20,45,30,.25)]"><header className="flex items-center gap-3 px-5 pt-5 sm:px-6"><span className="flex size-9 items-center justify-center rounded-xl bg-[#fbf2e7] text-[#a4671c]"><Pencil className="size-4" aria-hidden="true" /></span><h3 className="text-sm font-semibold">{initialNote ? "Edit note" : "Capture a thought"}</h3></header>

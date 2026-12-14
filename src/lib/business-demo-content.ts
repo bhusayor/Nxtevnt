@@ -17,6 +17,8 @@ export const reviewExpiryEventId = id("event-corporate");
 export const reviewBookingItemId = id("budget-item-0");
 export const reviewUnbookedItemId = id("budget-unbooked-installment");
 export const reviewBookingPhone = "+12025550127";
+export const reviewGeneralBudgetGroupName = "Vendors & guest experience";
+export const reviewGeneralBudgetGroupId = (eventId: string) => id(`budget-${eventId}`);
 
 export function reviewUnbookedPayment(group: BudgetGroup, paymentDate: string): BudgetItem {
   return {
@@ -84,10 +86,42 @@ export function buildBusinessDemoContent(today: string) {
   const vendors: SavedVendor[] = [
     ["eden", "Eden Bloom Styling", "Decor,Florals", "Lagos", 900000], ["ndudi", "Ndudi Kitchen", "Catering,Small chops", "Enugu", 9500], ["sugar", "Sugar Lane", "Cake,Desserts", "Lagos", 280000], ["frame", "Frame & Story", "Photography,Video", "Lagos", 850000], ["hall", "The Grand Hall", "Venue,Rentals", "Lagos", 1800000], ["bar", "Classic Bar Co.", "Drinks,Bar", "Abuja", 450000], ["sound", "SoundCraft AV", "Sound,Lighting", "Lagos", 650000], ["guest", "GuestPath Ushers", "Ushers,Guest experience", "Lagos", 180000], ["mc", "Bayo the MC", "MC,Entertainment", "Ibadan", 250000], ["print", "Inkspot Press & Stationery", "Stationery,Invitations", "Lagos", 95000],
   ].map(([key, name, categories, city, price], index) => ({ id: id(`vendor-${key}`), name: String(name), categories: String(categories).split(","), city: String(city), price: Number(price), currency: "NGN", phone: "", email: `hello@${key}.example`, instagram: "", preferred: index < 4 }));
-  const groups: BudgetGroup[] = events.filter(event => event.stage !== "prospect" && event.id !== collectReviewEventId).map(event => ({ id: id(`budget-${event.id}`), name: "Vendors & guest experience", eventId: event.id, currency: "NGN", createdAt }));
-  const items: BudgetItem[] = vendors.slice(0, 7).map((vendor, index) => { const event = events[index % 2], amount = [1200000, 1600000, 350000, 950000, 2200000, 650000, 850000][index], paid = index < 3 ? amount * .5 : 0; return { id: id(`budget-item-${index}`), groupId: groups.find(group => group.eventId === event.id)!.id, eventId: event.id, name: ["Reception styling & florals", "Guest catering package", "Celebration cake & dessert table", "Photography and event film", "Venue hire & furniture", "Bar service & welcome drinks", "Sound, stage & lighting"][index], vendor: vendor.name, vendorContact: { name: vendor.name, phone: index === 0 ? reviewBookingPhone : "", whatsapp: index === 0 ? reviewBookingPhone : "", email: vendor.email }, vendorStatus: "booked", currency: "NGN", budgeted: amount, invoiced: amount, paid, status: paid ? "partially-paid" : "upcoming", paymentDate: date(5 + index), installments: [], attachments: [], payments: paid ? [{ id: id(`vendor-payment-${index}`), amount: paid, date: date(-12), method: "bank-transfer", reference: "Sample vendor deposit", note: "", createdAt: at(date(-12)) }] : [], notes: "Scope agreed. Confirm setup timings on the final vendor call.", createdAt }; });
-  items.push(reviewUnbookedPayment(groups[0], date(4)));
-  const vendorReviews = vendors.map((vendor, index) => ({ id: id(`vendor-review-${index}`), vendorId: vendor.id, rating: index % 4 === 0 ? 4 : 5, note: ["Beautiful attention to detail. The team understood the brief and kept us updated from setup to handover.", "Reliable, well organised and lovely with our guests. We would happily work together again.", "The quality was excellent. A little more notice on arrival time would make the next booking even smoother."][index % 3], createdAt: at(date(-30 - index * 4)) }));
+  const groups: BudgetGroup[] = [];
+  function budgetGroup(eventId: string, name: string) {
+    const key = `${reviewGeneralBudgetGroupId(eventId)}:${name.toLowerCase().replace(/[^a-z]+/g, "-")}`;
+    const existing = groups.find(group => group.id === key);
+    if (existing) return existing;
+    const group = { id: key, name, eventId, currency: "NGN", createdAt };
+    groups.push(group);
+    return group;
+  }
+  const items = [
+    { name: "Reception styling & florals", group: "Decor & Styling", amount: 1200000 },
+    { name: "Guest catering package", group: "Catering & Drinks", amount: 1600000 },
+    { name: "Celebration cake & dessert table", group: "Catering & Drinks", amount: 350000 },
+    { name: "Photography and event film", group: "Photography & Video", amount: 950000 },
+    { name: "Venue hire & furniture", group: "Venue & Rentals", amount: 2200000 },
+    { name: "Bar service & welcome drinks", group: "Catering & Drinks", amount: 650000 },
+    { name: "Sound, stage & lighting", group: "Music & Entertainment", amount: 850000 },
+  ].map(({ name, group, amount }, index): BudgetItem => {
+    const event = events[index % 2], vendor = vendors[index], paid = index < 3 ? amount * .5 : 0;
+    return {
+      id: id(`budget-item-${index}`), groupId: budgetGroup(event.id, group).id, eventId: event.id, name, vendor: vendor.name,
+      vendorContact: { name: vendor.name, phone: index === 0 ? reviewBookingPhone : "", whatsapp: index === 0 ? reviewBookingPhone : "", email: vendor.email },
+      vendorStatus: "booked", currency: "NGN", budgeted: amount, invoiced: amount, paid, status: paid ? "partially-paid" : "upcoming",
+      paymentDate: date(5 + index), installments: [], attachments: [],
+      payments: paid ? [{ id: id(`vendor-payment-${index}`), amount: paid, date: date(-12), method: "bank-transfer", reference: "Sample vendor deposit", note: "", createdAt: at(date(-12)) }] : [],
+      notes: "Scope agreed. Confirm setup timings on the final vendor call.", createdAt,
+    };
+  });
+  items.push(reviewUnbookedPayment(budgetGroup(events[0].id, "Stationery & Printing"), date(4)));
+  const vendorReviews = vendors.map((vendor, index) => {
+    const event = events[index % 3 === 0 || index > 3 ? 3 : 2];
+    return { id: id(`vendor-review-${index}`), vendorId: vendor.id, eventId: event.id, eventName: event.name,
+      rating: index % 4 === 0 ? 4 : 5, note: ["Beautiful attention to detail. The team understood the brief and kept us updated from setup to handover.", "Reliable, well organised and lovely with our guests. We would happily work together again.", "The quality was excellent. A little more notice on arrival time would make the next booking even smoother."][index % 3],
+      createdAt: at(date(-30 - index * 4)),
+    };
+  });
   const checkIns: StaffCheckIn[] = [];
   const ratings: StaffCheckIn["rating"][] = ["Outstanding", "Strong", "Steady", "Needs support"];
   members.forEach((member, index) => {
@@ -98,9 +132,9 @@ export function buildBusinessDemoContent(today: string) {
     }
   });
   const profileReviews: ProfileReview[] = [
-    { id: id("client-review-damilola"), author: "Damilola Adeyemi", rating: 5, body: "From our first conversation to the last dance, everything felt considered. We could be present with our families because the team had every detail in hand.", createdAt: at(date(-105)) },
-    { id: id("client-review-reni"), author: "Reni Williams", rating: 5, body: "My birthday felt so personal. The room was beautiful, the food was wonderful and I never had to chase a single vendor. Thank you for making it such a joyful day.", createdAt: at(date(-40)) },
-    { id: id("client-review-okoro"), author: "Mrs Okoro", rating: 4, body: "A thoughtful and dependable team. They listened to our family and made the celebration feel like us. We are looking forward to working together again.", createdAt: at(date(-75)) },
+    { id: id("client-review-damilola"), eventId: events[3].id, eventName: events[3].name, eventDate: events[3].date, eventType: "Wedding", status: "Verified by planner", services: ["Full planning", "Event-day coordination"], ratings: { "Value": 5, "Quality": 5, "On time": 5, "Communication": 5, "Professionalism": 5 }, author: "Damilola Adeyemi", rating: 5, body: "From our first conversation to the last dance, everything felt considered. We could be present with our families because the team had every detail in hand.", createdAt: at(date(-105)) },
+    { id: id("client-review-reni"), eventId: events[2].id, eventName: events[2].name, eventDate: events[2].date, eventType: "Party", status: "Pending", services: ["Full planning", "Event-day coordination"], ratings: { "Value": 5, "Quality": 5, "On time": 5, "Communication": 5, "Professionalism": 5 }, author: "Reni Williams", rating: 5, body: "My birthday felt so personal. The room was beautiful, the food was wonderful and I never had to chase a single vendor. Thank you for making it such a joyful day.", createdAt: at(date(-40)) },
+    { id: id("client-review-okoro"), eventId: events[4].id, eventName: events[4].name, eventDate: events[4].date, eventType: "Party", status: "Verified by planner", services: ["Full planning", "Event-day coordination"], ratings: { "Value": 4, "Quality": 4, "On time": 4, "Communication": 4, "Professionalism": 4 }, author: "Mrs Okoro", rating: 4, body: "A thoughtful and dependable team. They listened to our family and made the celebration feel like us. We are looking forward to working together again.", createdAt: at(date(-75)) },
   ];
   const inquiries: PlannerInquiry[] = [
     { id: id("quote-daniel"), name: "Daniel Akinwale", email: "daniel@client.example", subject: "Quote for our company dinner", message: "We are planning a year-end dinner for 200 guests. We need full planning, vendor coordination and support on the day. Could you share your planning fee and what is included?", createdAt: at(date(-2)), status: "open", senderType: "client", eventType: "Corporate", eventDate: date(60), location: "Victoria Island, Lagos", guestCount: 200, budgetMax: 12000000, currency: "NGN", services: ["Full planning", "Event-day coordination"], receivedVia: "Website", requestDetail: "Planning fee quote" },

@@ -27,6 +27,7 @@ const input=(nodes,label)=>{const n=nodes.find(n=>n.props?.label===label);assert
 const submit=nodes=>nodes.find(n=>n.type==='form').props.onSubmit({preventDefault(){}});
 const services=require('../src/lib/guest-services.ts'), control=require('../src/lib/event-control-room.ts');
 const access = require('../src/lib/event-access.ts');
+const { approvePrototypeAreaRequest, prototypeApprovalAt } = require('../src/lib/prototype-area-approval.ts');
 const {saveServiceOption,submitServiceRequest,changeServiceRequest,recordServicePayment,eventGuestServices,serviceRemaining,serviceSummary,serviceBookingUrl,servicePaid}=services;
 const fixture={id:'fixture',name:'Ada & Tobi',clientName:'Ada',date:'2030-08-20',currency:'NGN',tier:'premium',sections:{tasks:[{id:'keep-task'}],decisions:[{id:'keep-decision'}],agenda:[]}};
 const option=(kind,overrides={})=>({id:kind,kind,title:kind,description:'Option details',mode:'managed',url:'',price:100,currency:'NGN',quantity:kind==='aso-ebi'?5:undefined,rooms:kind==='accommodation'?[{id:'double',name:'Double',rate:250,total:2},{id:'single',name:'Single',rate:100}]:[],location:'Lagos',phone:'',cutoff:'',service:'Visa help',published:false,active:true,updatedAt:'',updatedBy:'client',...overrides});
@@ -127,7 +128,7 @@ const unknownHotel=option('accommodation',{published:true,rooms:[{id:'unknown',n
 nodes=render(ServiceOptionCard,{event:fixture,option:unknownHotel,onRequest(){}});assert(text(nodes).includes('availability is with the hotel'));assert(!text(nodes).includes('of 0 left'));
 nodes=render(ServiceOptionCard,{event:hotel,option:hotel.guestServices.options[0],onRequest(){}});assert(/0\s+of\s+2\s+left/.test(text(nodes)));
 assert.deepEqual(clientNavGroups[0].items.slice(1).map(i=>i.href),['/client/aso-ebi','/client/accommodation','/client/visa-travel']);
-nodes=render(PlannerDesktopSidebar,{collapsed:false,onToggle(){},home:'/client',role:'client',pathname:'/client/accommodation',groups:clientNavGroups});assert.equal(nodes.filter(n=>n.props?.['aria-current']==='page').length,1);assert(nodes.find(n=>n.props?.href==='/client/accommodation'&&n.props['aria-current']==='page'));
+nodes=render(PlannerDesktopSidebar,{pinned:true,onTogglePin(){},home:'/client',role:'client',pathname:'/client/accommodation',groups:clientNavGroups});assert.equal(nodes.filter(n=>n.props?.['aria-current']==='page').length,1);assert(nodes.find(n=>n.props?.href==='/client/accommodation'&&n.props['aria-current']==='page'));
 // Control room starts with configuration, not task/decision totals. Its phone preview never writes reports.
 currentEvent={...fixture};const boardUI=()=>render(EventControlRoom,{event:currentEvent});nodes=boardUI();assert(!text(nodes).includes('Open tasks'));button(nodes,'Set up control room').props.onClick();assert.equal(currentEvent.controlRoom.areas.length,6);
 const beforePreview=JSON.stringify(currentEvent);const phone=boardUI().find(n=>n.type===CrewBoard);phone.props.onReport(currentEvent.controlRoom.areas[0].id,'help-now','Preview');assert.equal(JSON.stringify(currentEvent),beforePreview);
@@ -157,9 +158,26 @@ assert.equal(access.accessRequestFor(access.decideAreaAccess(pending, requestAcc
 const granted=access.decideAreaAccess(pending,requestAccess,true);
 assert.equal(access.getAreaAccess(granted,'planner','accommodation'),'full');
 assert(granted.visibleTabs.includes('accommodation'),'Approval also enables the tab');
+for (const area of ['aso-ebi', 'accommodation', 'visa-travel', 'control-room']) {
+  const waiting = access.requestAreaAccess(access.setPlannerAreaAccess(fixture, area, 'view'), 'planner', area, 'Amaka');
+  const request = access.accessRequestFor(waiting, 'planner', area);
+  const due = prototypeApprovalAt(waiting, request);
+  assert(Number.isFinite(due));
+  assert.equal(approvePrototypeAreaRequest(waiting, request, due - 1), waiting);
+  const approved = approvePrototypeAreaRequest(waiting, request, due);
+  assert.equal(access.getAreaAccess(approved, 'planner', area), 'full');
+  assert.equal(access.accessRequestFor(approved, 'planner', area).status, 'approved');
+  assert.equal(approvePrototypeAreaRequest(approved, request, due), approved);
+  const declined = access.decideAreaAccess(waiting, request, false);
+  assert.equal(approvePrototypeAreaRequest(declined, request, due), declined);
+}
+const pendingWebsite = access.requestAreaAccess(fixture, 'planner', 'website', 'Amaka');
+assert.equal(prototypeApprovalAt(pendingWebsite, access.accessRequestFor(pendingWebsite, 'planner', 'website')), null);
+assert(!text(render(EventControlRoom,{event:access.setPlannerAreaAccess(fixture,'control-room','view')})).includes('Set up control room'));
 currentEvent=granted;
 assert(text(render(ClientGuestServiceManager,{event:currentEvent,kind:'accommodation',actor:'planner'})).includes('Add option'));
-assert(text(render(PlannerClientWebsite,{event:currentEvent})).includes('No change from the current design.'));
+assert.match(text(render(PlannerClientWebsite,{event:currentEvent})), /Website design:\s*Classic/);
+assert.match(text(render(PlannerClientWebsite,{event:{...currentEvent,guestWebsiteDesign:'modern'}})), /Website design:\s*Modern/);
 assert(!text(render(PlannerClientWebsite,{event:currentEvent})).includes('Sample guest website'));
 
 const profile={accountId:'tammy-travel',name:'Tammy Bello',business:'Tammy Travel Concierge'};

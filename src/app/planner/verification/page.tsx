@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   description: "Complete your NXTEVNT planner verification.",
 };
 
-export default function PlannerVerificationPage() {
-  return <VerificationWorkspace />;
+export default async function PlannerVerificationPage({ searchParams }: PageProps<"/planner/verification">) {
+  const { from } = await searchParams;
+  return <VerificationWorkspace fromSettings={from === "settings"} />;
 }

@@ -24,7 +24,10 @@ invoices.recordFeePayment(lead.id, invoice.id, 250, '2026-11-15', 'fixture', 'pa
 assert.deepEqual(model.feeSummary(events.getPlannerEventById(lead.id)), { total: 1000, paid: 250, balance: 750, percent: 25 });
 assert.throws(() => invoices.recordFeePayment(lead.id, invoice.id, 751, '2026-11-15', ''), /no more/);
 assert.throws(() => invoices.recordFeePayment(lead.id, invoice.id, 1.111, '2026-11-15', ''), /decimal/);
-assert.throws(() => invoices.savePlannerInvoice(lead.id, { ...invoice, id: 'too-many', amount: 1 }), /exceed/);
+const aboveFee = { ...invoice, id: 'over-fee', number: 'INV-002', amount: 1 };
+assert(invoices.invoiceExceedsFee(events.getPlannerEventById(lead.id), aboveFee));
+invoices.savePlannerInvoice(lead.id, aboveFee);
+assert(events.getPlannerEventById(lead.id).plannerInvoices.some(row => row.id === aboveFee.id));
 assert.throws(() => model.saveProspect({ ...model.leadDraftFromEvent(events.getPlannerEventById(lead.id)), fee: '500' }, lead.id), /invoices/);
 const template = { id: 'brief', title: 'Short brief', category: 'other', sections: [{ id: 'section', title: 'About the day', questions: [{ id: 'vision', label: 'Your vision', required: true }, { id: 'extra', label: 'Extra', required: false }] }] };
 const questionnaire = enquiry.attachProspectQuestionnaire(lead.id, template);

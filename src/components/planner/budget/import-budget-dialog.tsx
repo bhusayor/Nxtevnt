@@ -92,7 +92,7 @@ export function ImportBudgetDialog({ open, onOpenChange, events, targetEventId, 
       importBudgetData(plan.groups, plan.items);
       setResult({ added: plan.added, updated: plan.updated, groups: plan.groups.length, skipped: plan.skipped });
       setStage("success"); setError(""); onImported();
-    } catch { setError("The import couldn’t be saved in this browser. Your file is unchanged; please try again."); }
+    } catch { setError("The import couldn’t be saved. Your file is unchanged; please try again."); }
   }
   function back() { setError(""); setStage(stage === "confirm" ? "preview" : stage === "preview" ? "mapping" : stage === "mapping" && sheets.length > 1 ? "sheet" : "upload"); }
   const eventName = events.find((event) => event.id === targetId)?.name ?? "General / no event";

@@ -15,12 +15,13 @@ import { cn } from "@/lib/utils/cn";
 import { ServiceDialog } from "../guest-services/service-ui";
 import { BudgetGroupBadge } from "./budget-group-icon";
 import { panel, QuoteComparison, QuoteRow, type QuoteAction } from "./event-quote-display";
+import { CountCard } from "../business/business-ui";
 import { EventQuoteForm } from "./event-quote-form";
 import { QuoteChangeNotice, type QuoteNotice } from "./quote-change-notice";
 import { EventQuoteThread, QuoteNudge } from "./event-quote-thread";
 
 type OpenDialog =
-  | { action: "received" | "waiting"; itemId?: string }
+  | { action: "add"; itemId?: string }
   | { action: "edit" | "assign" | "book" | "nudge"; quote: EventQuote };
 
 function statusConfirmation(action: QuoteStatusAction, quote: EventQuote) {
@@ -155,16 +156,11 @@ export function EventQuotesWorkspace({ event, items, groups, initialQuoteId }: {
         <p className="mt-1 text-sm text-text-secondary">Track vendor replies, compare prices and decide what to book.</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" variant="outline" onClick={() => setDialog({ action: "waiting" })}>I asked for a quote</Button>
-        <Button type="button" size="sm" leadingIcon={<Plus className="size-4" />} onClick={() => setDialog({ action: "received" })}>Add quote</Button>
+        <Button type="button" size="sm" leadingIcon={<Plus className="size-4" />} onClick={() => setDialog({ action: "add" })}>Add quote</Button>
       </div>
     </header>
       <dl className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4" aria-label="Event quote summary">
-        {metrics.map(({ label, value, icon: Icon, tone }) => <div key={label} className={cn(panel, "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 p-3 sm:p-4")}>
-          <dt className="col-span-2 row-start-2 text-xs font-medium text-text-secondary">{label}</dt>
-          <dd className="row-start-1 text-2xl font-semibold tabular-nums tracking-tight">{value}</dd>
-          <span className={cn("col-start-2 row-start-1 grid size-8 place-items-center rounded-lg", tone)}><Icon className="size-4" aria-hidden="true" /></span>
-        </div>)}
+        {metrics.map(({ label, value, icon: Icon, tone }) => <CountCard key={label} label={label} value={value} icon={<Icon className="size-4" />} tone={tone} />)}
       </dl>
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle" role="group" aria-label="Quote list view">
       <div className="flex items-center gap-5">
@@ -200,7 +196,7 @@ export function EventQuotesWorkspace({ event, items, groups, initialQuoteId }: {
               <BudgetGroupBadge name={groups.find(group => group.id === item.groupId)?.name ?? item.name} />
               <span className="min-w-0 break-words text-sm">{item.name} <span className="text-xs text-text-secondary">· {formatBudgetMoney(item.budgeted, currency)}</span></span>
             </div>
-            <Button size="sm" type="button" variant="outline" onClick={() => setDialog({ action: "received", itemId: item.id })}>Add quote</Button>
+            <Button size="sm" type="button" variant="outline" onClick={() => setDialog({ action: "add", itemId: item.id })}>Add quote</Button>
           </li>)}</ul>
       </details>}
       {!sampleData && !active.length && !unquoted.length && !grouped.length && <section className={cn(panel, "border-dashed p-8 text-center")}><h3 className="font-semibold">No quotes yet</h3><p className="mt-2 text-sm text-text-secondary">Record a request or add a quote you’ve received. You can create a budget item as you go.</p></section>}
@@ -219,11 +215,11 @@ export function EventQuotesWorkspace({ event, items, groups, initialQuoteId }: {
       {error && !dialog && !statusChange && <p role="alert" className="mb-3 rounded-lg bg-error-soft p-3 text-sm text-error">{error}</p>}
       <EventQuoteThread event={event} quote={current} sample={currentIsSample} onAction={kind => action(kind, current)} onSaved={report} />
     </ServiceDialog> :
-      selectedId ? <ServiceDialog title="Quote unavailable" description="This quote may be stored in another browser." onClose={() => setSelectedId(undefined)}>
+      selectedId ? <ServiceDialog title="Quote unavailable" description="Return to Quotes to continue." onClose={() => setSelectedId(undefined)}>
         <Button type="button" variant="outline" onClick={() => setSelectedId(undefined)}>Back to quotes</Button>
       </ServiceDialog> : <QuoteChangeNotice notice={notice} onChange={setNotice} />}
     {error && !current && !dialog && !statusChange && <p role="alert" className="rounded-lg bg-error-soft p-3 text-sm text-error">{error}</p>}
-    {dialog && (dialog.action === "received" || dialog.action === "waiting" || dialog.action === "edit" || dialog.action === "assign") && <EventQuoteForm
+    {dialog && (dialog.action === "add" || dialog.action === "edit" || dialog.action === "assign") && <EventQuoteForm
       event={event} mode={dialog.action} quote={"quote" in dialog ? dialog.quote : undefined} initialItem={"itemId" in dialog ? dialog.itemId : undefined}
       groups={groups} items={realItems} quotes={realQuotes} vendorNames={vendors.map(vendor => vendor.name)} onClose={() => setDialog(null)} onSaved={(message, undo) => { setDialog(null); report(message, undo); }}
     />}

@@ -75,11 +75,11 @@ export function createMoodboard(event: PlannerEvent, input: Pick<MoodboardBoard,
 }
 
 export function publishMoodboard(event: PlannerEvent, id: string, published: boolean, activity: BoardActivity): PlannerEvent {
-  if (event.cancelledAt) throw Error("Reopen this event before publishing a board.");
+  if (event.cancelledAt) throw Error("Reopen this event before changing board sharing.");
   const current = materialize(event), board = requireBoard(current, id);
   if (board.source !== "planner") throw Error("Client boards are already visible to the client.");
   if (isMoodboardPublished(board) === published) return current;
-  return record({ ...current, moodboardBoards: current.moodboardBoards!.map(board => board.id === id ? { ...board, publication: published ? "published" : "draft", publishedAt: published ? activity.createdAt : board.publishedAt } : board) }, id, { ...activity, kind: "published", body: published ? "Published the board. The client can now see its images and links." : "Unpublished the board. It is now a planner-only draft." });
+  return record({ ...current, moodboardBoards: current.moodboardBoards!.map(board => board.id === id ? { ...board, publication: published ? "published" : "draft", publishedAt: published ? activity.createdAt : board.publishedAt } : board) }, id, { ...activity, kind: "published", body: published ? "Shared the board with the client." : "Stopped sharing the board. It is now a planner-only draft." });
 }
 
 /** Opening a board updates a per-viewer watermark, not its content or updated date. */

@@ -49,6 +49,13 @@ export type RsvpFormSection = { id: string; title: string };
 export type RsvpForm = { allowSelfAdded: boolean; sections: RsvpFormSection[]; questions: RsvpFormQuestion[] };
 export type GuestMessageChannel = "Email" | "WhatsApp" | "SMS";
 export type GuestMessageKind = "Invitation" | "Reminder" | "Save the date" | "General update" | "Gate codes";
+export type GuestInvitationMotion = "reveal" | "lights" | "sweep";
+export type GuestWebsiteDesign = "classic" | "golden" | "modern";
+export type GuestInvitationOptions = {
+  appearance?: "site" | "custom";
+  animation?: "theme" | GuestInvitationMotion;
+  includeWebsiteLink?: boolean;
+};
 export type GuestDeliveryStatus = "read" | "opened" | "delivered" | "failed" | "pending";
 export type GuestMessageRecipient = {
   id: string;
@@ -58,7 +65,7 @@ export type GuestMessageRecipient = {
   rsvp: boolean;
   body?: string;
 };
-export type GuestMessage = {
+export type GuestMessage = GuestInvitationOptions & {
   id: string;
   subject: string;
   body: string;
@@ -84,8 +91,13 @@ export type GuestMessageRun = {
   author: string;
   scheduledId?: string;
   prototype?: boolean;
+  animatedDelivery?: {
+    playbackUrl: string;
+    message: string;
+    emailHtml?: string;
+  };
 };
-export type GuestScheduledMessage = { id: string; kind: GuestMessageKind; subject: string; body: string; channels: GuestMessageChannel[]; recipientIds: string[]; replyTo: string; scheduledFor: string; timeZone: string; createdAt: string; status: "scheduled" | "processed" | "cancelled" | "failed"; error?: string; creditsNeeded?: number };
+export type GuestScheduledMessage = GuestInvitationOptions & { id: string; kind: GuestMessageKind; subject: string; body: string; channels: GuestMessageChannel[]; recipientIds: string[]; replyTo: string; scheduledFor: string; timeZone: string; createdAt: string; status: "scheduled" | "processed" | "cancelled" | "failed"; error?: string; creditsNeeded?: number };
 export type GuestGateSettings = {
   allowWalkIns: boolean;
   automaticCodes: boolean;

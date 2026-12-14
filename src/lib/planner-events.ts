@@ -168,6 +168,7 @@ export type PlannerEvent = {
   guestServices?: import("./guest-services").GuestServices;
   peopleAccess?: import("./event-access").EventAccess;
   guestWebsiteUrl?: string;
+  guestWebsiteDesign?: import("./event-guests").GuestWebsiteDesign;
   controlRoom?: import("./event-control-room").EventControlRoomData;
   description: string;
   image: string;

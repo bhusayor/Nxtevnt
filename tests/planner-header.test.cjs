@@ -7,7 +7,7 @@ let balance = 0;
 Module._load = function(id, parent, main) {
   if (id === 'next/link') return ({ children, ...props }) => React.createElement('a', props, children);
   if (id === 'next/navigation') return { usePathname: () => '/planner', useRouter: () => ({ push() { throw Error('Must not navigate during render'); } }) };
-  if (id === '@/lib/planner-credits') return { useCreditBalance: () => balance };
+  if (id === '@/lib/planner-credits') return { useCreditBalance: () => balance, usePlannerProExpiry: () => null };
   if (id === '@/lib/planner-events') return { addGuestMilestoneToExistingEvents() { throw Error('Must not mutate events during render'); } };
   if (id === '@/components/nextevnt/brand-logo') return { BrandMark: () => null };
   if (id === '@/components/ui/icons') return new Proxy({}, { get: (_, icon) => ({ weight, ...props }) => React.createElement('svg', { ...props, 'data-icon': String(icon) }) });
@@ -38,9 +38,10 @@ for (const role of ['planner', 'vendor', 'client']) {
 const primary = buttonVariants({ variant: 'primary' });
 assert(primary.includes('bg-[image:var(--action-primary-gradient)]')); assert(primary.includes('hover:bg-[image:var(--action-primary-gradient-hover)]')); assert(primary.includes('active:bg-[image:var(--action-primary-gradient-active)]'));
 for (const variant of ['outline', 'secondary', 'ghost', 'soft', 'destructive']) assert(!buttonVariants({ variant }).includes('gradient'));
-for (const file of ['auth/reset-password-form.tsx', 'planner/credit-pack-picker.tsx', 'planner/credits-page.tsx', 'planner/event-date-time-fields.tsx', 'planner/note-composer.tsx', 'planner/questionnaire-builder.tsx']) {
+for (const file of ['auth/reset-password-form.tsx', 'planner/credit-pack-picker.tsx', 'planner/event-date-time-fields.tsx', 'planner/note-composer.tsx', 'planner/questionnaire-builder.tsx']) {
   assert(fs.readFileSync(path.join(root, 'src/components', file), 'utf8').includes('bg-[image:var(--action-primary-gradient)]'), `${file} uses the shared primary gradient`);
 }
+assert(fs.readFileSync(path.join(root, 'src/components/planner/credits-page.tsx'), 'utf8').includes('buttonVariants()'), 'Credit checkout links use the shared primary button gradient');
 assert(fs.readFileSync(path.join(root, 'src/components/planner/inquiry-detail-dialog.tsx'), 'utf8').includes('buttonVariants()'), 'Extracted inquiry contact action uses the shared primary button gradient');
 const disabled = renderToStaticMarkup(React.createElement(Button, { disabled: true }, 'Save')); assert(disabled.includes('disabled=""'));
 const loading = renderToStaticMarkup(React.createElement(Button, { loading: true }, 'Saving')); assert(loading.includes('aria-busy="true"')); assert(loading.includes('disabled=""'));

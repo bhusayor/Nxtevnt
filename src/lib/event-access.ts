@@ -10,7 +10,8 @@ export const planningAreas = [
   ["overview", "Event overview"], ["notes", "Notes & Decisions"], ["proposal", "Budget & proposals"],
   ["tasks", "Tasks"], ["moodboard", "Mood board"], ["files", "Files"], ["agenda", "Agenda & timelines"],
 ] as const;
-export const eventAreas = [...guestAreas, ...planningAreas] as const;
+export const controlRoomAreas = [["control-room", "Control room"]] as const;
+export const eventAreas = [...guestAreas, ...planningAreas, ...controlRoomAreas] as const;
 export type EventArea = typeof eventAreas[number][0];
 export type AccessLevel = "none" | "view" | "full";
 export type AreaAccess = Partial<Record<EventArea, AccessLevel>>;
@@ -44,12 +45,14 @@ export function partnerAccessSummary(grants: AreaAccess) {
   }).join(" · ");
 }
 export const eventAreaAvailable = (event: PlannerEvent, area: EventArea) =>
-  !["website", "aso-ebi", "accommodation", "visa-travel"].includes(area) || event.tier === "premium";
+  !["website", "aso-ebi", "accommodation", "visa-travel", "control-room"].includes(area) || event.tier === "premium";
 
 export function actorPartner(event: PlannerEvent, actor: EventActor) {
   return actor.startsWith("partner:") ? eventAccess(event).partners.find(person => person.id === actor.slice(8)) : undefined;
 }
 export function getAreaAccess(event: PlannerEvent, actor: EventActor, area: EventArea): AccessLevel {
+  if (area === "control-room" && actor !== "planner" && actor !== "client") return "none";
+  if (area === "control-room" && !eventAreaAvailable(event, area)) return "none";
   if (actor === "client") return "full";
   if (!eventAreaAvailable(event, area)) return "none";
   if (actor === "planner") {
@@ -85,7 +88,7 @@ export function requestAreaAccess(event: PlannerEvent, actor: EventActor, area: 
 }
 
 function enableGrantedTabs(event: PlannerEvent, grants: AreaAccess): PlannerEvent {
-  const eligible: Exclude<OptionalWorkspaceSection, "control-room">[] = ["guests", "agenda", "website", "aso-ebi", "accommodation", "visa-travel"];
+  const eligible: OptionalWorkspaceSection[] = ["guests", "agenda", "website", "aso-ebi", "accommodation", "visa-travel", "control-room"];
   const additions = eligible.filter(area => grants[area] && grants[area] !== "none");
   return additions.length ? { ...event, visibleTabs: [...new Set([...(event.visibleTabs ?? ["guests", "agenda"]), ...additions])] } : event;
 }
@@ -130,7 +133,7 @@ function validateGrants(event: PlannerEvent, grants: AreaAccess, actor: "planner
   for (const [key] of eventAreas) {
     const level = grants[key];
     if (!level || level === "none") continue;
-    if (!eventAreaAvailable(event, key) || accessValues.indexOf(level) > accessValues.indexOf(getAreaAccess(event, actor, key))) {
+    if (key === "control-room" || !eventAreaAvailable(event, key) || accessValues.indexOf(level) > accessValues.indexOf(getAreaAccess(event, actor, key))) {
       throw Error(`You can’t grant this level of ${areaName(key)} access.`);
     }
     chosen[key] = level;

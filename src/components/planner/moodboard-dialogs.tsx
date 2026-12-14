@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
@@ -18,10 +18,22 @@ export function MoodboardEditor({ board, defaultSource = "planner", limit = 6, e
   const [title, setTitle] = useState(board?.title ?? "");
   const [description, setDescription] = useState(board?.description ?? "");
   const [source, setSource] = useState<MoodboardSource>(board?.source ?? defaultSource);
+  const sourceId = useId();
   return <MoodboardDialog title={board ? "Edit board" : "Create a moodboard"} description={`Maximum ${limit} boards per event, with up to 50 images in each board.`} onClose={onClose}><form className="space-y-5" onSubmit={(event) => { event.preventDefault(); if (onSave({ title, description, source })) onClose(); }}>
     <Input label="Board name" placeholder="e.g. Reception & table styling" required maxLength={80} value={title} onChange={(event) => setTitle(event.target.value)} />
     <Textarea label="The idea behind this board" optional placeholder="Describe the feeling, colours or details you’re exploring…" rows={3} maxLength={600} value={description} onChange={(event) => setDescription(event.target.value)} />
-    <Select label="Inspiration from" value={source} onValueChange={(value) => setSource(value as MoodboardSource)} options={[{ value: "planner", label: "Planner · ideas from your team" }, { value: "client", label: "Client’s · ideas supplied by the client" }]} helperText="This organises your boards; it doesn’t share a board or send a notification." />
+    <fieldset aria-describedby={`${sourceId}-help`}>
+      <legend className="type-label text-text-primary">Inspiration from</legend>
+      <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl border border-border-subtle bg-background-subtle p-1">
+        {(["planner", "client"] as const).map(value => <label key={value} className="relative cursor-pointer">
+          <input type="radio" name={sourceId} value={value} checked={source === value} onChange={() => setSource(value)} className="peer sr-only" />
+          <span className="flex min-h-10 items-center justify-center rounded-lg border border-transparent px-3 text-sm font-medium text-text-secondary hover:bg-white/60 peer-checked:border-border-subtle peer-checked:bg-white peer-checked:text-brand-primary peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-[-2px] peer-focus-visible:outline-brand-primary">
+            {value === "planner" ? "Planner" : "Client"}
+          </span>
+        </label>)}
+      </div>
+      <p id={`${sourceId}-help`} className="mt-2 text-xs leading-5 text-text-tertiary">{source === "client" ? "Client boards appear in the client preview." : "Planner boards start as drafts. Share them when they’re ready."}</p>
+    </fieldset>
     {error && <p role="alert" className="text-xs leading-5 text-error">{error}</p>}<div className="flex justify-end gap-2 border-t border-border-subtle pt-5"><Button type="button" variant="outline" size="sm" onClick={onClose}>Cancel</Button><Button type="submit" size="sm" disabled={!title.trim()}>{board ? "Save changes" : "Create board"}</Button></div>
   </form></MoodboardDialog>;
 }

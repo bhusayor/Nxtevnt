@@ -10,7 +10,7 @@ Module._load = function(id, parent, main) {
 };
 Module._extensions['.ts'] = (mod, file) => mod._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: 1, target: 9 } }).outputText, file);
 
-const { buildMoodboardPresentation, placePresentationImage, presentationImages, saveMoodboardPresentation, setPresentationLayout, suggestedImages } = require('../src/lib/moodboard-presentations.ts');
+const { buildMoodboardPresentation, placePresentationImage, presentationImages, reorderPresentationPages, saveMoodboardPresentation, setPresentationLayout, suggestedImages } = require('../src/lib/moodboard-presentations.ts');
 const { presentationCopy, presentationScene, quickBoardScenes } = require('../src/lib/moodboard-presentation-pages.ts');
 const { addEventFileRecords, eventFileFolders, moodboardPresentationsFolder } = require('../src/lib/event-files.ts');
 const { withReviewPresentation } = require('../src/lib/moodboard-presentation-demo.ts');
@@ -47,6 +47,13 @@ const two = setPresentationLayout(deck.pages[0], 2);
 assert.deepEqual(two.unplaced.map(p => p.photoId), deck.pages[0].slots.slice(2).map(p => p.photoId));
 assert.deepEqual(setPresentationLayout(two, 4).slots, deck.pages[0].slots);
 assert.equal(placePresentationImage(two, 0, two.slots[1]).slots[1], two.slots[0], 'Moving an existing image preserves the old image');
+const [firstPage, secondPage, lastPage] = deck.pages;
+assert.deepEqual(reorderPresentationPages(deck.pages, firstPage.id, 2), [secondPage, lastPage, firstPage]);
+assert.deepEqual(reorderPresentationPages(deck.pages, lastPage.id, 0), [lastPage, firstPage, secondPage]);
+assert.strictEqual(reorderPresentationPages(deck.pages, firstPage.id, -1), deck.pages);
+assert.strictEqual(reorderPresentationPages(deck.pages, lastPage.id, 3), deck.pages);
+assert.strictEqual(reorderPresentationPages(deck.pages, 'cover', 1), deck.pages);
+assert.strictEqual(reorderPresentationPages(deck.pages, firstPage.id, 0), deck.pages);
 
 const saved = saveMoodboardPresentation(event, deck, false);
 assert.throws(() => saveMoodboardPresentation({ ...event, tier: 'standard' }, deck, false), /Premium/);

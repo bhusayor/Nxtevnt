@@ -1,55 +1,55 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
-import Image from "next/image";
+import { useState, type FormEvent, type ReactElement } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { FolderPlus, LoaderCircle, UploadCloud, X } from "@/components/ui/icons";
+import { Plus, X } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { prepareEventImage } from "@/lib/event-images";
-import type { PortfolioFolder } from "@/lib/planner-profile-types";
+import { Select } from "@/components/ui/select";
+import { eventDayState } from "@/lib/event-browsing";
+import { usePlannerEvents } from "@/lib/planner-events";
+import { profileEventTypes, type PortfolioFolder } from "@/lib/planner-profile-types";
 
-export function PortfolioFolderDialog({ onCreate, disabled }: { onCreate: (folder: PortfolioFolder) => boolean; disabled?: boolean }) {
+export function PortfolioFolderDialog({ onCreate, folders, disabled, trigger }: { onCreate: (folder: PortfolioFolder) => boolean; folders: PortfolioFolder[]; disabled?: boolean; trigger?: ReactElement }) {
   const [open, setOpen] = useState(false);
+  const [source, setSource] = useState("scratch");
+  const [id, setId] = useState("");
   const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [cover, setCover] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [type, setType] = useState("Wedding");
+  const [city, setCity] = useState("");
+  const [year, setYear] = useState("");
   const [error, setError] = useState("");
-  const input = useRef<HTMLInputElement>(null);
-  function changeOpen(value: boolean) {
-    if (busy) return;
-    if (!value) { setTitle(""); setDescription(""); setCover(""); setError(""); }
-    setOpen(value);
+  const now = new Date();
+  const events = usePlannerEvents().filter(event => event.stage !== "prospect" && eventDayState(event, now).status === "completed" && !folders.some(folder => folder.eventId === event.id));
+  const event = events.find(event => event.id === id);
+
+  function create(form: FormEvent) {
+    form.preventDefault();
+    const details = source === "event" ? event && { eventId: event.id, title: event.name, city: event.city || "", type: event.type, year: event.date.slice(0, 4) } : { title: title.trim(), city: city.trim(), type, year };
+    if (!details?.title) return;
+    if (!onCreate({ id: crypto.randomUUID(), ...details, description: "", cover: "", photos: [] })) { setError("This event couldn’t be added."); return; }
+    setOpen(false);
+    setTitle(""); setId(""); setYear(""); setCity(""); setError(""); setType("Wedding"); setSource("scratch");
   }
-  async function upload(file?: File) {
-    if (!file || busy) return;
-    setBusy(true); setError("");
-    try { setCover(await prepareEventImage(file, 200_000)); }
-    catch (problem) { setError(problem instanceof Error ? problem.message : "This cover couldn’t be prepared."); }
-    finally { setBusy(false); if (input.current) input.current.value = ""; }
-  }
-  function create(event: FormEvent) {
-    event.preventDefault();
-    if (!title.trim() || !cover || busy) return;
-    if (onCreate({ id: crypto.randomUUID(), title: title.trim(), description: description.trim(), cover, photos: [] })) changeOpen(false);
-    else setError("This folder couldn’t be saved. Try a smaller cover image or free some browser storage.");
-  }
-  return <Dialog.Root open={open} onOpenChange={changeOpen}><Dialog.Trigger asChild><Button type="button" size="sm" variant="outline" disabled={disabled} leadingIcon={<FolderPlus className="size-4" aria-hidden="true" />}>Create folder</Button></Dialog.Trigger><Dialog.Portal>
-    <Dialog.Overlay className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm" />
-    <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-5 sm:p-6">
-      <div className="flex items-start justify-between gap-3"><div><Dialog.Title className="text-lg font-semibold">Create a portfolio folder</Dialog.Title><Dialog.Description className="mt-2 text-xs leading-6 text-text-secondary">One celebration, one collection. Add a cover, then upload the photos that tell its story.</Dialog.Description></div><Dialog.Close disabled={busy} aria-label="Close new folder form" className="flex size-8 shrink-0 items-center justify-center rounded-full hover:bg-[#f4f4f4]"><X className="size-4" /></Dialog.Close></div>
-      <form onSubmit={create} className="mt-5 space-y-4">
-        <Input label="Folder name" placeholder="e.g. Chidinma & Tobi’s wedding" required maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} />
-        <Textarea label="A little about this project" optional placeholder="The setting, style, or details that made it special." maxLength={800} rows={3} value={description} onChange={(event) => setDescription(event.target.value)} />
-        <div><p className="mb-2 text-xs font-medium">Folder cover <span className="text-error">*</span></p><input ref={input} type="file" aria-label="Choose portfolio folder cover" accept="image/jpeg,image/png,image/webp" disabled={busy} className="sr-only" onChange={(event) => void upload(event.target.files?.[0])} /><button type="button" disabled={busy} onClick={() => input.current?.click()} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void upload(event.dataTransfer.files[0]); }} className="flex w-full items-center gap-4 rounded-xl border border-dashed border-border-default bg-[#fafafa] p-3 text-left hover:bg-[#f5f5f5] disabled:opacity-70">
-          <span className="relative flex h-16 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border-subtle bg-white">{cover ? <Image src={cover} alt="New folder cover" fill unoptimized sizes="96px" className="object-cover" /> : <UploadCloud className="size-5 text-text-secondary" aria-hidden="true" />}</span>
-          <span className="min-w-0"><span className="flex items-center gap-2 text-xs font-semibold">{busy && <LoaderCircle className="size-3.5 shrink-0 motion-safe:animate-spin" aria-hidden="true" />}{busy ? "Preparing cover…" : cover ? "Change cover photo" : "Choose a cover photo"}</span><span className="mt-1 block text-[0.6875rem] leading-5 text-text-tertiary">Click or drop an image here.<br />JPG, PNG or WebP · up to 12 MB</span></span>
-        </button><p className="mt-2 text-[0.625rem] leading-5 text-text-tertiary">This thumbnail identifies your folder. You’ll add the gallery photos next.</p></div>
-        {error && <p role="alert" className="text-xs text-error">{error}</p>}
-        <div className="flex justify-end gap-2 pt-2"><Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => changeOpen(false)}>Cancel</Button><Button type="submit" size="sm" disabled={!title.trim() || !cover || busy}>Create folder & add photos</Button></div>
-      </form>
-    </Dialog.Content>
-  </Dialog.Portal></Dialog.Root>;
+
+  return <Dialog.Root open={open} onOpenChange={setOpen}>
+    <Dialog.Trigger asChild>{trigger ?? <Button type="button" size="sm" disabled={disabled} leadingIcon={<Plus className="size-4" />}>Add an event</Button>}</Dialog.Trigger>
+    <Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-50 bg-black/45" />
+      <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6">
+        <Dialog.Close className="absolute right-4 top-4 rounded-md p-2 hover:bg-background-subtle" aria-label="Close portfolio event"><X className="size-4" /></Dialog.Close>
+        <Dialog.Title className="pr-9 text-lg font-semibold">Add an event to your portfolio</Dialog.Title>
+        <Dialog.Description className="mt-2 text-sm text-text-secondary">Choose an event, then add the photos you want clients to see.</Dialog.Description>
+        <form onSubmit={create} className="mt-5 space-y-4">
+          <div className="grid grid-cols-2 gap-2" aria-label="Event source">{[{ id: "scratch", label: "From scratch" }, { id: "event", label: "From NXTEVNT" }].map(option => <Button key={option.id} type="button" size="sm" variant={source === option.id ? "primary" : "outline"} aria-pressed={source === option.id} onClick={() => setSource(option.id)}>{option.label}</Button>)}</div>
+          {source === "event" ? events.length ? <Select label="Completed event" value={id} onValueChange={setId} options={events.map(event => ({ value: event.id, label: event.name }))} /> : <p className="rounded-lg bg-background-subtle p-3 text-sm text-text-secondary">No completed events are available to add.</p> : <>
+            <Input label="Event name" required maxLength={100} value={title} onChange={e => setTitle(e.target.value)} />
+            <Select label="Event type" value={type} onValueChange={setType} options={profileEventTypes.map(value => ({ label: value, value }))} />
+            <div className="grid grid-cols-[2fr_1fr] gap-3"><Input label="City" maxLength={100} value={city} onChange={e => setCity(e.target.value)} /><Input label="Year" type="number" min={1900} max={now.getFullYear()} value={year} onChange={e => setYear(e.target.value)} /></div>
+          </>}
+          {error && <p role="alert" className="text-sm text-error">{error}</p>}
+          <div className="flex justify-end gap-2"><Dialog.Close asChild><Button type="button" size="sm" variant="outline">Cancel</Button></Dialog.Close><Button type="submit" size="sm" disabled={source === "event" ? !event : !title.trim()}>Add event & photos</Button></div>
+        </form>
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog.Root>;
 }

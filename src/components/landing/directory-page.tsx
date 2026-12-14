@@ -5,8 +5,10 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight, ChevronDown, MapPin, Search, Star, X } from "@/components/ui/icons";
 import { Select } from "@/components/ui/select";
-import { plannerServiceLevels, type PlannerServiceLevel } from "@/lib/planner-profile-types";
+import { plannerServiceLevels, profileEventType, type PlannerServiceLevel } from "@/lib/planner-profile-types";
+import { currencies, formatBudgetMoney } from "@/lib/planner-budget";
 import { plannerPackageStartingPrice, useDirectoryProviders } from "./directory-providers";
+import { ProMark } from "@/components/planner/profile/pro-mark";
 import { PublicPageShell } from "./public-page-shell";
 import landing from "./landing.module.css";
 import styles from "./public-pages.module.css";
@@ -45,6 +47,7 @@ const emptyFilters = {
   plannerRating: any,
   clientRating: any,
   price: any,
+  priceCurrency: "NGN",
   tier: any,
   serviceLevel: any,
   date: "",
@@ -52,11 +55,15 @@ const emptyFilters = {
 const dateLabel = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const naira = new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 });
 
-function priceBand(price?: number) {
-  if (price === undefined) return undefined;
-  if (price < 250_000) return "low";
-  if (price < 750_000) return "mid";
-  return "high";
+function priceThresholds(currency: string) {
+  return currency === "NGN" ? [250_000, 750_000] : [500, 1500];
+}
+
+function matchesPrice(min: number, max: number, band: string, currency: string) {
+  const [middle, high] = priceThresholds(currency);
+  if (band === "low") return min < middle;
+  if (band === "mid") return max >= middle && min < high;
+  return max >= high;
 }
 
 function DirectoryFilterMenu({ label, active, count, align, children }: {
@@ -146,7 +153,7 @@ export function DirectoryPage({ startingType = "all", startingLevel }: { startin
   const [filters, setFilters] = useState({ ...emptyFilters, serviceLevel: startingLevel ?? any });
   const providers = useDirectoryProviders();
   const listings = providers.filter(provider => type === "all" || provider.type === type);
-  const cities = [...new Set(listings.map(provider => provider.cityFilter).filter(Boolean))].sort();
+  const cities = [...new Set(listings.flatMap(provider => provider.serviceCities).filter(Boolean))].sort();
   const categories = [...new Set(listings.flatMap(provider => provider.services).filter(Boolean))].sort();
   const searchTerm = query.trim().toLowerCase();
   const eventDay = filters.date ? new Date(`${filters.date}T00:00:00Z`) : null;
@@ -155,19 +162,22 @@ export function DirectoryPage({ startingType = "all", startingLevel }: { startin
     const matchingPackages = level && provider.type === "planners" ? provider.packages.filter(item => item.serviceLevel === level) : undefined;
     if (matchingPackages?.length === 0) return [];
     const price = matchingPackages ? plannerPackageStartingPrice(matchingPackages) : provider.price;
-    const searchText = [provider.name, provider.city, ...provider.services].join(" ").toLowerCase();
+    const typical = provider.type === "planners" ? provider.typicalFees.filter(fee => !filters.categories.length || filters.categories.some(category => profileEventType(category) === fee.type)) : [];
+    const displayFee = typical.find(fee => fee.currency === filters.priceCurrency && (filters.price === any || matchesPrice(Number(fee.min), Number(fee.max), filters.price, fee.currency))) ?? (filters.price === any ? typical[0] : undefined);
+    const priceMatch = filters.price === any || (provider.type === "planners" ? Boolean(displayFee) : filters.priceCurrency === "NGN" && price !== undefined && matchesPrice(price, price, filters.price, "NGN"));
+    const searchText = [provider.name, provider.city, ...provider.serviceCities, ...provider.services].join(" ").toLowerCase();
     const matchesFilters = searchText.includes(searchTerm)
-      && (!filters.cities.length || filters.cities.includes(provider.cityFilter))
+      && (!filters.cities.length || provider.serviceCities.some(city => filters.cities.includes(city)))
       && (!filters.categories.length || provider.services.some(service => filters.categories.includes(service)))
       && (filters.plannerRating === any || (provider.plannerRating ?? 0) >= Number(filters.plannerRating))
       && (filters.clientRating === any || (provider.clientRating ?? 0) >= Number(filters.clientRating))
-      && (filters.price === any || priceBand(price) === filters.price)
+      && priceMatch
       && (filters.tier === any || provider.tier === filters.tier)
-      && (!eventDay || (provider.blockedDates
-        ? !provider.blockedDates.includes(filters.date)
+      && (!eventDay || (provider.availability
+        ? !provider.availability.has(filters.date)
         : provider.availableWeekdays?.includes(eventDay.getUTCDay())));
-    return matchesFilters ? [{ ...provider, price, level }] : [];
-  });
+    return matchesFilters ? [{ ...provider, price, level, displayFee }] : [];
+  }).sort((a, b) => Number(b.pro) - Number(a.pro));
   const updateFilter = <Key extends keyof typeof emptyFilters>(key: Key, value: typeof emptyFilters[Key]) =>
     setFilters(current => ({ ...current, [key]: value }));
   const clear = () => { setQuery(""); setFilters(emptyFilters); };
@@ -177,16 +187,24 @@ export function DirectoryPage({ startingType = "all", startingLevel }: { startin
     setFilters(current => ({
       ...current,
       categories: current.categories.filter(category => nextListings.some(provider => provider.services.includes(category))),
-      cities: current.cities.filter(city => nextListings.some(provider => provider.cityFilter === city)),
+      cities: current.cities.filter(city => nextListings.some(provider => provider.serviceCities.includes(city))),
       plannerRating: value === "planners" ? any : current.plannerRating,
       tier: value === "planners" ? any : current.tier,
       serviceLevel: value === "planners" ? current.serviceLevel : any,
     }));
   };
+  const [middle, high] = priceThresholds(filters.priceCurrency);
+  const money = (amount: number) => formatBudgetMoney(amount, filters.priceCurrency);
+  const displayedBands = filters.priceCurrency === "NGN" ? priceBands : [
+    { value: any, label: "Any price" },
+    { value: "low", label: `Under ${money(middle)}` },
+    { value: "mid", label: `${money(middle)} to under ${money(high)}` },
+    { value: "high", label: `${money(high)} and up` },
+  ];
   const selectOptions = [
     ...(type === "planners" ? [] : [{ key: "plannerRating" as const, label: "Planner rating", options: ratingOptions }]),
     { key: "clientRating" as const, label: "Client rating", options: ratingOptions },
-    { key: "price" as const, label: "Price band", options: priceBands },
+    { key: "price" as const, label: "Price band", options: displayedBands },
     ...(type === "planners"
       ? [{ key: "serviceLevel" as const, label: "Service level", options: serviceLevels }]
       : [{ key: "tier" as const, label: "Tier", options: tiers }]),
@@ -235,6 +253,7 @@ export function DirectoryPage({ startingType = "all", startingLevel }: { startin
             className={`${styles.filterPill} ${filters[key] !== any ? styles.filterSelected : ""}`}
             contentClassName={`${styles.costSelectMenu} ${styles.directorySelectMenu}`}
           />)}
+          {listings.some(provider => provider.type === "planners" && provider.typicalFees.some(fee => fee.currency !== "NGN")) && <Select ariaLabel="Price currency" displayValue={filters.priceCurrency} value={filters.priceCurrency} options={currencies.map(({ code }) => ({ label: code, value: code }))} onValueChange={value => updateFilter("priceCurrency", value)} className={styles.filterPill} contentClassName={styles.directorySelectMenu} />}
           <DirectoryFilterMenu label="Available on" active={Boolean(eventDay)} align="end">
             <label className={styles.dateFilter}>
               Event date
@@ -255,12 +274,12 @@ export function DirectoryPage({ startingType = "all", startingLevel }: { startin
       <div className={styles.providerGrid}>{matches.map(provider => <article className={styles.provider} key={provider.id}>
         <Link href={provider.href} className={styles.providerLink} aria-label={`View profile for ${provider.name}`} aria-describedby={`rating-${provider.id}`}>
           <div className={styles.providerCover}>
-            <Image src={provider.cover} alt="" fill sizes="(max-width: 700px) 90vw, (max-width: 1050px) 45vw, 350px" />
+            <Image src={provider.cover} alt="" fill unoptimized={provider.cover.startsWith("data:")} sizes="(max-width: 700px) 90vw, (max-width: 1050px) 45vw, 350px" />
             <span>{provider.type === "planners" ? "Planner" : "Vendor"}{provider.level ? ` · ${provider.level}` : provider.tier ? ` · ${tierNames[provider.tier]}` : ""}</span>
           </div>
           <div className={styles.providerBody}>
-            <div className={styles.providerLogo}>{provider.logo ? <Image src={provider.logo} alt="" width={58} height={58} /> : <span>{provider.name.split(" ").slice(0,2).map(word => word[0]).join("")}</span>}</div>
-            <h3>{provider.name}</h3>
+            <div className={styles.providerLogo}>{provider.logo ? <Image src={provider.logo} alt="" unoptimized={provider.logo.startsWith("data:")} width={58} height={58} /> : <span>{provider.name.split(" ").slice(0,2).map(word => word[0]).join("")}</span>}</div>
+            <div className="flex flex-wrap items-center gap-2"><h3>{provider.name}</h3>{provider.pro && <ProMark />}</div>
             <span id={`rating-${provider.id}`} className={styles.providerRating}>
               <Star weight={provider.rating === undefined ? "regular" : "fill"} aria-hidden="true" />
               {provider.rating === undefined ? "No reviews yet" : <span>{provider.rating.toFixed(1)}<span className="sr-only"> out of 5 stars</span></span>}
@@ -268,7 +287,7 @@ export function DirectoryPage({ startingType = "all", startingLevel }: { startin
             </span>
             <p>{provider.description}</p>
             <div className={styles.serviceChips}>{provider.services.map(value => <span key={value}>{value}</span>)}</div>
-            {provider.price !== undefined && <p className={styles.providerPrice}>From <strong>{naira.format(provider.price)}</strong></p>}
+            {provider.displayFee ? <p className={styles.providerPrice}>Typical <strong>{formatBudgetMoney(Number(provider.displayFee.min), provider.displayFee.currency)} – {formatBudgetMoney(Number(provider.displayFee.max), provider.displayFee.currency)}</strong></p> : provider.price !== undefined && <p className={styles.providerPrice}>From <strong>{naira.format(provider.price)}</strong></p>}
             <div className={styles.providerBottom}>
               <span><MapPin aria-hidden="true" />{provider.city || "Location not listed"}</span>
               <span className={styles.providerAction}>View profile <ArrowUpRight aria-hidden="true" /></span>

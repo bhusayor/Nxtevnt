@@ -1,36 +1,57 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarDays, CreditCard } from "@/components/ui/icons";
+import { AlertCircle, CalendarDays, CalendarRange, CreditCard } from "@/components/ui/icons";
+import { OverviewMetricCard } from "@/components/planner/overview-metric-card";
 import { Button } from "@/components/ui/button";
 import { formatEventDate, type PlannerEvent } from "@/lib/planner-events";
 import { budgetToday, formatBudgetMoney, type BudgetGroup, type BudgetItem } from "@/lib/planner-budget";
-import { budgetPaymentProgress, scheduledPaymentStatus, upcomingBudgetPaymentRows } from "@/lib/budget-payment-rows";
+import { budgetPaymentProgress, scheduledPaymentStatus, upcomingBudgetPaymentRows, type BudgetPaymentRow } from "@/lib/budget-payment-rows";
+import { dashboardPeriod } from "@/lib/planner-dashboard";
 import { BudgetStatusBadge } from "./budget-status-badges";
 
-type Props = { items: BudgetItem[]; groups: BudgetGroup[]; currency: string; events?: readonly PlannerEvent[]; onView: (item: BudgetItem) => void; onPay?: (item: BudgetItem, amount: number) => void; today?: string; defaultShowAll?: boolean; showControls?: boolean; includePaid?: boolean };
+type Props = { items: BudgetItem[]; groups: BudgetGroup[]; currency: string; events?: readonly PlannerEvent[]; onView: (item: BudgetItem) => void; onPay?: (item: BudgetItem, amount: number) => void; today?: string; defaultShowAll?: boolean; showControls?: boolean; includePaid?: boolean; showSummary?: boolean };
+
+function PaymentSummary({ currency, week, month, overdue }: { currency: string; week: BudgetPaymentRow[]; month: BudgetPaymentRow[]; overdue: BudgetPaymentRow[] }) {
+  const metrics = [
+    { label: "Due this week", rows: week, icon: CalendarDays, tone: "sage" as const },
+    { label: "Due this month", rows: month, icon: CalendarRange, tone: "blue" as const },
+    { label: "Overdue", rows: overdue, icon: AlertCircle, tone: "rose" as const },
+  ];
+
+  return <section aria-label="Payment summary" className="grid gap-3 sm:grid-cols-3" aria-live="polite">
+    {metrics.map(({ rows, ...metric }) => {
+      const amount = rows.reduce((cents, row) => cents + Math.round(row.amount * 100), 0) / 100;
+      return <OverviewMetricCard key={metric.label} {...metric} value={formatBudgetMoney(amount, currency)} detail={`${rows.length} ${rows.length === 1 ? "installment" : "installments"}`} compact animate={false} />;
+    })}
+  </section>;
+}
 
 export function PaymentProgress({ item, currency }: { item: BudgetItem; currency: string }) {
   const { balance, paid, total, percent } = budgetPaymentProgress(item);
   return <div className="min-w-44 space-y-2"><p className="text-sm text-text-secondary">Balance: <span className="font-semibold tabular-nums text-text-primary">{formatBudgetMoney(balance, currency)}</span></p><div role="progressbar" aria-label={`Payment progress for ${item.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={`${percent}% paid; ${formatBudgetMoney(paid, currency)} of ${formatBudgetMoney(total, currency)}`} className="h-1.5 overflow-hidden rounded-full bg-[#f0eeea]"><span className="block h-full rounded-full bg-[#c99b4f]" style={{ width: `${percent}%` }} /></div><p className="text-xs tabular-nums text-text-tertiary">{percent}% paid · {formatBudgetMoney(paid, currency)}</p></div>;
 }
 
-export function UpcomingPayments({ items, groups, currency, events, onView, onPay, today = budgetToday(), defaultShowAll = false, showControls = true, includePaid = false }: Props) {
+export function UpcomingPayments({ items, groups, currency, events, onView, onPay, today = budgetToday(), defaultShowAll = false, showControls = true, includePaid = false, showSummary = false }: Props) {
   const [showAll, setShowAll] = useState(defaultShowAll);
   const groupNames = new Map(groups.map((group) => [group.id, group.name]));
   const eventDetails = new Map(events?.map((event) => [event.id, event]) ?? []);
   const nextWeek = new Date(`${today}T12:00:00Z`); nextWeek.setUTCDate(nextWeek.getUTCDate() + 7);
-  const weekEnd = nextWeek.toISOString().slice(0, 10);
+  const calendarDay = new Date(`${today}T12:00:00`);
+  const weekEnd = showSummary ? dashboardPeriod("week", calendarDay).end : nextWeek.toISOString().slice(0, 10);
   const payments = upcomingBudgetPaymentRows(items, { includePaid });
+  const overdue = payments.filter((entry) => entry.date < today);
+  const thisWeek = payments.filter((entry) => entry.date >= today && entry.date <= weekEnd);
+  const summary = showSummary && <PaymentSummary currency={currency} week={thisWeek.filter((entry) => !entry.completed)} month={payments.filter((entry) => !entry.completed && entry.date >= today && entry.date.slice(0, 7) === today.slice(0, 7))} overdue={overdue.filter((entry) => !entry.completed)} />;
   const sections = showAll ? [{ label: "All payments", items: payments }] : [
-    { label: "Overdue", items: payments.filter((entry) => entry.date < today) },
-    { label: "This week", items: payments.filter((entry) => entry.date >= today && entry.date <= weekEnd) },
+    { label: "Overdue", items: overdue },
+    { label: "This week", items: thisWeek },
     { label: "Later", items: payments.filter((entry) => entry.date > weekEnd) },
   ];
   const headers = ["Budget item & vendor", "Status", ...(events ? ["Event & date"] : []), "Installment due & date", "Payment progress", "Action"];
-  if (!payments.length) return <div className="rounded-xl border border-border-subtle bg-white px-6 py-14 text-center"><CalendarDays className="mx-auto size-8 text-text-tertiary" aria-hidden="true" /><h3 className="mt-3 text-sm font-semibold">No upcoming payments</h3><p className="mt-2 text-sm leading-6 text-text-secondary">Add a payment schedule to a budget item and unpaid installments will appear here.</p></div>;
+  if (!payments.length) return <div className="space-y-5">{summary}<div className="rounded-xl border border-border-subtle bg-white px-6 py-14 text-center"><CalendarDays className="mx-auto size-8 text-text-tertiary" aria-hidden="true" /><h3 className="mt-3 text-sm font-semibold">No upcoming payments</h3><p className="mt-2 text-sm leading-6 text-text-secondary">Add a payment schedule to a budget item and unpaid installments will appear here.</p></div></div>;
 
-  return <div className="space-y-5">{showControls && <div className="flex flex-wrap items-center justify-between gap-3"><p className="max-w-2xl text-sm leading-6 text-text-secondary">{onPay ? "Make payment opens a Paystack test checkout. Use Log a payment to record money already paid." : "Track scheduled payments and open an event to manage its budget."}</p><Button type="button" variant="ghost" onClick={() => setShowAll((value) => !value)}>{showAll ? "Group by due date" : "Show all payments"}</Button></div>}
+  return <div className="space-y-5">{summary}{showControls && <div className="flex flex-wrap items-center justify-between gap-3"><p className="max-w-2xl text-sm leading-6 text-text-secondary">{onPay ? "Make payment opens a Paystack test checkout. Use Log a payment to record money already paid." : "Track scheduled payments and open an event to manage its budget."}</p><Button type="button" variant="ghost" onClick={() => setShowAll((value) => !value)}>{showAll ? "Group by due date" : "Show all payments"}</Button></div>}
     {sections.filter((section) => section.items.length).map((section) => <section key={section.label} aria-label={section.label === "All payments" ? section.label : `${section.label} payments`} className="overflow-hidden rounded-xl border border-border-subtle bg-white">
       <h3 className="border-b border-border-subtle bg-[#fafbfa] px-5 py-3 text-sm font-semibold">{section.label} <span className="ml-1 font-normal text-text-tertiary">{section.items.length}</span></h3>
       <div className="hidden overflow-x-auto md:block"><table className="w-full min-w-[840px] text-left text-sm"><caption className="sr-only">Scheduled payments with installment due dates, outstanding balances and payment progress.</caption><thead className="border-b border-border-subtle bg-[#fcfcfc] text-xs font-semibold uppercase tracking-wider text-text-tertiary"><tr>{headers.map((heading) => <th key={heading} scope="col" className="px-5 py-3.5">{heading}</th>)}</tr></thead><tbody className="divide-y divide-border-subtle">{section.items.map((entry) => {

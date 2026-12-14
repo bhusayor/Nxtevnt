@@ -11,8 +11,11 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import { CalendarDays, Check, ChevronDown, CircleDollarSign, Download, Globe2, Mail, MapPin, MessageSquareText, Plus, Send, WhatsApp, X } from "@/components/ui/icons";
 import { formatEventDate, type PlannerEvent } from "@/lib/planner-events";
+import { animatedInvitation, canAnimateInvitation, guestMessageDelivery, guestWebsiteDesigns, invitationMotions, invitationWebsiteUrl } from "@/lib/guest-invitations";
+import { AnimatedInvitationCard } from "./animated-invitation";
 import {
   type EventGuest,
   type GuestDeliveryStatus,
@@ -20,6 +23,7 @@ import {
   type GuestMessageChannel,
   type GuestMessageKind,
   type GuestMessageRun,
+  type GuestInvitationOptions,
   type GuestWorkspaceData,
 } from "@/lib/event-guests";
 
@@ -35,7 +39,7 @@ type Props = {
   onCloseRequest: () => void;
   resumeMessage?: boolean;
 };
-type ComposeDraft = {
+type ComposeDraft = GuestInvitationOptions & {
   draftId: string | null;
   scheduleId: string | null;
   timing: "now" | "later";
@@ -45,7 +49,6 @@ type ComposeDraft = {
   body: string;
   channels: GuestMessageChannel[];
   replyTo: string;
-  appearance: "site" | "custom";
   targetRecipientIds?: string[];
   audience: string;
 };
@@ -99,15 +102,20 @@ function FilterSelect({ label, value, onChange, options }: { label: string; valu
   </div>;
 }
 
-function ChannelPreview({ channel, run }: { channel: GuestMessageChannel; run: GuestMessageRun }) {
-  const Icon = channel === "Email" ? Mail : channel === "WhatsApp" ? MessageSquareText : Send;
+function ChannelPreview({ channel, subject, body, animatedDelivery }: { channel: GuestMessageChannel; subject: string } & Pick<GuestMessageRun, "body" | "animatedDelivery">) {
+  const Icon = channel === "Email" ? Mail : channel === "WhatsApp" ? WhatsApp : MessageSquareText;
+  const previousPlayback = animatedDelivery ? null : /\n\nPlay invitation: (https?:\/\/[^\s]+\/guest\/invitation#[^\s]+)$/.exec(body);
+  const playbackUrl = animatedDelivery?.playbackUrl ?? previousPlayback?.[1];
+  const message = animatedDelivery?.message ?? (previousPlayback ? body.slice(0, previousPlayback.index) : body);
   return <div className="min-w-0 rounded-xl border border-border-subtle bg-[#fbfcfb] p-3.5">
     <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-text-secondary"><Icon className="size-3.5" />{channel}</div>
     <div className={channel === "WhatsApp" ? "rounded-lg bg-[#eaf2ed] p-3" : "p-1"}>
-      <p className="text-[13px] font-semibold text-text-primary">{run.subject}</p>
-      <p className="mt-1.5 whitespace-pre-line text-xs leading-5 text-text-secondary">{run.body}</p>
-      {channel === "Email" && <p className="mt-2 text-[11px] text-text-secondary">Reply to this email to respond.</p>}
-      {channel === "SMS" && <p className="mt-2 text-[11px] text-text-secondary">Reply YES or NO to respond.</p>}
+      {channel === "Email" && <p className="text-[13px] font-semibold text-text-primary">{subject || "Email subject"}</p>}
+      <p className="mt-1.5 whitespace-pre-line break-words text-xs leading-5 text-text-secondary">{message}</p>
+      {playbackUrl && <div className="mt-2 min-w-0">
+        {channel !== "Email" && <p className="mb-1 text-xs text-text-secondary">Play invitation</p>}
+        <a href={playbackUrl} target="_blank" rel="noreferrer" aria-label={channel === "Email" ? undefined : "Open animated invitation link"} className={channel === "Email" ? "inline-flex rounded-lg bg-brand-primary px-3 py-2 text-xs font-semibold text-white" : "block truncate text-xs font-semibold text-brand-primary underline"}>{channel === "Email" ? "Play invitation" : playbackUrl}</a>
+      </div>}
     </div>
   </div>;
 }
@@ -149,6 +157,9 @@ export function EventGuestMessagesPanel({ event, data, save, notice, composeKind
   const [channels, setChannels] = useState<GuestMessageChannel[]>(checkoutDraft?.channels ?? ["Email"]);
   const [replyTo, setReplyTo] = useState(checkoutDraft?.replyTo ?? "");
   const [appearance, setAppearance] = useState<"site" | "custom">(checkoutDraft?.appearance ?? "site");
+  const [animation, setAnimation] = useState<GuestInvitationOptions["animation"]>(checkoutDraft?.animation);
+  const [includeWebsiteLink, setIncludeWebsiteLink] = useState(checkoutDraft?.includeWebsiteLink !== false);
+  const [chooseMotion, setChooseMotion] = useState(false);
   const [targetRecipientIds, setTargetRecipientIds] = useState<string[] | undefined>(checkoutDraft?.targetRecipientIds ?? recipientIds);
   const [audience, setAudience] = useState(checkoutDraft?.audience ?? (recipientIds ? "selected" : composeKind === "reminder" ? "pending" : composeKind === "invitation" ? "not-invited" : "all"));
   const [error, setError] = useState("");
@@ -185,9 +196,23 @@ export function EventGuestMessagesPanel({ event, data, save, notice, composeKind
     SMS: recipientDeliveries.filter((item) => item.channel === "SMS").length,
   };
   const totalCredits = guestMessageCreditCost(recipientDeliveries);
+  const invitationOptions: GuestInvitationOptions = { appearance, animation: canAnimateInvitation(messageKind) ? animation : undefined, includeWebsiteLink };
+  const motionPreview = animatedInvitation(event, messageKind, invitationOptions);
+  const websiteDesign = guestWebsiteDesigns[event.guestWebsiteDesign ?? "classic"];
+  const deliveryPreview = motionPreview ? guestMessageDelivery({ ...invitationOptions, kind: messageKind, body }, typeof window === "undefined" ? "" : window.location.origin, event.id, channels, event) : null;
+  const websiteAvailable = invitationWebsiteUrl(event, messageKind, {});
+  const websiteLink = invitationWebsiteUrl(event, messageKind, invitationOptions);
+  const hasRsvp = messageKind === "Invitation" || messageKind === "Reminder";
+
+  function restoreInvitationOptions(options: GuestInvitationOptions) {
+    setAppearance(options.appearance ?? "site");
+    setAnimation(options.animation);
+    setIncludeWebsiteLink(options.includeWebsiteLink !== false);
+    setChooseMotion(false);
+  }
 
   function keepMessageDraft() {
-    const draft: ComposeDraft = { draftId, scheduleId, timing, scheduledLocal, messageKind, subject, body, channels, replyTo, appearance, targetRecipientIds, audience };
+    const draft: ComposeDraft = { ...invitationOptions, draftId, scheduleId, timing, scheduledLocal, messageKind, subject, body, channels, replyTo, targetRecipientIds, audience };
     window.sessionStorage.setItem(checkoutKey, JSON.stringify(draft));
   }
 
@@ -207,6 +232,7 @@ export function EventGuestMessagesPanel({ event, data, save, notice, composeKind
     let scheduledFor: string | undefined;
     try { if (timing === "later" && scheduledLocal) scheduledFor = guestScheduledInstant(scheduledLocal, eventTimeZone); } catch (problem) { setError(problem instanceof Error ? problem.message : "Choose a valid send time."); return; }
     const message: GuestMessage = {
+      ...invitationOptions,
       id, subject: subject.trim(), body: body.trim(), channel: channels[0] ?? "Email", channels, replyTo: replyTo.trim(), audience, kind: messageKind,
       createdAt: previous?.createdAt ?? new Date().toISOString(), recipients: eligibleGuests.length,
       recipientIds: audience === "selected" ? targetRecipientIds : undefined,
@@ -219,10 +245,7 @@ export function EventGuestMessagesPanel({ event, data, save, notice, composeKind
   function sendNow() {
     if (!validateMessage()) return;
     const sentAt = new Date().toISOString();
-    const rsvpKinds: GuestMessageKind[] = ["Invitation", "Reminder"];
-    const rsvpPath = `/guest/${encodeURIComponent(event.id)}/rsvp`;
-    const rsvpUrl = `${window.location.origin}${rsvpPath}`;
-    const sentBody = rsvpKinds.includes(messageKind) && !body.includes(rsvpPath) ? `${body.trim()}\n\nRSVP: ${rsvpUrl}` : body.trim();
+    const payload = guestMessageDelivery({ ...invitationOptions, kind: messageKind, body }, window.location.origin, event.id, channels, event);
     let chargeId: string | undefined;
     let recipientCount = 0;
     let problem = "";
@@ -243,8 +266,8 @@ export function EventGuestMessagesPanel({ event, data, save, notice, composeKind
         chargeId = charge.id;
       }
       const run: GuestMessageRun = {
-        id: crypto.randomUUID(), prototype: true, kind: messageKind, sentAt, subject: subject.trim(), body: sentBody,
-        recipients: deliveries.map(({ guest, channel }) => ({ id: guest.id, name: guest.name, channel, status: "pending", body: messageKind === "Gate codes" ? `${sentBody}\n\nYour entrance PIN: ${guestGatePin(guest.id)}` : sentBody, rsvp: guest.rsvp === "coming" })),
+        ...payload, id: crypto.randomUUID(), prototype: true, kind: messageKind, sentAt, subject: subject.trim(),
+        recipients: deliveries.map(({ guest, channel }) => ({ id: guest.id, name: guest.name, channel, status: "pending", body: messageKind === "Gate codes" ? `${payload.body}\n\nYour entrance PIN: ${guestGatePin(guest.id)}` : payload.body, rsvp: guest.rsvp === "coming" })),
         credits, author: "Planner",
       };
       const eligibleIds = new Set(deliveries.map(({ guest }) => guest.id));
@@ -271,28 +294,30 @@ export function EventGuestMessagesPanel({ event, data, save, notice, composeKind
       if (!save(current => {
         const deliveries = getDeliveries(current.guests);
         if (guestMessageCreditCost(deliveries) > getCreditBalance()) throw Error("Not enough credits to schedule this message.");
-        const schedule: GuestScheduledMessage = { id: scheduleId || crypto.randomUUID(), kind: messageKind, subject: subject.trim(), body: body.trim(), channels, replyTo: replyTo.trim(), recipientIds: [...new Set(deliveries.map(({ guest }) => guest.id))], scheduledFor, timeZone: eventTimeZone, createdAt: new Date().toISOString(), status: "scheduled" };
+        const schedule: GuestScheduledMessage = { ...invitationOptions, id: scheduleId || crypto.randomUUID(), kind: messageKind, subject: subject.trim(), body: body.trim(), channels, replyTo: replyTo.trim(), recipientIds: [...new Set(deliveries.map(({ guest }) => guest.id))], scheduledFor, timeZone: eventTimeZone, createdAt: new Date().toISOString(), status: "scheduled" };
         return { ...saveGuestSchedule(current, schedule), messages: draftId ? current.messages.filter(message => message.id !== draftId) : current.messages };
       })) { setError("Could not save this schedule. Your message is still here."); return; }
       closeComposer(); setScheduleId(null); setDraftId(null); setError(""); notice(`Message scheduled for ${new Date(scheduledFor).toLocaleString("en-GB", { timeZone: eventTimeZone, dateStyle: "medium", timeStyle: "short" })} (${eventTimeZone}).`);
     } catch (problem) { setError(problem instanceof Error ? problem.message : "Could not schedule this message."); }
   }
   function openSchedule(message: GuestScheduledMessage) {
+    restoreInvitationOptions(message);
     setScheduleId(message.id); setDraftId(null); setMessageKind(message.kind); setSubject(message.subject); setBody(message.body); setChannels(message.channels); setReplyTo(message.replyTo); setAudience("selected"); setTargetRecipientIds(message.recipientIds); setTiming("later"); setScheduledLocal(message.status === "failed" ? "" : zonedGuestDateTime(message.scheduledFor, eventTimeZone)); setError(""); setDialog(true);
   }
   function startNewMessage() {
     setScheduleId(null); setTiming("now"); setScheduledLocal(""); setDraftId(null); setMessageKind("General update"); setSubject(""); setBody(""); setChannels(["Email"]); setReplyTo("");
-    setAudience("all"); setTargetRecipientIds(undefined); setError(""); setAppearance("site"); setDialog(true);
+    setAudience("all"); setTargetRecipientIds(undefined); setError(""); restoreInvitationOptions({}); setDialog(true);
   }
 
   function openDraft(message: GuestMessage) {
+    restoreInvitationOptions(message);
     setScheduleId(null); setTiming(message.scheduledFor ? "later" : "now"); setScheduledLocal(message.scheduledFor ? zonedGuestDateTime(message.scheduledFor, eventTimeZone) : "");
     setDraftId(message.id); setMessageKind(message.kind ?? "General update"); setSubject(message.subject); setBody(message.body);
     setChannels(message.channels?.length ? message.channels : [message.channel]); setReplyTo(message.replyTo ?? ""); setAudience(message.audience); setTargetRecipientIds(message.recipientIds); setError(""); setDialog(true);
   }
   const previewGuest = eligibleGuests[0]?.name ?? "Your guest";
   const previewHeadline = messageKind === "Gate codes" ? "Your Entrance Code" : messageKind === "Invitation" ? "You’re Invited!" : messageKind === "Reminder" ? "A Gentle RSVP Reminder" : messageKind === "Save the date" ? "Save the Date" : "An Event Update";
-  const previewCta = messageKind === "Reminder" ? "Complete your RSVP" : messageKind === "Invitation" ? "View invitation & RSVP" : "View event details";
+  const previewCta = messageKind === "Reminder" ? "Complete your RSVP" : messageKind === "Invitation" ? "RSVP" : "View event details";
   const composerTitle = messageKind === "Gate codes" ? "Compose gate codes" : messageKind === "Invitation" ? "Compose invitation + RSVP" : messageKind === "Reminder" ? "Compose RSVP reminder" : messageKind === "Save the date" ? "Compose save the date" : draftId ? "Edit message draft" : "Compose message";
 
   return <div className="space-y-5">
@@ -331,7 +356,7 @@ export function EventGuestMessagesPanel({ event, data, save, notice, composeKind
           {isOpen && <div className="border-t border-border-subtle px-4 py-4 sm:px-5">
             {run.prototype && <p className="mb-3 rounded-lg bg-[#f5f7f6] px-3 py-2 text-xs text-text-secondary">Recorded in this prototype. External delivery is not connected; no provider status yet.{run.kind === "Gate codes" ? " Each recipient’s personal PIN is included in their message." : ""}</p>}
             <div className={`grid gap-3 ${channels.length > 1 ? "md:grid-cols-2" : ""} ${channels.length > 2 ? "lg:grid-cols-3" : ""}`}>
-              {channels.map(({ name }) => <ChannelPreview key={name} channel={name} run={run} />)}
+              {channels.map(({ name }) => <ChannelPreview key={name} channel={name} {...run} />)}
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-4">
               <div className="flex flex-wrap items-center gap-1">{([{ id: "all", label: "All" }, { id: "seen", label: "Read / Opened" }, { id: "delivered", label: "Delivered only" }, { id: "pending", label: "No status yet" }, { id: "failed", label: "Failed" }] as const).map((filter) => <button key={filter.id} type="button" aria-pressed={deliveryFilter === filter.id} onClick={() => { setDeliveryFilter(filter.id); setShowAllRecipients(false); }} className={`rounded-lg px-2.5 py-1.5 text-xs font-medium ${deliveryFilter === filter.id ? "bg-[#e8f1ea] text-brand-primary" : "text-text-secondary hover:bg-[#f2f6f3]"}`}>{filter.label}</button>)}</div>
@@ -357,17 +382,71 @@ export function EventGuestMessagesPanel({ event, data, save, notice, composeKind
             <section className="rounded-xl border border-[#f1d39b] bg-[#fff9ef] p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold text-text-primary">Sending to {eligibleGuests.length} guest{eligibleGuests.length === 1 ? "" : "s"}</p><p className="mt-1 text-xs text-text-secondary">{deliveryCounts.Email} email · {deliveryCounts.WhatsApp} WhatsApp · {deliveryCounts.SMS} SMS</p></div><span className="rounded-lg bg-white px-3 py-2 text-xs font-semibold text-[#7c5a25]">{recipientDeliveries.length} message{recipientDeliveries.length === 1 ? "" : "s"}</span></div></section>
             <section><h3 className="text-sm font-semibold text-text-primary">Select channels</h3><div className="mt-3 grid gap-2 sm:grid-cols-3">{(["Email", "WhatsApp", "SMS"] as const).map((item) => { const active = channels.includes(item); const Icon = item === "Email" ? Mail : item === "WhatsApp" ? WhatsApp : MessageSquareText; return <button key={item} type="button" aria-pressed={active} onClick={() => { setError(""); setChannels((current) => current.includes(item) ? current.filter((channel) => channel !== item) : [...current, item]); }} className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition ${active ? "border-[#80bb91] bg-[#f0faf3] text-[#225b38]" : "border-border-subtle bg-white text-text-secondary hover:border-border-default"}`}><span className="flex items-center gap-2 text-sm font-semibold"><Icon className="size-4" />{item}</span><span className={`flex size-5 items-center justify-center rounded-full border ${active ? "border-[#25844c] bg-[#25844c] text-white" : "border-border-strong"}`}>{active && <Check className="size-3" />}</span></button>; })}</div><p className="mt-2 text-xs text-text-secondary">Email is free. WhatsApp and SMS use NXTEVNT credits.</p></section>
             <section className="overflow-hidden rounded-xl border border-border-subtle"><div className="flex items-center gap-2 border-b border-border-subtle bg-[#fafbfa] px-4 py-3 text-xs font-semibold uppercase tracking-wide text-text-secondary"><CircleDollarSign className="size-4" />Cost preview</div><div className="space-y-2 px-4 py-3 text-sm">{channels.map((item) => <div key={item} className="flex items-center justify-between"><span>{item} · {deliveryCounts[item]} message{deliveryCounts[item] === 1 ? "" : "s"}</span><strong className={item === "Email" ? "text-[#198754]" : "text-text-primary"}>{item === "Email" ? "Free" : creditAmount(deliveryCounts[item] / 100)}</strong></div>)}</div></section>
-            {["Invitation", "Reminder"].includes(messageKind) && <div className="flex gap-3 rounded-xl border border-[#a9e7bc] bg-[#effcf3] p-4 text-sm leading-6 text-[#176c39]"><Globe2 className="mt-0.5 size-5 shrink-0" /><p>Each guest receives a personal link to the event RSVP page. The link is added automatically when you send.</p></div>}
-            <section><h3 className="text-sm font-semibold text-text-primary">Invitation appearance</h3><div className="mt-3 grid grid-cols-2 gap-2"><button type="button" onClick={() => setAppearance("site")} className={`rounded-xl border px-4 py-3 text-sm font-semibold ${appearance === "site" ? "border-[#173c2d] text-text-primary" : "border-border-subtle text-text-secondary"}`}>Match event theme</button><button type="button" onClick={() => setAppearance("custom")} className={`rounded-xl border px-4 py-3 text-sm font-semibold ${appearance === "custom" ? "border-[#173c2d] text-text-primary" : "border-border-subtle text-text-secondary"}`}>Clean custom card</button></div></section>
+            {canAnimateInvitation(messageKind) ? <section className="flex gap-3 rounded-xl border border-border-subtle bg-[#f4f8f5] p-4">
+              <Globe2 aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-brand-primary" />
+              <Switch className="flex-1" label="Include guest website link" checked={includeWebsiteLink} onCheckedChange={setIncludeWebsiteLink}
+                description={websiteAvailable
+                  ? hasRsvp ? "Guests can RSVP with either setting." : "Add a link to the event website below the message."
+                  : "A website link can be included once it’s added on the Website tab."} />
+            </section> : hasRsvp && <div className="flex gap-3 rounded-xl border border-border-subtle bg-[#f4f8f5] p-4 text-sm text-text-secondary"><Globe2 aria-hidden="true" className="size-5 shrink-0 text-brand-primary" /><p>A direct RSVP link is included with this reminder.</p></div>}
+            <section className="space-y-3">
+              <h3 className="text-sm font-semibold text-text-primary">Invitation appearance</h3>
+              <div className="grid grid-cols-2 gap-2">
+                {(["site", "custom"] as const).map(value => <button key={value} type="button" aria-pressed={appearance === value} onClick={() => setAppearance(value)} className={`rounded-xl border px-4 py-3 text-sm font-semibold ${appearance === value ? "border-brand-primary bg-surface-selected text-text-primary" : "border-border-subtle text-text-secondary hover:bg-surface-subtle"}`}>{value === "site" ? "Match event theme" : "Clean custom card"}</button>)}
+              </div>
+              {canAnimateInvitation(messageKind) && <div className="rounded-xl border border-border-subtle p-4">
+                <Switch label="Include an animated invitation" description="A six-second invitation video with the event name, date and venue." checked={Boolean(animation)}
+                  onCheckedChange={checked => { setAnimation(checked ? "theme" : undefined); setChooseMotion(false); }} />
+                {motionPreview && <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-3">
+                  <p className="text-xs text-text-secondary">{animation === "theme" ? `Matches your website · ${websiteDesign.label}` : invitationMotions.find(option => option.value === animation)?.label}</p>
+                  <button type="button" aria-expanded={chooseMotion} onClick={() => setChooseMotion(current => !current)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-border-subtle bg-white px-3 text-xs font-semibold text-brand-primary hover:bg-surface-selected">
+                    Choose another <ChevronDown aria-hidden="true" className={`size-3.5 ${chooseMotion ? "rotate-180" : ""}`} />
+                  </button>
+                  {chooseMotion && <fieldset className="mt-1 flex w-full flex-wrap gap-2">
+                    <legend className="sr-only">Invitation animation</legend>
+                    {[{ value: "theme" as const, label: "Match guest website" }, ...invitationMotions].map(option => <button key={option.value} type="button" aria-pressed={animation === option.value} onClick={() => setAnimation(option.value)}
+                      className="min-h-8 rounded-full border border-border-subtle px-3 text-xs text-text-secondary hover:bg-surface-subtle aria-pressed:border-brand-primary aria-pressed:bg-surface-selected aria-pressed:font-semibold aria-pressed:text-brand-primary">{option.label}</button>)}
+                  </fieldset>}
+                </div>}
+              </div>}
+            </section>
             <section className="rounded-xl border border-border-subtle bg-[#fafcfb] p-4"><h3 className="text-sm font-semibold">When to send</h3><div className="mt-3 inline-flex rounded-lg border border-border-subtle bg-white p-1">{(["now", "later"] as const).map(value => <button key={value} type="button" disabled={Boolean(scheduleId) && value === "now"} aria-pressed={timing === value} onClick={() => setTiming(value)} className={`min-h-9 rounded-md px-4 text-xs font-semibold disabled:opacity-40 ${timing === value ? "bg-brand-primary text-white" : "text-text-secondary"}`}>{value === "now" ? "Send now" : "Send later"}</button>)}</div>{timing === "later" && <label className="mt-4 block text-xs font-medium">Send date and time<input type="datetime-local" aria-label="Scheduled send date and time" value={scheduledLocal} min={zonedGuestDateTime(new Date().toISOString(), eventTimeZone)} onChange={e => setScheduledLocal(e.target.value)} className="mt-2 block min-h-10 w-full rounded-lg border border-border-default bg-white px-3 text-sm" /><span className="mt-2 block font-normal text-text-secondary">Event time zone: {eventTimeZone}. Only the selected guests and channels are scheduled.</span></label>}</section>
             <Input label="Subject" required value={subject} onChange={(event) => setSubject(event.target.value)} placeholder="Your invitation subject" />
             {channels.includes("Email") && <Input label="Reply-to email" required type="email" value={replyTo} onChange={(event) => setReplyTo(event.target.value)} placeholder="planner@example.com" helperText="Guest email replies will be sent here." />}
             <Textarea label="Message body" value={body} onChange={(event) => setBody(event.target.value)} rows={6} placeholder="Write your message…" />
-            <p className="rounded-lg bg-[#f7f8f8] px-3 py-2 text-xs leading-5 text-text-secondary">Prototype note: sending records the invitation and delivery history in this browser. No external provider is contacted yet.</p>
+            <p className="rounded-lg bg-[#f7f8f8] px-3 py-2 text-xs leading-5 text-text-secondary">Messages are recorded for preview only.</p>
           </div>
         </div>
-        <aside className="min-h-0 overflow-y-auto bg-[#f5f7f6] px-5 py-6"><p className="mb-3 text-sm font-medium text-text-secondary">Preview · {eligibleGuests.length} guest{eligibleGuests.length === 1 ? "" : "s"}</p><div className={`mx-auto max-w-xl overflow-hidden rounded-2xl border p-3 shadow-sm ${appearance === "site" ? "border-[#dce7de] bg-[#edf4ef]" : "border-[#eee1c9] bg-[#fbf6ec]"}`}><div className="rounded-xl bg-[#fffefb] px-8 py-10 text-center sm:px-12">
-          <p className="text-xs font-bold uppercase tracking-[0.28em] text-[#9a742e]">{previewHeadline}</p><h3 className="mt-7 font-serif text-4xl italic text-[#1f2c21]">{event.name}</h3><p className="mt-5 font-serif text-xl italic text-[#7a8377]">{messageKind === "Reminder" ? "We’d love to hear from you" : "Join us to celebrate"}</p><div className="mx-auto my-8 flex max-w-52 items-center gap-4 text-[#b79d68]"><span className="h-px flex-1 bg-current opacity-50" /><span>◆</span><span className="h-px flex-1 bg-current opacity-50" /></div><div className="grid grid-cols-2 gap-5"><div><CalendarDays className="mx-auto size-4 text-text-tertiary" /><p className="mt-2 text-[10px] font-bold uppercase tracking-[0.24em] text-text-tertiary">Date</p><p className="mt-1 text-sm font-semibold">{eventDate}</p></div><div><MapPin className="mx-auto size-4 text-text-tertiary" /><p className="mt-2 text-[10px] font-bold uppercase tracking-[0.24em] text-text-tertiary">Where</p><p className="mt-1 text-sm font-semibold">{event.city || event.location || "To be confirmed"}</p></div></div><div className="mt-10 text-left"><p className="text-base font-semibold">Dear {previewGuest},</p><p className="mt-4 whitespace-pre-line text-sm leading-7 text-[#596257]">{body || "Your message will appear here."}{messageKind === "Gate codes" && `\n\nYour entrance PIN: ${eligibleGuests[0] ? guestGatePin(eligibleGuests[0].id) : "••••••"}`}</p></div>{["Invitation", "Reminder", "General update"].includes(messageKind) && <div className="mt-8 rounded-lg bg-[#294f36] px-5 py-4 text-sm font-bold text-white">{previewCta}</div>}{messageKind === "Invitation" && <div className="mt-6 rounded-lg border border-dashed border-[#cbd3c9] bg-[#faf9f3] px-4 py-5"><p className="text-[10px] font-bold uppercase tracking-[0.24em] text-text-tertiary">Your guest passcode</p><p className="mt-2 font-mono text-lg font-bold tracking-[0.25em]">PREVIEW</p></div>}</div></div></aside>
+        <aside aria-label="Live invitation preview" className="min-h-0 overflow-y-auto bg-[#f5f7f6] px-5 py-6">
+          <p className="mb-3 text-sm font-medium text-text-secondary">Preview · {eligibleGuests.length} guest{eligibleGuests.length === 1 ? "" : "s"}</p>
+          <div className={`mx-auto max-w-xl overflow-hidden rounded-2xl border p-3 shadow-sm ${appearance === "site" ? "border-[#dce7de] bg-[#edf4ef]" : "border-[#eee1c9] bg-[#fbf6ec]"}`}>
+            {motionPreview && <AnimatedInvitationCard key={`${messageKind}:${appearance}:${motionPreview.motion}`} invitation={motionPreview} />}
+            <div className={`rounded-xl bg-[#fffefb] px-5 text-center sm:px-10 ${motionPreview ? "mt-1 py-6" : "py-10"}`}>
+              {!motionPreview && <>
+                <p className="text-xs font-bold uppercase tracking-[0.28em] text-[#9a742e]">{previewHeadline}</p>
+                <h3 className="mt-7 break-words font-serif text-4xl italic text-[#1f2c21]">{event.name}</h3>
+                <p className="mt-5 font-serif text-xl italic text-[#7a8377]">{messageKind === "Reminder" ? "We’d love to hear from you" : "Join us to celebrate"}</p>
+                <div aria-hidden="true" className="mx-auto my-8 flex max-w-52 items-center gap-4 text-[#b79d68]"><span className="h-px flex-1 bg-current opacity-50" /><span>◆</span><span className="h-px flex-1 bg-current opacity-50" /></div>
+                <div className="grid grid-cols-2 gap-5">
+                  <div><CalendarDays className="mx-auto size-4 text-text-tertiary" /><p className="mt-2 text-[10px] font-bold uppercase tracking-[0.24em] text-text-tertiary">Date</p><p className="mt-1 text-sm font-semibold">{eventDate}</p></div>
+                  <div><MapPin className="mx-auto size-4 text-text-tertiary" /><p className="mt-2 text-[10px] font-bold uppercase tracking-[0.24em] text-text-tertiary">Where</p><p className="mt-1 text-sm font-semibold">{event.location || event.city || "To be confirmed"}</p></div>
+                </div>
+              </>}
+              <div className={motionPreview ? "text-left" : "mt-10 text-left"}>
+                <p className="text-base font-semibold">Dear {previewGuest},</p>
+                <p className="mt-4 whitespace-pre-line break-words text-sm leading-7 text-[#596257]">{body || "Your message will appear here."}{messageKind === "Gate codes" && `\n\nYour entrance PIN: ${eligibleGuests[0] ? guestGatePin(eligibleGuests[0].id) : "••••••"}`}</p>
+              </div>
+              {(hasRsvp || messageKind === "General update") && <div className="mt-6 rounded-lg bg-[#294f36] px-5 py-3 text-sm font-bold text-white">{previewCta}</div>}
+              {websiteLink && <p className="mt-4 text-sm font-semibold text-brand-primary underline">Visit the guest website</p>}
+              {messageKind === "Invitation" && <div className="mt-6 rounded-lg border border-dashed border-[#cbd3c9] bg-[#faf9f3] px-4 py-5"><p className="text-[10px] font-bold uppercase tracking-[0.24em] text-text-tertiary">Your guest passcode</p><p className="mt-2 font-mono text-lg font-bold tracking-[0.25em]">PREVIEW</p></div>}
+            </div>
+          </div>
+          {deliveryPreview && channels.length > 0 && <details className="mx-auto mt-3 max-w-xl rounded-xl border border-border-subtle bg-white px-4 py-3 text-xs text-text-secondary">
+            <summary className="cursor-pointer font-semibold text-text-primary">How guests receive the invitation</summary>
+            <div className="mt-3 space-y-2">{channels.map(channel => <ChannelPreview key={channel} channel={channel} subject={subject} {...deliveryPreview} />)}</div>
+            <p className="mt-3">Use Download video to share the invitation as a file.</p>
+          </details>}
+        </aside>
       </div>
       <footer className="shrink-0 space-y-3 border-t border-border-subtle bg-white px-4 py-3 sm:px-6">
         {error && <p role="alert" className="rounded-lg bg-error-soft px-3 py-2 text-sm text-error">{error}</p>}

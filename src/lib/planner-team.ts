@@ -4,13 +4,24 @@ import { useMemo, useSyncExternalStore } from "react";
 
 export type PlannerTeamMember = { id: string; name: string; createdAt: string; isOwner?: boolean };
 
+export function plannerTeamMemberName(members: readonly PlannerTeamMember[], assignment?: string) {
+  const value = assignment?.trim();
+  if (!value) return undefined;
+  const member = members.find((person) => person.id === value);
+  if (member) return member.name;
+  // Older events also stored names directly. Only hide unresolved identifiers.
+  if (value.startsWith("business-demo:") || /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(value)) return undefined;
+  return value;
+}
+
 const storageKey = "nxtevnt.planner.team.v1";
+const ownerNameKey = "nxtevnt.planner.owner-display-name.v1";
 const changedEvent = "nxtevnt:planner-team-changed";
 const emptyRaw = "[]";
 
 function ownerName() {
   if (typeof window === "undefined") return "Amaka Okafor";
-  try { return window.sessionStorage.getItem("nxtevnt-signup-name")?.trim() || "Amaka Okafor"; }
+  try { return window.localStorage.getItem(ownerNameKey)?.trim() || window.sessionStorage.getItem("nxtevnt-signup-name")?.trim() || "Amaka Okafor"; }
   catch { return "Amaka Okafor"; }
 }
 
@@ -35,7 +46,19 @@ function subscribe(callback: () => void) {
   return () => { window.removeEventListener(changedEvent, callback); window.removeEventListener("storage", callback); };
 }
 
-function subscribeOwner() { return () => {}; }
+export function usePlannerOwnerName() {
+  return useSyncExternalStore(subscribe, ownerName, () => "Amaka Okafor");
+}
+
+export function setPlannerOwnerName(value: string) {
+  const name = value.trim().replace(/\s+/g, " ");
+  if (name.length < 2 || name.length > 80) throw new Error("Enter a name between 2 and 80 characters.");
+  if (parseMembers(getRaw()).some(member => member.name.toLocaleLowerCase() === name.toLocaleLowerCase() && member.name.toLocaleLowerCase() !== ownerName().toLocaleLowerCase())) {
+    throw new Error("Someone on your team already uses that name.");
+  }
+  window.localStorage.setItem(ownerNameKey, name);
+  window.dispatchEvent(new Event(changedEvent));
+}
 
 function writeMembers(members: PlannerTeamMember[]) {
   window.localStorage.setItem(storageKey, JSON.stringify(members));
@@ -44,7 +67,7 @@ function writeMembers(members: PlannerTeamMember[]) {
 
 export function usePlannerTeam() {
   const raw = useSyncExternalStore(subscribe, getRaw, () => emptyRaw);
-  const owner = useSyncExternalStore(subscribeOwner, ownerName, () => "Amaka Okafor");
+  const owner = usePlannerOwnerName();
   return useMemo(() => {
     return [{ id: "owner", name: owner, createdAt: "", isOwner: true }, ...parseMembers(raw).filter((member) => member.name.toLocaleLowerCase() !== owner.toLocaleLowerCase())];
   }, [raw, owner]);

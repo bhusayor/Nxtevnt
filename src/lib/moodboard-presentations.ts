@@ -49,6 +49,15 @@ export function emptyPresentationPage(id: string, title = ""): PresentationPage 
   return { id, layout: 1, title, note: "", brief: "", slots: [null], unplaced: [] };
 }
 
+export function reorderPresentationPages(pages: PresentationPage[], pageId: string, destination: number) {
+  const source = pages.findIndex(page => page.id === pageId);
+  if (source < 0 || source === destination || destination < 0 || destination >= pages.length) return pages;
+  const next = pages.slice();
+  const [page] = next.splice(source, 1);
+  next.splice(destination, 0, page);
+  return next;
+}
+
 export function buildMoodboardPresentation(event: PlannerEvent, input: Pick<MoodboardPresentation, "title" | "recipient" | "boardIds"> & { auto: boolean; selection: ImageSelection }, makeId: () => string, now: string): MoodboardPresentation {
   const title = input.title.trim();
   if (!title || title.length > 100) throw new Error("Enter a presentation name of up to 100 characters.");

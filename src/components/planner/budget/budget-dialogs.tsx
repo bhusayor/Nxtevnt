@@ -35,7 +35,7 @@ export function AddBudgetGroupDialog({ open, onOpenChange, events, targetEventId
     if (!names.length) return;
     const groups: BudgetGroup[] = names.map((name) => ({ id: crypto.randomUUID(), name, eventId: currentEventId, currency, createdAt: new Date().toISOString() }));
     try { addBudgetGroups(groups); onAdded(groups.map((group) => group.id)); close(false); }
-    catch { setError("These groups couldn’t be saved in this browser. Please try again."); }
+    catch { setError("These groups couldn’t be saved. Please try again."); }
   }
   return <Dialog.Root open={open} onOpenChange={close}><Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-50 bg-[#10231a]/50 backdrop-blur-[2px]" /><Dialog.Content className="fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl bg-white shadow-[var(--shadow-lg)] focus:outline-none">
     <header className="flex items-start justify-between gap-3 border-b border-border-subtle px-5 py-4 sm:px-6"><div><Dialog.Title className="text-lg font-semibold tracking-tight">Add budget groups</Dialog.Title><Dialog.Description className="mt-1 text-sm leading-5 text-text-secondary">Use a template for a head start, or choose your own groups.</Dialog.Description></div><Dialog.Close asChild><button type="button" aria-label="Close dialog" className="flex size-9 shrink-0 items-center justify-center rounded-lg text-text-tertiary hover:bg-background-subtle"><X className="size-4" aria-hidden="true" /></button></Dialog.Close></header>

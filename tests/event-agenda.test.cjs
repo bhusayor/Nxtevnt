@@ -196,6 +196,8 @@ const text = node => (node == null || typeof node === 'boolean' ? '' : typeof no
 const { AgendaWorkspace } = require('../src/components/planner/agenda/agenda-workspace.tsx');
 const { AgendaActivityDialog, AgendaTemplateDialog, AgendaShareDialog, AgendaDialogFrame } = require('../src/components/planner/agenda/agenda-dialogs.tsx');
 const { AgendaTable, AgendaTimeline, AgendaCalendar, agendaCalendarDays } = require('../src/components/planner/agenda/agenda-views.tsx');
+const { AgendaDayGrid } = require('../src/components/planner/agenda/agenda-day-grid.tsx');
+const { calendarDayActivities, calendarDayBlocks, calendarRangeDates, calendarStartHour } = require('../src/lib/agenda-calendar.ts');
 const { DeleteConfirmation } = require('../src/components/ui/delete-confirmation.tsx');
 assert.equal(agendaCalendarDays('2026-12').length, 42); assert.equal(agendaCalendarDays('bad').length, 0);
 currentEvent = structuredClone(plan);
@@ -245,8 +247,73 @@ const offsetForm = walk(AgendaActivityDialog({ event: fixture, track: 'program',
 assert(offsetForm.some(node => node.type === 'button' && text(node).includes('Custom date') && node.props['aria-pressed']), 'Multi-day template offsets are editable as custom dates');
 assert(offsetForm.some(node => node.props.label === 'Custom activity date' && node.props.value === '2026-12-28'));
 states = []; cursor = 0;
-const focusedCalendar = walk(AgendaCalendar({ items: [], eventDate: fixture.date, focusDate: '2027-02-04', actions: {}, onAdd() {} }));
-assert(focusedCalendar.some(node => node.props['aria-label'] === 'Schedule calendar month' && node.props.value === '2027-02'));
+const focusedCalendar = () => {
+  cursor = 0;
+  return walk(AgendaCalendar({ items: [], eventDate: fixture.date, focusDate: '2027-02-04', actions: {}, onAdd() {} }));
+};
+assert(focusedCalendar().some(node => node.props['aria-label'] === 'Schedule calendar month' && node.props.value === '2027-02'));
+assert(focusedCalendar().some(node => node.type === 'h3' && text(node) === '4 February 2027'));
+focusedCalendar().find(node => text(node) === 'Event day' && node.props.onClick).props.onClick();
+assert.equal(focusedCalendar().find(node => node.type === AgendaDayGrid).props.day, fixture.date);
+const calendarModes = focusedCalendar().find(node => node.props['aria-label'] === 'Calendar range');
+assert.deepEqual(walk(calendarModes).filter(node => node.type === 'button').map(text), ['Event day', '3 Day', 'Week', 'Month']);
+focusedCalendar().find(node => text(node) === '3 Day' && node.props.onClick).props.onClick();
+assert.deepEqual(focusedCalendar().find(node => node.type === AgendaDayGrid).props.dates, ['2026-12-30', '2026-12-31', '2027-01-01']);
+focusedCalendar().find(node => node.type === AgendaDayGrid).props.onDay('2027-01-01');
+assert.equal(focusedCalendar().find(node => node.type === AgendaDayGrid).props.day, '2027-01-01');
+focusedCalendar().find(node => node.props['aria-label'] === 'Next 3 days').props.onClick();
+assert.equal(focusedCalendar().find(node => node.type === AgendaDayGrid).props.day, '2027-01-04');
+focusedCalendar().find(node => text(node) === 'Week' && node.props.onClick).props.onClick();
+assert.deepEqual(focusedCalendar().find(node => node.type === AgendaDayGrid).props.dates, ['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08', '2027-01-09', '2027-01-10']);
+focusedCalendar().find(node => node.props['aria-label'] === 'Previous week').props.onClick();
+assert.equal(focusedCalendar().find(node => node.type === AgendaDayGrid).props.dates[0], '2026-12-28');
+focusedCalendar().find(node => text(node) === 'Event day' && node.props.onClick).props.onClick();
+focusedCalendar().find(node => text(node) === 'Month' && node.props.onClick).props.onClick();
+assert(focusedCalendar().some(node => node.props['aria-label'] === 'Schedule calendar month' && node.props.value === '2026-12'));
+focusedCalendar().find(node => node.props['aria-label'] === 'Next schedule month').props.onClick();
+assert(focusedCalendar().some(node => node.props['aria-label'] === 'Schedule calendar month' && node.props.value === '2027-01'));
+focusedCalendar().find(node => text(node) === 'Event day' && node.props.onClick).props.onClick();
+assert.equal(focusedCalendar().find(node => node.type === AgendaDayGrid).props.day, fixture.date);
+focusedCalendar().find(node => text(node) === 'Month' && node.props.onClick).props.onClick();
+const monthGrid = focusedCalendar().find(node => node.type?.name === 'AgendaMonthGrid');
+walk(monthGrid.type(monthGrid.props)).find(node => node.props['aria-label']?.startsWith('31 December 2026, Event day')).props.onClick();
+assert.equal(focusedCalendar().find(node => node.type === AgendaDayGrid).props.day, fixture.date);
+
+const overnight = { ...make('overnight', 'program', { duration: 90 }), time: '23:30' };
+const nextDay = { ...make('next', 'program', { date: '2027-01-01' }), time: '00:15' };
+const later = { ...make('later', 'program', { date: '2027-01-01' }), time: '12:00' };
+const schedule = [overnight, nextDay, later];
+assert.deepEqual(calendarDayActivities(schedule, '2027-01-01').map(item => item.id), ['overnight', 'next', 'later']);
+assert.deepEqual(calendarDayBlocks(schedule, '2027-01-01').map(({ item, top, bottom, lane, lanes }) => [item.id, top, bottom, lane, lanes]), [
+  ['overnight', 0, 60, 0, 2], ['next', 15, 75, 1, 2], ['later', 720, 780, 0, 1],
+]);
+assert.equal(calendarStartHour([later], '2027-01-01'), 11);
+assert.equal(calendarStartHour([], fixture.date, '18:00'), 17);
+assert.deepEqual(calendarRangeDates('2027-01-03', 'week'), ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03']);
+const shortAgenda = [{ ...make('short', 'program', { duration: 15 }), time: '16:30' }, { ...make('next-short', 'program', { duration: 15 }), time: '16:45' }];
+assert.deepEqual(calendarDayBlocks(shortAgenda, fixture.date).map(block => block.lanes), [1, 1]);
+
+states = []; cursor = 0;
+const timeline = () => {
+  cursor = 0;
+  return walk(AgendaTimeline({ items: schedule, eventDate: fixture.date, actions: {} }));
+};
+const timelineArrow = (label) => timeline().find(node => node.props['aria-label'] === label);
+assert(timeline().some(node => node.type === 'h3' && text(node) === '31 December 2026'));
+assert(!timelineArrow('Previous day').props.disabled);
+assert.equal(text(timelineArrow('Previous day')), '');
+assert.equal(text(timelineArrow('Next day')), '');
+timelineArrow('Previous day').props.onClick();
+assert(timeline().some(node => node.type === 'h3' && text(node) === '30 December 2026'));
+assert(timeline().some(node => node.type === 'p' && text(node) === 'No activities to show for this day.'));
+timelineArrow('Next day').props.onClick();
+timelineArrow('Next day').props.onClick();
+assert(timeline().some(node => node.type === 'h3' && text(node) === '1 January 2027'));
+timelineArrow('Next day').props.onClick();
+assert(timeline().some(node => node.type === 'h3' && text(node) === '2 January 2027'));
+timelineArrow('Previous day').props.onClick();
+timelineArrow('Previous day').props.onClick();
+assert(timeline().some(node => node.type === 'h3' && text(node) === '31 December 2026'));
 states = []; cursor = 0;
 const cancelledForm = walk(AgendaActivityDialog({ event: { ...fixture, cancelledAt: at }, track: 'program', item: make('disabled', 'program'), onClose() {}, onSave() {} }));
 assert(cancelledForm.some(node => node.type === 'fieldset' && node.props.disabled));

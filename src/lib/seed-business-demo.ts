@@ -1,7 +1,7 @@
 "use client";
 import { withReviewPresentation } from "./moodboard-presentation-demo";
 import { withReviewAgenda } from "./agenda-demo";
-import { buildBusinessDemoContent, collectReviewEventId, reviewBookingItemId, reviewBookingPhone, reviewEventExpiry, reviewExpiryEventId, reviewUnbookedItemId, reviewUnbookedPayment } from "./business-demo-content";
+import { buildBusinessDemoContent, collectReviewEventId, reviewBookingItemId, reviewBookingPhone, reviewEventExpiry, reviewExpiryEventId, reviewGeneralBudgetGroupId, reviewGeneralBudgetGroupName, reviewUnbookedItemId, reviewUnbookedPayment } from "./business-demo-content";
 import { eventAccessDemoId, populateEventAccessDemo, withReviewAsoEbi } from "./event-access-demo";
 import { getPlannerProfile } from "./planner-business";
 import type { PlannerEvent } from "./planner-events";
@@ -56,6 +56,35 @@ function seedReviewPresentation() {
 
 const eventAccessDemoMarker = "nxtevnt.planner.event-access-content.v1";
 const eventReviewMarker = "nxtevnt.planner.round-five-review.v1";
+const reviewBudgetGroupsMarker = "nxtevnt.planner.review-budget-groups.v1";
+
+function refreshReviewBudgetGroups(today: string) {
+  if (window.localStorage.getItem(reviewBudgetGroupsMarker)) return;
+  const budget = read<BudgetStore>(keys.budget, { groups: [], items: [], deletedLegacyIds: [] }, value => object(value) && Array.isArray(value.groups) && Array.isArray(value.items));
+  const demo = buildBusinessDemoContent(today);
+  const groups = [...budget.groups];
+  let changed = false;
+  const items = budget.items.map(item => {
+    const currentGroup = budget.groups.find(group => group.id === item.groupId);
+    if (!item.eventId || item.groupId !== reviewGeneralBudgetGroupId(item.eventId) || currentGroup?.name !== reviewGeneralBudgetGroupName) return item;
+    const sample = demo.items.find(entry => entry.id === item.id && entry.eventId === item.eventId && entry.name === item.name);
+    const sampleGroup = demo.groups.find(group => group.id === sample?.groupId);
+    if (!sampleGroup) return item;
+
+    const existing = groups.find(group => group.eventId === item.eventId && group.currency === item.currency && (group.id === sampleGroup.id || group.name.toLowerCase() === sampleGroup.name.toLowerCase()));
+    const target = existing ?? {
+      ...sampleGroup,
+      id: groups.some(group => group.id === sampleGroup.id) ? crypto.randomUUID() : sampleGroup.id,
+      currency: item.currency,
+      createdAt: currentGroup.createdAt,
+    };
+    if (!existing) groups.push(target);
+    changed = true;
+    return { ...item, groupId: target.id };
+  });
+  writeDemoContent(changed ? { [keys.budget]: { ...budget, groups, items } } : {}, reviewBudgetGroupsMarker);
+  if (changed) window.dispatchEvent(new Event("nxtevnt:planner-budget-changed"));
+}
 
 function refreshReviewSamples(today: string) {
   if (window.localStorage.getItem(eventReviewMarker)) return;
@@ -79,7 +108,7 @@ function refreshReviewSamples(today: string) {
     return { ...item, vendorContact: { ...item.vendorContact, phone: reviewBookingPhone, whatsapp: reviewBookingPhone } };
   });
   const demoPayment = demo.items.find(item => item.id === reviewUnbookedItemId);
-  const paymentGroup = budget.groups.find(group => group.id === demoPayment?.groupId);
+  const paymentGroup = budget.groups.find(group => group.id === demoPayment?.groupId) ?? budget.groups.find(group => group.id === reviewGeneralBudgetGroupId(eventAccessDemoId));
   if (events.some(event => event.id === eventAccessDemoId && !event.cancelledAt) && paymentGroup && demoPayment?.paymentDate && !items.some(item => item.id === reviewUnbookedItemId)) {
     items.push(reviewUnbookedPayment(paymentGroup, demoPayment.paymentDate));
   }
@@ -119,6 +148,32 @@ export function seedBusinessDemoContent(today = new Date().toLocaleDateString("s
   if (typeof window === "undefined" || process.env.NEXT_PUBLIC_BUSINESS_DEMO_CONTENT === "off" || window.sessionStorage.getItem("nxtevnt.planner.staff-id")) return false;
   if (window.localStorage.getItem(businessDemoMarker) === "done") {
     refreshReviewSamples(today);
+    refreshReviewBudgetGroups(today);
+    const business = read<Partial<BusinessWorkspace>>(keys.business, {}, object);
+    if (business.vendorReviews?.some(review => review.id.startsWith("business-demo:vendor-review-") && !review.eventId && !review.eventName)) {
+      const samples = new Map(buildBusinessDemoContent(today).business.vendorReviews.map(review => [review.id, review]));
+      const events = read<PlannerEvent[]>(keys.events, [], Array.isArray);
+      const vendorReviews = business.vendorReviews.map(review => {
+        const sample = samples.get(review.id);
+        if (review.eventId || review.eventName || !sample) return review;
+        return { ...review, eventId: sample.eventId, eventName: events.find(event => event.id === sample.eventId)?.name ?? sample.eventName };
+      });
+      window.localStorage.setItem(keys.business, JSON.stringify({ ...business, vendorReviews }));
+      window.dispatchEvent(new Event("nxtevnt:business-workspace-changed"));
+    }
+    const profile = getPlannerProfile();
+    if (profile.reviews.some(review => review.id.startsWith("business-demo:client-review-") && !review.eventName)) {
+      const samples = new Map(buildBusinessDemoContent(today).profileReviews.map(review => [review.id, review]));
+      const events = read<PlannerEvent[]>(keys.events, [], Array.isArray);
+      const reviews = profile.reviews.map(review => {
+        const sample = samples.get(review.id);
+        const event = events.find(event => event.id === sample?.eventId);
+        if (!sample || review.eventName) return review;
+        return { ...sample, ...review, eventName: event?.name ?? sample.eventName, eventDate: event?.date ?? sample.eventDate };
+      });
+      window.localStorage.setItem(keys.profile, JSON.stringify({ ...profile, reviews }));
+      window.dispatchEvent(new Event("nxtevnt:planner-business-changed"));
+    }
     return false;
   }
   const events = read<PlannerEvent[]>(keys.events, [], Array.isArray), clients = read<PlannerClient[]>(keys.clients, [], Array.isArray), members = read<PlannerTeamMember[]>(keys.team, [], Array.isArray);
@@ -152,6 +207,7 @@ export function seedBusinessDemoContent(today = new Date().toLocaleDateString("s
     [keys.budget]: { ...budget, groups: append(budget.groups, demo.groups), items: append(budget.items, demo.items) },
     [keys.inquiries]: append(inquiries, demo.inquiries), [keys.replies]: append(replies, demo.replies), [keys.templates]: append(templates, [demo.questionnaire]),
     [eventReviewMarker]: true,
+    [reviewBudgetGroupsMarker]: true,
   };
   writeDemoContent(values, businessDemoMarker);
   for (const event of ["nxtevnt:planner-events-changed", "nxtevnt:planner-clients-changed", "nxtevnt:planner-team-changed", "nxtevnt:business-workspace-changed", "nxtevnt:planner-business-changed", "nxtevnt:planner-budget-changed", "nxtevnt:vendor-replies-changed", "nxtevnt:questionnaire-templates-changed"]) window.dispatchEvent(new Event(event));

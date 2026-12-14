@@ -5,7 +5,7 @@ let failKey = '', writes = 0;
 for (const ext of ['.ts', '.tsx']) Module._extensions[ext] = (mod, file) => mod._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: 1, target: 9, jsx: 4, esModuleInterop: true } }).outputText, file);
 Module._load = function(id, parent, main) { if (id.startsWith('@/')) id = path.join(root, 'src', id.slice(2)); return original.call(this, id, parent, main); };
 global.window = { localStorage: { getItem: key => memory.get(key) ?? null, setItem(key, value) { if (key === failKey) throw Error('Storage full'); writes++; memory.set(key, value); }, removeItem: key => memory.delete(key) }, sessionStorage: { getItem: key => session.get(key) ?? null }, dispatchEvent() {} };
-const { buildBusinessDemoContent, businessDemoPrefix, collectReviewEventId, reviewBookingItemId, reviewBookingPhone, reviewExpiryEventId, reviewUnbookedItemId } = require('../src/lib/business-demo-content.ts');
+const { buildBusinessDemoContent, businessDemoPrefix, collectReviewEventId, reviewBookingItemId, reviewBookingPhone, reviewExpiryEventId, reviewGeneralBudgetGroupId, reviewGeneralBudgetGroupName, reviewUnbookedItemId } = require('../src/lib/business-demo-content.ts');
 const { seedBusinessDemoContent, seedEventAccessDemoContent, businessDemoMarker } = require('../src/lib/seed-business-demo.ts');
 const { plannerRevenue } = require('../src/lib/planner-earnings.ts'), { invoicePaid } = require('../src/lib/planner-invoices.ts'), { plannerVendors } = require('../src/lib/planner-vendors.ts');
 const { samplePlannerProfile } = require('../src/lib/planner-profile-types.ts');
@@ -20,6 +20,8 @@ assert(content.events.find(event => event.id === reviewExpiryEventId).expiresAt 
 assert.equal(content.items.find(item => item.id === reviewBookingItemId).vendorContact.whatsapp, reviewBookingPhone);
 const unbooked = content.items.find(item => item.id === reviewUnbookedItemId);
 assert.equal(unbooked.vendorStatus, 'sourcing'); assert(unbooked.paymentDate > today);
+const corporateItems = content.items.filter(item => item.eventId === reviewExpiryEventId);
+assert.deepEqual(corporateItems.map(item => content.groups.find(group => group.id === item.groupId).name), ['Catering & Drinks', 'Photography & Video', 'Catering & Drinks']);
 const vendorRows = plannerVendors(content.business.vendors, content.business.vendorReviews, content.items, content.groups, content.events, today);
 assert.equal(vendorRows.length, 10); assert.equal(vendorRows.filter(vendor => vendor.eventIds.length).length, 7); assert(vendorRows.every(vendor => vendor.rating));
 assert.equal(content.members.length, 5); assert.equal(content.business.checkIns.filter(row => row.month === '2026-11').length, 3);
@@ -134,4 +136,35 @@ assert.equal(serviceSummary([refreshedReview], 'aso-ebi', today).total, 2);
 assert.deepEqual(refreshedReview.peopleAccess, oldReview.peopleAccess);
 const refreshedWrites = writes;
 assert.equal(seedBusinessDemoContent(today), false); assert.equal(writes, refreshedWrites);
+
+const budgetGroupsMarker = 'nxtevnt.planner.review-budget-groups.v1';
+memory.delete(budgetGroupsMarker);
+const roundFiveBudget = read(keys.budget);
+const generalGroupId = reviewGeneralBudgetGroupId(reviewExpiryEventId);
+roundFiveBudget.groups = roundFiveBudget.groups.filter(group => group.eventId !== reviewExpiryEventId);
+roundFiveBudget.groups.push(
+  { id: generalGroupId, eventId: reviewExpiryEventId, currency: 'NGN', name: reviewGeneralBudgetGroupName, createdAt: today },
+  { id: 'custom-catering', eventId: reviewExpiryEventId, currency: 'NGN', name: 'Catering & Drinks', createdAt: today },
+  { id: 'custom-bar', eventId: reviewExpiryEventId, currency: 'NGN', name: 'Drinks vendor', createdAt: today },
+);
+const [catering, photography, bar] = roundFiveBudget.items.filter(item => item.eventId === reviewExpiryEventId);
+catering.groupId = generalGroupId;
+photography.groupId = generalGroupId;
+bar.groupId = 'custom-bar';
+catering.notes = 'Keep my revised payment notes';
+roundFiveBudget.items.push({ ...catering, id: 'real-catering-item' });
+memory.set(keys.budget, JSON.stringify(roundFiveBudget));
+failKey = budgetGroupsMarker;
+assert.throws(() => seedBusinessDemoContent(today), /Storage full/);
+assert.deepEqual(read(keys.budget), roundFiveBudget, 'Failed migration restores the old budget');
+failKey = '';
+seedBusinessDemoContent(today);
+const migrated = read(keys.budget);
+assert.deepEqual(migrated.items.find(item => item.id === catering.id), { ...catering, groupId: 'custom-catering' });
+assert.equal(migrated.groups.find(group => group.id === migrated.items.find(item => item.id === photography.id).groupId).name, 'Photography & Video');
+assert.deepEqual(migrated.items.find(item => item.id === bar.id), bar);
+assert.equal(migrated.items.find(item => item.id === 'real-catering-item').groupId, generalGroupId);
+const migrationWrites = writes;
+seedBusinessDemoContent(today);
+assert.equal(writes, migrationWrites);
 Module._load = original; console.log('PASS: coherent business sample content, exact invoice/fee totals, linked vendors and staff, safe date boundaries, additive persistence, existing-data/default preservation, idempotency, collision handling, no credit usage, rollback and staff restrictions.');

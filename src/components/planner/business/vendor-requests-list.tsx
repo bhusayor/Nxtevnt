@@ -33,8 +33,9 @@ export function VendorRequestsList({ requests, replies, quotes, onReviewReply }:
         <div className="mt-2 flex flex-wrap items-center gap-1.5" aria-label="Notification preferences">{request.methods.map(method => <QuoteChannelTag key={method} channel={method === "in-app" ? "In app" : method === "email" ? "Email" : "SMS"} />)}</div>
       </details>
       {quote?.price && <p className="mt-3 text-sm font-semibold">{formatBudgetMoney(quote.price.amount, quote.price.currency)}</p>}
-      {quotes ? <Link className={`${buttonVariants({ size: "sm", variant: "outline" })} mt-3`} href={eventQuotesHref(request.eventId, id)}>{reply || quote?.price ? "Review quote" : "Open request"}</Link>
-        : reply && onReviewReply && <Button size="sm" variant="outline" className="mt-3" onClick={() => onReviewReply(reply)}>Review quote</Button>}
+      {reply && onReviewReply ? <Button size="sm" variant="outline" className="mt-3" onClick={() => onReviewReply(reply)}>Review quote</Button>
+        : quotes ? <Link className={`${buttonVariants({ size: "sm", variant: "outline" })} mt-3`} href={eventQuotesHref(request.eventId, id)}>{reply || quote?.price ? "Review quote" : "Open request"}</Link>
+        : null}
     </article>;
   })}</div>;
 }

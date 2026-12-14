@@ -1,5 +1,6 @@
 import { guestAccessCapabilities, guestGatePin, type GuestMessageRun, type GuestScheduledMessage, type GuestWorkspaceData } from "./event-guests";
 import { guestMessageCreditCost } from "./guest-message-credits";
+import { guestMessageDelivery, type InvitationEvent } from "./guest-invitations";
 
 export function zonedGuestDateTime(iso: string, timeZone: string) {
   const parts = new Intl.DateTimeFormat("sv-SE", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(iso));
@@ -28,7 +29,7 @@ export function saveGuestSchedule(data: GuestWorkspaceData, schedule: GuestSched
   return { ...data, scheduledMessages: [...(data.scheduledMessages || []).filter(item => item.id !== schedule.id), { ...schedule, recipientIds: recipients, channels: [...new Set(schedule.channels)], status: "scheduled" as const }] };
 }
 /** Browser-local prototype dispatch. It never claims provider delivery or runs while the browser is closed. */
-export function processGuestSchedules(data: GuestWorkspaceData, origin: string, eventId: string, now: string, charge: (credits: number) => boolean): GuestWorkspaceData {
+export function processGuestSchedules(data: GuestWorkspaceData, origin: string, eventId: string, now: string, charge: (credits: number) => boolean, event?: InvitationEvent): GuestWorkspaceData {
   if (!guestAccessCapabilities(data.clientAccessLevel || 3).sendMessages) return data;
   const due = (data.scheduledMessages || []).filter(schedule => schedule.status === "scheduled" && Date.parse(schedule.scheduledFor) <= Date.parse(now));
   if (!due.length) return data;
@@ -37,7 +38,8 @@ export function processGuestSchedules(data: GuestWorkspaceData, origin: string, 
     if (!due.includes(schedule)) return schedule;
     if (data.messageRuns.some(run => run.scheduledId === schedule.id)) return { ...schedule, status: "processed" as const };
     const guests = data.guests.filter(guest => schedule.recipientIds.includes(guest.id));
-    const body = ["Invitation", "Reminder"].includes(schedule.kind) ? `${schedule.body}\n\nRSVP: ${origin}/guest/${encodeURIComponent(eventId)}/rsvp` : schedule.body;
+    const payload = guestMessageDelivery(schedule, origin, eventId, schedule.channels, event);
+    const { body } = payload;
     const recipients = guests.flatMap(guest => schedule.channels.filter(channel => channel === "Email" ? guest.email : guest.phone).map(channel => ({ id: guest.id, name: guest.name, channel, status: "pending" as const, rsvp: guest.rsvp === "coming", body: schedule.kind === "Gate codes" ? `${body}\n\nYour entrance PIN: ${guestGatePin(guest.id)}` : body })));
     if (!recipients.length) return { ...schedule, status: "failed" as const, error: "No eligible recipients remain. Review contact details and create a new schedule." };
     const credits = guestMessageCreditCost(recipients);
@@ -46,7 +48,7 @@ export function processGuestSchedules(data: GuestWorkspaceData, origin: string, 
     }
     if (schedule.kind === "Invitation") recipients.forEach(recipient => invitationIds.add(recipient.id));
     if (schedule.kind === "Gate codes") recipients.forEach(recipient => codeIds.add(recipient.id));
-    runs.push({ id: `scheduled:${schedule.id}`, scheduledId: schedule.id, prototype: true, kind: schedule.kind, sentAt: now, subject: schedule.subject, body, recipients, credits, author: "Planner" });
+    runs.push({ ...payload, id: `scheduled:${schedule.id}`, scheduledId: schedule.id, prototype: true, kind: schedule.kind, sentAt: now, subject: schedule.subject, recipients, credits, author: "Planner" });
     return { ...schedule, status: "processed" as const };
   });
   return { ...data, scheduledMessages, messageRuns: [...runs, ...data.messageRuns], guests: data.guests.map(guest => ({ ...guest, ...(invitationIds.has(guest.id) ? { invitedAt: now, invitationFailedAt: undefined } : {}), ...(codeIds.has(guest.id) ? { gateCodeSentAt: now } : {}) })) };

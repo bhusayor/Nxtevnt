@@ -32,7 +32,7 @@ export function BuyCreditsButton({ returnTo, prepare, size = "md", onError }: {
   const router = useRouter();
   return <Button type="button" size={size} trailingIcon={<ArrowRight className="size-4" aria-hidden="true" />} onClick={() => {
     try { prepare?.(); }
-    catch { onError("Your draft could not be saved in this browser. Try again before leaving."); return; }
+    catch { onError("Your draft could not be saved. Try again before leaving."); return; }
     router.push(`/planner/credits?tab=buy&returnTo=${encodeURIComponent(returnTo)}`);
   }}>Buy credits</Button>;
 }

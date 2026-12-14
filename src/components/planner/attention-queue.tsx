@@ -98,9 +98,9 @@ export function AttentionQueue({ inquiriesOnly = false }: { inquiriesOnly?: bool
     <VendorReplyDialog reply={selectedReply} event={replyEvent} groups={replyBudget.groups} items={replyBudget.items} error={error} onClose={() => setSelectedReply(null)} onDecline={() => {
       if (!selectedReply) return;
       try { respondToVendorReply(selectedReply, "declined", `Thank you for your quote. We won’t be proceeding with this booking for ${replyEvent?.name || "this event"}.`); setSelectedReply(null); setNotice("Quote declined. The vendor has an update in their workspace."); } catch { setError("The reply could not be updated. Please try again."); }
-    }} onSendMessage={body => {
+    }} onSendMessage={(body, channels) => {
       if (!selectedReply) return;
-      respondToVendorReply(selectedReply, "message", body);
+      respondToVendorReply(selectedReply, "message", body, channels);
     }} onAddQuote={(destination, replace) => {
       if (!selectedReply || !replyEvent) throw Error("The event for this reply isn’t available.");
       const undo = bookVendorReplyQuote(selectedReply, destination, replace);

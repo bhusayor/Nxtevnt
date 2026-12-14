@@ -35,7 +35,7 @@ function eventDetails(event: PlannerEvent): NewPlannerEvent {
   };
 }
 
-export function EventDetailsEditor({ event, className, open: controlledOpen, onOpenChange, hideTrigger = false, onStartTimeChanged }: { event: PlannerEvent; className?: string; open?: boolean; onOpenChange?: (open: boolean) => void; hideTrigger?: boolean; onStartTimeChanged?: (minutes: number) => void }) {
+export function EventDetailsEditor({ event, compact = false, open: controlledOpen, onOpenChange, hideTrigger = false, onStartTimeChanged }: { event: PlannerEvent; compact?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void; hideTrigger?: boolean; onStartTimeChanged?: (minutes: number) => void }) {
   const teamMembers = usePlannerTeam();
   const clients = usePlannerClients();
   const budget = useBudgetStore();
@@ -113,11 +113,11 @@ export function EventDetailsEditor({ event, className, open: controlledOpen, onO
       setOpen(false);
       setError("");
       if (shift) onStartTimeChanged?.(shift);
-    } catch (failure) { try { rollback?.(); } catch { setError("The guest-count update could not be completed. Check the event and budget before trying again."); return; } setError(failure instanceof Error ? failure.message : "These changes couldn’t be saved in this browser. Please try again."); }
+    } catch (failure) { try { rollback?.(); } catch { setError("The guest-count update could not be completed. Check the event and budget before trying again."); return; } setError(failure instanceof Error ? failure.message : "These changes couldn’t be saved. Please try again."); }
   }
 
   return <Dialog.Root open={open} onOpenChange={(next) => { if (next) { setDetails(eventDetails(event)); setOtherType(knownTypes.includes(event.type) ? "" : event.type); setCreatingClient(false); setError(""); } setOpen(next); }}>
-    {!hideTrigger && <Dialog.Trigger asChild><Button type="button" size="sm" variant="outline" className={className} leadingIcon={<Pencil className="size-3.5" aria-hidden="true" />}>Edit event</Button></Dialog.Trigger>}
+    {!hideTrigger && <Dialog.Trigger asChild><Button type="button" size="sm" variant={compact ? "ghost" : "outline"} className={compact ? "size-8 bg-background-subtle px-0" : undefined} title={compact ? "Edit event" : undefined} leadingIcon={<Pencil className="size-3.5" aria-hidden="true" />}><span className={compact ? "sr-only" : undefined}>Edit event</span></Button></Dialog.Trigger>}
     <Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-50 bg-[#10231a]/55 backdrop-blur-[2px]" /><Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[min(90vh,850px)] w-[calc(100vw-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[1.25rem] border border-border-subtle bg-white shadow-[var(--shadow-lg)] focus:outline-none">
       <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-border-subtle bg-white px-5 py-4 sm:px-7"><div><Dialog.Title className="text-lg font-semibold tracking-tight">Edit event</Dialog.Title><Dialog.Description className="mt-1 text-xs text-text-secondary">Update the essentials and planning details without creating a new event or using another credit.</Dialog.Description></div><Dialog.Close asChild><button type="button" aria-label="Close editor" className="flex size-8 shrink-0 items-center justify-center rounded-lg text-text-tertiary hover:bg-background-subtle"><X className="size-4" aria-hidden="true" /></button></Dialog.Close></div>
       <form onSubmit={save} className="space-y-5 p-5 sm:p-7">

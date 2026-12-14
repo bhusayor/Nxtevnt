@@ -61,7 +61,7 @@ const previews: Record<string, LessonPreview[]> = {
   ],
   design: [
     { heading: "Start a mood board", rows: [["Board", "Reception inspiration"], ["Visibility", "Draft"], ["Images", "Add the look and details"]], action: "Create board" },
-    { heading: "Share the direction", rows: [["Board", "Review the full collection"], ["Visibility", "Published"], ["Client", "Can now review images"]], action: "Publish board" },
+    { heading: "Share the direction", rows: [["Board", "Review the full collection"], ["Visibility", "Live with client"], ["Client", "Can now review images"]], action: "Share with client" },
     { heading: "Make feedback specific", rows: [["Like", "A light preference"], ["Comment", "Discuss the image"], ["Approve", "Records a decision"]], action: "Open image review" },
   ],
   files: [

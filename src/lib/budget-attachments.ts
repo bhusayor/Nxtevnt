@@ -36,8 +36,8 @@ export async function saveBudgetAttachments(files: { attachment: BudgetAttachmen
       const transaction = db.transaction(storeName, "readwrite");
       for (const entry of files) transaction.objectStore(storeName).put(entry.file, entry.attachment.id);
       transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(new Error("The documents couldn’t be saved in this browser."));
-      transaction.onabort = () => reject(new Error("The documents couldn’t be saved in this browser."));
+      transaction.onerror = () => reject(new Error("The documents couldn’t be saved."));
+      transaction.onabort = () => reject(new Error("The documents couldn’t be saved."));
     });
   } finally { db.close(); }
 }

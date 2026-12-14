@@ -3,18 +3,20 @@
 import { useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
+import { localEventToday } from "@/lib/event-weather";
 import { dateKey } from "@/lib/planner-dashboard";
 import { formatEventDate } from "@/lib/planner-events";
 import { cn } from "@/lib/utils/cn";
 
-export function PublicProfileAvailability({ busyDates, selected, onSelect, onInquire }: {
-  busyDates: ReadonlySet<string>;
+export function PublicProfileAvailability({ busyDates, timeZone, selected, onSelect, onInquire }: {
+  busyDates: Pick<ReadonlySet<string>, "has">;
+  timeZone?: string;
   selected: string;
   onSelect: (date: string) => void;
   onInquire: () => void;
 }) {
-  const [month, setMonth] = useState(() => { const today = new Date(); return new Date(today.getFullYear(), today.getMonth(), 1); });
-  const today = dateKey(new Date());
+  const today = localEventToday(timeZone);
+  const [month, setMonth] = useState(() => new Date(`${today.slice(0, 7)}-01T12:00:00`));
   const firstDay = (month.getDay() + 6) % 7;
   const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const canGoBack = dateKey(month).slice(0, 7) > today.slice(0, 7);

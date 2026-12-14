@@ -1,13 +1,16 @@
 "use client";
 
 import { usePlannerProfile } from "@/lib/planner-business";
-import type { PlannerProfile } from "@/lib/planner-profile-types";
+import { validTypicalFee, type PlannerProfile } from "@/lib/planner-profile-types";
 import { publicDirectoryVendors } from "@/lib/public-directory";
+import { profileUnavailable } from "@/lib/profile-availability";
+import { usePlannerEvents } from "@/lib/planner-events";
 import { vendorPresentation } from "@/lib/vendor-presentation";
 
 const vendors = publicDirectoryVendors.map(vendor => ({
   id: vendor.id,
   type: "vendors" as const,
+  pro: false,
   name: vendor.name,
   services: vendor.categories,
   city: vendor.city,
@@ -19,7 +22,8 @@ const vendors = publicDirectoryVendors.map(vendor => ({
   clientRating: vendor.clientRating,
   tier: vendor.tier,
   price: vendor.currency === "NGN" ? vendor.price : undefined,
-  blockedDates: undefined,
+  availability: undefined,
+  serviceCities: [vendor.city.trim()],
   availableWeekdays: vendor.availableWeekdays,
 }));
 
@@ -30,21 +34,32 @@ export function plannerPackageStartingPrice(packages: PlannerProfile["packages"]
   return prices.length ? Math.min(...prices) : undefined;
 }
 
+function directoryCity(value: string) {
+  const parts = value.split(",").map(part => part.trim()).filter(Boolean);
+  if (parts.length === 1) return parts[0];
+  // Existing profiles may save a district before the city and country.
+  return parts.at(-2) ?? "";
+}
+
 export function useDirectoryProviders() {
   const planner = usePlannerProfile();
-  const locationParts = planner.location.split(",").map(part => part.trim());
-  const cityFilter = locationParts.filter(part => part && part.toLowerCase() !== "nigeria").at(-1) ?? "";
-  const rating = planner.reviews.length
-    ? planner.reviews.reduce((sum, review) => sum + review.rating, 0) / planner.reviews.length
+  const events = usePlannerEvents();
+  const typicalFees = (planner.typicalFees ?? []).filter(validTypicalFee);
+  const cityFilter = directoryCity(planner.location);
+  const reviews = planner.reviews.filter(review => review.status !== "Disputed");
+  const rating = reviews.length
+    ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length
     : undefined;
   const packages = planner.packages.filter(item => item.title.trim());
 
   return [{
     id: `planner:${planner.slug}`,
     type: "planners" as const,
+    pro: Boolean(planner.pro),
     name: planner.brand,
-    services: planner.specialties,
+    services: [...new Set([...planner.specialties, ...typicalFees.map(fee => fee.type)])],
     city: planner.location,
+    serviceCities: [...new Set([cityFilter, ...(planner.serviceCities ?? []).map(directoryCity)])],
     cityFilter,
     cover: planner.banner || "/images/landing/audiences/planner.webp",
     logo: planner.logo,
@@ -56,7 +71,8 @@ export function useDirectoryProviders() {
     price: plannerPackageStartingPrice(packages),
     tier: undefined,
     packages,
-    blockedDates: planner.booking.showAvailability ? planner.booking.blockedDates : undefined,
+    typicalFees,
+    availability: planner.booking.showAvailability ? profileUnavailable(planner.booking, events) : undefined,
     availableWeekdays: undefined,
   }, ...vendors];
 }

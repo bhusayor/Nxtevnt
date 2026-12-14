@@ -68,6 +68,6 @@ export function replyToVendorRequest(requestId: string, amount: number, message:
   const existing = revisionId ? conversation.find(reply => reply.id === id) : conversation[0];
   if (existing) return existing;
   if (revisionId && (!conversation.length || conversation.some(reply => reply.decision))) throw Error("This quote conversation is closed.");
-  const reply: PlannerVendorReply = { id, requestId, eventId: event.id, vendor: request.vendor, subject: request.services.join(" · "), message: message.trim(), originalRequest: request.notes, requestedService: request.services.join(", "), requestedEventDate: request.eventDate, quotedAmount: amount, quotedCurrency: request.currency, phone: request.phone, acceptedRequest: true, receivedVia: "in-app", status: "unread", createdAt: new Date().toISOString() };
+  const reply: PlannerVendorReply = { id, requestId, eventId: event.id, vendor: request.vendor, subject: request.services.join(" · "), message: message.trim(), originalRequest: request.notes, requestedService: request.services.join(", "), requestedEventDate: request.eventDate, quotedAmount: amount, quotedCurrency: request.currency, phone: request.phone, email: request.email, acceptedRequest: true, receivedVia: "in-app", status: "unread", createdAt: new Date().toISOString() };
   window.localStorage.setItem(vendorReplyStorageKey, JSON.stringify([...replies, reply])); window.dispatchEvent(new Event("nxtevnt:vendor-replies-changed")); return reply;
 }

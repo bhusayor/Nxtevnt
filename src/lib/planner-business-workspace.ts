@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useSyncExternalStore } from "react";
-export type SavedVendor = { id: string; name: string; categories: string[]; city: string; phone: string; email: string; instagram: string; currency: string; price?: number; preferred: boolean; directory?: boolean };
-export type VendorReview = { id: string; vendorId: string; rating: number; note: string; createdAt: string };
+export type SavedVendor = { id: string; name: string; categories: string[]; city: string; phone: string; email: string; instagram: string; currency: string; price?: number; preferred: boolean; directory?: boolean; directoryProfileId?: string };
+export type VendorReview = { id: string; vendorId: string; rating: number; note: string; createdAt: string; eventId?: string; eventName?: string };
 export type StaffDetail = { role: "Lead planner" | "Coordinator" | "Assistant"; email: string; phone?: string; salary: number; currency: string; permissions: string[] };
 export type StaffCheckIn = { id: string; memberId: string; month: string; rating: "Outstanding" | "Strong" | "Steady" | "Needs support"; note: string; sharedWith?: string; updatedAt: string };
 export type ReviewRequest = { id: string; token: string; clientId: string; clientName: string; eventId: string; createdAt: string; submittedAt?: string; rating?: number; body?: string };

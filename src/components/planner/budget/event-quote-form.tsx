@@ -1,12 +1,13 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
+import { FormField, fieldControlStyles } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { SearchInput } from "@/components/ui/search-input";
 import { Textarea } from "@/components/ui/textarea";
-import { BriefcaseBusiness, FileText, FolderPlus, Star, Upload } from "@/components/ui/icons";
+import { BriefcaseBusiness, FileText, FolderPlus, UploadCloud } from "@/components/ui/icons";
 import { deleteBudgetAttachments, saveBudgetAttachments, validateBudgetAttachment } from "@/lib/budget-attachments";
 import { budgetGroupNames, currencies, formatBudgetMoney, isBooked, type BudgetAttachment, type BudgetGroup, type BudgetItem } from "@/lib/planner-budget";
 import { saveQuoteWithItem, validateQuotePrice } from "@/lib/event-quote-store";
@@ -14,9 +15,11 @@ import { quoteGroupForService, type QuoteItemChoice } from "@/lib/quote-budget-i
 import { isArchivedQuote, quoteChannels, quoteValue, readQuoteDraft, type EventQuote, type QuoteChannel, type QuotePrice } from "@/lib/event-quotes";
 import { type PlannerEvent } from "@/lib/planner-events";
 import { usePlannerTeam } from "@/lib/planner-team";
+import { cn } from "@/lib/utils/cn";
 import { EventDatePicker } from "../event-date-time-fields";
 import { ServiceDialog } from "../guest-services/service-ui";
 import { BudgetAmountInput, budgetAmountValue, formatBudgetAmountInput } from "./budget-amount-input";
+import { QuoteBudgetItemPicker } from "./quote-budget-item-picker";
 import { QuoteChannelPicker } from "./quote-channels";
 import { QuoteServicePicker } from "./quote-service-picker";
 
@@ -97,13 +100,16 @@ export function QuotePriceFields({ draft, setDraft, currency, budget, previous }
     </div>
     <Textarea label="What’s included" className="min-h-20 text-base sm:text-sm" rows={2} maxLength={3000} value={draft.includes} onChange={e => set({ includes: e.target.value })} />
     <div className="rounded-xl border border-dashed border-border-default p-3">
-      <label className="flex flex-wrap items-center gap-2 text-xs font-semibold"><FileText className="size-4 text-brand-primary" /> Quote file<input type="file" aria-label="Quote file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.doc,.docx,.xls,.xlsx,.xlsm,.csv,.txt" className="max-w-full text-xs font-normal" onChange={e => set({ file: e.target.files?.[0] })} /></label>
+      <label className="inline-flex cursor-pointer">
+        <input type="file" aria-label="Quote file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.doc,.docx,.xls,.xlsx,.xlsm,.csv,.txt" className="peer sr-only" onChange={e => { const file = e.target.files?.[0]; if (file) set({ file }); }} />
+        <span className="flex min-h-9 items-center gap-2 rounded-md px-2 text-xs font-semibold text-brand-primary hover:bg-background-subtle peer-focus-visible:outline-2 peer-focus-visible:outline-brand-primary"><FileText className="size-4" aria-hidden="true" />{draft.file || draft.attachments?.length ? "Replace quote file" : "Attach quote file"}</span>
+      </label>
       {draft.file ? <p className="mt-2 break-words text-xs text-text-secondary">Attached for saving · {draft.file.name}</p> : draft.attachments?.map(file => <p className="mt-2 break-words text-xs text-text-secondary" key={file.id}>{file.name}</p>)}
     </div>
   </div>;
 }
 
-type FormMode = "received" | "waiting" | "edit" | "assign";
+type FormMode = "add" | "edit" | "assign";
 export function EventQuoteForm({ event, groups, items, quotes, vendorNames, mode, quote, initialItem, onClose, onSaved }: {
   event: PlannerEvent; groups: BudgetGroup[]; items: BudgetItem[]; quotes: EventQuote[];
   vendorNames: string[]; mode: FormMode; quote?: EventQuote; initialItem?: string; onClose: () => void; onSaved: (message: string, undo?: () => void) => void;
@@ -112,7 +118,6 @@ export function EventQuoteForm({ event, groups, items, quotes, vendorNames, mode
   const formId = useId();
   const defaultGroup = groups[0]?.name ?? budgetGroupNames[0];
   const [choice, setChoice] = useState<QuoteItemChoice>({ itemId: quote?.item?.id || initialItem || (items.length ? "" : "new"), name: "", service: "", groupName: defaultGroup, budget: "" });
-  const [search, setSearch] = useState("");
   const team = usePlannerTeam();
   const [vendor, setVendor] = useState(quote?.vendor ?? "");
   const [phone, setPhone] = useState(quote?.phone ?? "");
@@ -120,9 +125,15 @@ export function EventQuoteForm({ event, groups, items, quotes, vendorNames, mode
   const [receivedBy, setReceivedBy] = useState(quote?.entries.findLast(entry => entry.kind === "reply" && entry.receivedBy)?.receivedBy ?? "");
   const [channel, setChannel] = useState<QuoteChannel>(quote?.channel ?? "WhatsApp");
   const [notes, setNotes] = useState("");
+  const [waiting, setWaiting] = useState(false);
+  const [requestChannel, setRequestChannel] = useState<QuoteChannel>("WhatsApp");
+  const [requestScope, setRequestScope] = useState("");
   const [draft, setDraft] = useState(() => priceDraft(currency, quote?.price));
-  const [nimi, setNimi] = useState(false);
+  const uploadInput = useRef<HTMLInputElement>(null);
+  const readingFile = useRef(false);
+  const [dragging, setDragging] = useState(false);
   const [pasted, setPasted] = useState("");
+  const [documentText, setDocumentText] = useState("");
   const [reviewedDraft, setReviewedDraft] = useState(false);
   const [reading, setReading] = useState(false);
   const [readResult, setReadResult] = useState("");
@@ -134,8 +145,10 @@ export function EventQuoteForm({ event, groups, items, quotes, vendorNames, mode
   const budget = choice.itemId === "new" && choice.budget !== "" ? budgetAmountValue(choice.budget) : item?.budgeted;
   const editing = mode === "edit";
   const assigning = mode === "assign";
-  const priced = mode === "received" || (editing && Boolean(quote?.price));
-  const matches = reviewedDraft && mode === "received" && item && vendor.trim() && budgetAmountValue(draft.amount) > 0
+  const adding = mode === "add";
+  const asking = adding && waiting;
+  const priced = (adding && !asking) || (editing && Boolean(quote?.price));
+  const matches = reviewedDraft && adding && priced && item && vendor.trim() && budgetAmountValue(draft.amount) > 0
     ? quotes.filter(row => row.item?.id === item.id && row.price && row.status !== "booked"
       && row.vendor.trim().toLowerCase() === vendor.trim().toLowerCase())
     : [];
@@ -144,11 +157,20 @@ export function EventQuoteForm({ event, groups, items, quotes, vendorNames, mode
   const earlier = candidatesForUpdate.length === 1 ? candidatesForUpdate[0] : undefined;
   const match = earlier?.price && (earlier.price.currency !== draft.currency || earlier.price.amount !== budgetAmountValue(draft.amount)) ? earlier : undefined;
 
-  const candidates = items.filter(row => row.status !== "cancelled" && (row === item || `${row.name} ${groups.find(group => group.id === row.groupId)?.name || ""}`.toLowerCase().includes(search.trim().toLowerCase()))).toSorted((a, b) => Number(isBooked(a)) - Number(isBooked(b)) || a.name.localeCompare(b.name));
-  const title = { received: "Add quote", waiting: "I asked for a quote", edit: "Edit quote", assign: "Link a budget item" }[mode];
+  const title = { add: "Add quote", edit: "Edit quote", assign: "Link a budget item" }[mode];
 
-  function fillQuoteDetails(text: string, file?: File) {
-    const details = readQuoteDraft(text, [...vendorNames, ...quotes.map(row => row.vendor)]);
+  function fillQuoteDetails(text: string, file?: File, context = "") {
+    const fromQuote = readQuoteDraft(text, [...vendorNames, ...quotes.map(row => row.vendor)]);
+    const extra = readQuoteDraft(context);
+    const details = {
+      vendor: extra.vendor ?? fromQuote.vendor,
+      amount: extra.amount ?? fromQuote.amount,
+      currency: extra.amount ? extra.currency : fromQuote.currency,
+      validUntil: extra.validUntil ?? fromQuote.validUntil,
+      includes: extra.includes ?? fromQuote.includes,
+      deposit: extra.deposit ?? fromQuote.deposit,
+      depositUnit: extra.depositUnit ?? fromQuote.depositUnit,
+    };
     if (details.vendor) setVendor(details.vendor.slice(0, 120));
     setDraft(previous => ({
       ...previous,
@@ -161,7 +183,8 @@ export function EventQuoteForm({ event, groups, items, quotes, vendorNames, mode
       deposit: details.deposit === undefined ? previous.deposit : formatBudgetAmountInput(details.deposit),
       depositUnit: details.depositUnit ?? previous.depositUnit,
     }));
-    if (details.changes) setNotes(details.changes.slice(0, 3000));
+    const quoteNotes = extra.changes ?? fromQuote.changes ?? context.trim();
+    if (quoteNotes) setNotes(quoteNotes.slice(0, 3000));
     setReviewedDraft(Boolean(details.amount));
     setReadResult(details.amount && details.vendor ? "Vendor and amount filled. Check the details before saving."
       : details.amount ? "Amount filled. Check the currency and enter the vendor name."
@@ -171,19 +194,24 @@ export function EventQuoteForm({ event, groups, items, quotes, vendorNames, mode
   }
 
   async function readFile(file: File) {
+    if (readingFile.current) return;
     setReadResult("");
-    const invalid = validateBudgetAttachment(file);
+    const invalid = /\.(pdf|jpe?g|png|webp)$/i.test(file.name) ? validateBudgetAttachment(file) : "Choose a PDF, JPG, PNG or WebP to read with Nimi.";
     if (invalid) { setReadError(invalid); return; }
     setReadError("");
+    setDocumentText("");
+    readingFile.current = true;
     setReading(true);
     try {
       const { readQuoteDocument } = await import("@/lib/quote-document");
-      fillQuoteDetails(await readQuoteDocument(file), file);
+      const text = await readQuoteDocument(file);
+      setDocumentText(text);
+      fillQuoteDetails(text, file, pasted);
     } catch (problem) {
       setDraft(previous => ({ ...previous, file }));
       const message = problem instanceof Error ? problem.message : "";
       setReadError(message.startsWith("Use a PDF of up to") ? message : "Nimi couldn’t read this file. It’s attached, so you can enter the details below.");
-    } finally { setReading(false); }
+    } finally { readingFile.current = false; setReading(false); }
   }
 
   async function submit(e: FormEvent) {
@@ -208,9 +236,9 @@ export function EventQuoteForm({ event, groups, items, quotes, vendorNames, mode
         ].some(key => JSON.stringify(price[key as keyof QuotePrice]) !== JSON.stringify(target.price?.[key as keyof QuotePrice])));
         const noteOnly = editing && !changed;
         const entries = !noteOnly || notes.trim() ? [...current.entries, {
-          id: crypto.randomUUID(), at: now, body: notes.trim() || (priced ? "" : `Asked for a quote for ${item?.name || choice.name}.`),
+          id: crypto.randomUUID(), at: now, body: (asking ? requestScope : notes).trim() || (priced ? "" : `Asked for a quote for ${item?.name || choice.name}.`),
           kind: noteOnly ? "note" as const : priced ? "reply" as const : "asked" as const,
-          channel: noteOnly ? undefined : channel, price: noteOnly ? undefined : price, nimi: reviewedDraft && !noteOnly, receivedBy: priced && !noteOnly ? receivedBy || undefined : undefined,
+          channel: noteOnly ? undefined : asking ? requestChannel : channel, price: noteOnly ? undefined : price, nimi: priced && reviewedDraft && !noteOnly, receivedBy: priced && !noteOnly ? receivedBy || undefined : undefined,
         }] : current.entries;
         return { ...current, vendor: vendor.trim(), phone: phone.trim(), email: email.trim(), entries, updatedAt: now,
           status: changed && target?.status !== "booked" && target?.status !== "shortlisted" ? undefined : current.status,
@@ -227,7 +255,7 @@ export function EventQuoteForm({ event, groups, items, quotes, vendorNames, mode
     footer={<div className="flex flex-wrap justify-end gap-2">
       <Button type="button" variant="outline" disabled={saving} onClick={confirmation ? () => { setConfirmation(undefined); setError(""); } : onClose}>{confirmation ? "Back" : "Cancel"}</Button>
       {match && !confirmation && <Button type="submit" form={formId} value="separate" variant="outline" disabled={saving || reading}>Keep as a separate quote</Button>}
-      <Button type="submit" form={formId} loading={saving} disabled={reading || !choice.itemId || (choice.itemId === "new" && !choice.service)}>{confirmation ? "Confirm price" : assigning ? "Link item" : editing ? "Save changes" : mode === "waiting" ? "Record request" : match ? "Update their quote" : "Save quote"}</Button>
+      <Button type="submit" form={formId} loading={saving} disabled={reading || !choice.itemId || (choice.itemId === "new" && !choice.service)}>{confirmation ? "Confirm price" : assigning ? "Link item" : editing ? "Save changes" : asking ? "Record request" : match ? "Update their quote" : "Save quote"}</Button>
     </div>}>
     <form id={formId} className="space-y-4" onSubmit={submit}>
       {confirmation ? <section className={section} aria-label="Price confirmation">
@@ -235,18 +263,46 @@ export function EventQuoteForm({ event, groups, items, quotes, vendorNames, mode
         <p className="text-sm text-text-secondary">Save the new price from {confirmation.target.vendor} for {item?.name || choice.name}. The previous price will stay in the quote history.</p>
         <p className="flex flex-wrap items-center gap-3 text-sm"><s className="text-text-secondary">{formatBudgetMoney(confirmation.target.price!.amount, confirmation.target.price!.currency)}</s><strong>{formatBudgetMoney(confirmation.price.amount, confirmation.price.currency)}</strong></p>
       </section> : <fieldset className="min-w-0 space-y-4" disabled={reading || saving}>
-      {mode === "received" && <section className="min-w-0 space-y-3 rounded-xl border border-[#cfdcca] bg-[#f3f7ef] p-3.5 sm:p-4" aria-label="Review with Nimi" aria-busy={reading}>
-        <Button type="button" size="sm" variant="ghost" className="px-0" leadingIcon={<Star className="size-4" aria-hidden="true" />} aria-expanded={nimi} onClick={() => setNimi(!nimi)}>Review with Nimi</Button>
-        {nimi && <>
-          <p className="text-xs leading-5 text-text-secondary">Attach a PDF or screenshot, or paste the quote. Nimi fills in the details it can read for you to check.</p>
-          <label className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border-default bg-white p-3 text-xs font-semibold"><Upload className="size-4 text-brand-primary" aria-hidden="true" /> Quote document <input type="file" aria-label="Read a quote file with Nimi" className="max-w-full text-xs font-normal" accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={e => {
-            const file = e.currentTarget.files?.[0];
-            e.currentTarget.value = "";
-            if (file) void readFile(file);
-          }} /></label>
-          <Textarea label="Paste quote details" rows={3} maxLength={3000} placeholder={"Vendor: Lens & Light Studio\nNew price: ₦420,000\nWhat changed: No album"} value={pasted} onChange={e => setPasted(e.target.value)} />
-          <Button type="button" variant="outline" size="sm" disabled={!pasted.trim()} onClick={() => fillQuoteDetails(pasted)}>Fill quote details</Button>
-        </>}
+      {adding && priced && <section className="flex min-w-0 flex-col gap-4 rounded-2xl border border-[#cfdcca] bg-[#f3f7ef] p-4 sm:p-5" aria-label="Review with Nimi" aria-busy={reading}>
+        <header className="flex items-start gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[#e6eee3]"><Image src="/images/brand/nimi-character.webp" width={34} height={34} alt="" /></span>
+          <div className="min-w-0">
+            <h3 className="text-base font-semibold tracking-tight">Review with Nimi</h3>
+            <p className="mt-1 text-xs leading-5 text-text-secondary">Upload a quote or paste the details. Nimi fills in what it can read for you to check before saving.</p>
+          </div>
+        </header>
+        <div className="grid gap-3 sm:grid-cols-2 sm:gap-y-2">
+          <FormField id={`${formId}-nimi-file`} label="Quote file" className="min-w-0 sm:row-span-2 sm:grid-rows-subgrid">
+            <input id={`${formId}-nimi-file`} ref={uploadInput} type="file" tabIndex={-1} className="sr-only" accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={event => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              if (file) void readFile(file);
+            }} />
+            <button type="button" disabled={reading} onClick={() => uploadInput.current?.click()} onDragOver={event => { event.preventDefault(); if (!reading) setDragging(true); }} onDragLeave={() => setDragging(false)}
+              onDrop={event => {
+                event.preventDefault();
+                setDragging(false);
+                if (reading) return;
+                if (event.dataTransfer.files.length > 1) { setReadError("Choose one quote file at a time."); return; }
+                const file = event.dataTransfer.files[0];
+                if (file) void readFile(file);
+              }}
+              className={cn("flex min-h-28 w-full flex-col items-center justify-center rounded-[var(--radius-md)] border border-dashed px-3 py-3 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary disabled:cursor-wait", dragging ? "border-brand-primary bg-[#eaf5eb]" : "border-[#aabdae] bg-white hover:border-brand-primary hover:bg-[#f8fbf8]")}>
+              <span className="pointer-events-none flex flex-col items-center gap-1.5">
+                <UploadCloud className="size-5 text-brand-primary" aria-hidden="true" />
+                <span className="text-sm font-semibold">{draft.file ? "Replace screenshot or PDF" : "Drop a screenshot or PDF here"}</span>
+                <span className="text-xs text-text-secondary">or browse files</span>
+              </span>
+            </button>
+          </FormField>
+          <FormField id={`${formId}-nimi-notes`} label="Quote details or notes" optional className="min-w-0 sm:row-span-2 sm:grid-rows-subgrid">
+            <textarea id={`${formId}-nimi-notes`} rows={3} maxLength={3000} placeholder="Paste the quote or add details in your own words" className={cn(fieldControlStyles, "min-h-28 resize-y py-2.5 text-base sm:text-sm")} value={pasted} onChange={event => setPasted(event.target.value)} />
+          </FormField>
+          <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+            {draft.file && <p className="min-w-0 flex-1 break-words text-xs text-text-secondary">Attached · {draft.file.name}</p>}
+            <Button type="button" variant="outline" size="sm" className="ml-auto" disabled={!pasted.trim()} onClick={() => documentText ? fillQuoteDetails(documentText, undefined, pasted) : fillQuoteDetails(pasted)}>Fill quote details</Button>
+          </div>
+        </div>
         <p role="status" className={reading || readResult ? "text-xs leading-5 text-brand-primary" : "sr-only"}>{reading ? "Reading the quote…" : readResult}</p>
         {readError && <p role="alert" className="text-xs leading-5 text-error">{readError}</p>}
       </section>}
@@ -274,20 +330,28 @@ export function EventQuoteForm({ event, groups, items, quotes, vendorNames, mode
             <BudgetAmountInput label={`Planned budget (${currency})`} className={control} helperText="Optional. You can set the budget later." value={choice.budget} onChange={budget => setChoice({ ...choice, budget })} />
           </div>}
         </> : <>
-          {!!items.length && quote?.status !== "booked" && <SearchInput aria-label="Search budget items" placeholder="Search budget items or groups" className={control} value={search} onChange={e => setSearch(e.target.value)} onClear={() => setSearch("")} />}
-          <Select label="Select budget item" className={control} placeholder="Choose an item" required disabled={quote?.status === "booked"} value={choice.itemId} options={candidates.map(row => ({
-            value: row.id, label: `${row.name} · ${row.budgeted > 0 ? formatBudgetMoney(row.budgeted, currency) : "No budget set"}${isBooked(row) ? " · Booked" : ""}`,
-          }))} onValueChange={itemId => setChoice({ ...choice, itemId })} />
-          {!candidates.length && <p className="text-xs text-text-secondary">No matching budget items.</p>}
-          {item && <p className="text-xs text-text-secondary">{priced ? "Edit the planned amount in Budget." : `Planned budget ${item.budgeted ? formatBudgetMoney(item.budgeted, currency) : "not set"}`}{isBooked(item) && item.vendor ? ` · Booked with ${item.vendor}` : ""}</p>}
+          {quote?.status === "booked"
+            ? <p className="rounded-lg border border-border-subtle bg-background-subtle px-3 py-2 text-sm">{item?.name ?? quote.item?.name ?? "Budget item unavailable"}</p>
+            : <QuoteBudgetItemPicker items={items} groups={groups} value={choice.itemId} onSelect={itemId => setChoice({ ...choice, itemId })} />}
+          {item && isBooked(item) && item.vendor && <p className="text-xs text-text-secondary">Booked with {item.vendor}</p>}
         </>}
       </section>
       {!assigning && <>
-        {priced && quote?.status !== "booked" && <section className={section} aria-label="Quote details">
+        {(adding || priced) && quote?.status !== "booked" && <section className={section} aria-label="Price and terms">
           <h3 className={sectionHeading}>Price and terms</h3>
-          <QuotePriceFields draft={draft} setDraft={setDraft} currency={currency} budget={budget} />
+          {adding && <div role="group" aria-label="Quote status" className="grid grid-cols-2 gap-2">
+            <Button type="button" variant={waiting ? "outline" : "soft"} className="h-auto min-h-11 whitespace-normal px-2 text-xs sm:text-sm" aria-pressed={!waiting} onClick={() => { setWaiting(false); setError(""); }}>I have the quote</Button>
+            <Button type="button" variant={waiting ? "soft" : "outline"} className="h-auto min-h-11 whitespace-normal px-2 text-xs sm:text-sm" aria-pressed={waiting} onClick={() => { setWaiting(true); setError(""); }}>Still waiting for it</Button>
+          </div>}
+          {asking ? <>
+            <QuoteChannelPicker label="How you asked" value={requestChannel} channels={quoteChannels.filter(option => option !== "Other")} onChange={setRequestChannel} />
+            <Textarea label="What you asked for" className="min-h-20 text-base sm:text-sm" rows={2} maxLength={3000} value={requestScope} onChange={event => setRequestScope(event.target.value)} />
+          </> : <QuotePriceFields draft={draft} setDraft={next => {
+            if (next.file !== draft.file) setDocumentText("");
+            setDraft(next);
+          }} currency={currency} budget={budget} />}
         </section>}
-        {quote?.status !== "booked" && <section className={section} aria-label="Quote source">
+        {!asking && quote?.status !== "booked" && <section className={section} aria-label="Quote source">
           <div className="grid min-w-0 items-start gap-3">
             {(!editing || priced) && <QuoteChannelPicker label={priced ? "How it came in" : "How you asked"} value={channel}
               channels={priced ? undefined : quoteChannels.filter(option => option !== "Other")} onChange={setChannel} />}

@@ -2,6 +2,20 @@
 
 import { useSyncExternalStore } from "react";
 import type { BudgetAttachment } from "./planner-budget";
+import { vendorContactLinks } from "./budget-vendor-contact";
+
+export const vendorMessageChannels = ["Email", "WhatsApp", "SMS"] as const;
+export type VendorMessageChannel = typeof vendorMessageChannels[number];
+
+export function vendorMessageLinks({ email, phone, whatsapp }: { email: string; phone: string; whatsapp: string }, body = "", subject = "") {
+  const contact = vendorContactLinks({ name: "", email, phone, whatsapp });
+  const message = encodeURIComponent(body);
+  return {
+    Email: /^[^\s@,;:?&#]+@[^\s@,;:?&#]+\.[^\s@,;:?&#]+$/.test(email) ? `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${message}` : null,
+    WhatsApp: contact.whatsapp ? `${contact.whatsapp}?text=${message}` : null,
+    SMS: contact.call ? `sms:${contact.call.slice(4)}?body=${message}` : null,
+  };
+}
 
 export type PlannerVendorReply = {
   requestId?: string; quotedCurrency?: string;
@@ -9,7 +23,7 @@ export type PlannerVendorReply = {
   category?: string; receivedVia?: string; requestedEventDate?: string; requestedService?: string; originalRequest?: string;
   acceptedRequest?: boolean; quotedAmount?: number; attachments?: BudgetAttachment[]; email?: string; phone?: string;
   decision?: "accepted" | "declined";
-  plannerMessages?: { id: string; body: string; createdAt: string; kind: "accepted" | "declined" | "message" }[];
+  plannerMessages?: { id: string; body: string; createdAt: string; kind: "accepted" | "declined" | "message"; channels?: VendorMessageChannel[] }[];
 };
 export const vendorReplyStorageKey = "nxtevnt.planner.vendor-replies.v1";
 const changed = "nxtevnt:vendor-replies-changed", empty: readonly PlannerVendorReply[] = [];
@@ -32,8 +46,9 @@ export function markVendorReplyRead(id: string) {
 }
 
 /** The prototype's vendor workspace reads these messages from the same persisted conversation. */
-export function respondToVendorReply(reply: PlannerVendorReply, kind: "accepted" | "declined" | "message", body: string) {
-  if (!body.trim()) throw Error("Write a message for the vendor.");
+export function respondToVendorReply(reply: PlannerVendorReply, kind: "accepted" | "declined" | "message", body: string, channels?: VendorMessageChannel[]) {
+  if (!body.trim() || (kind === "message" && body.trim().length > 5000)) throw Error("Write a message of up to 5,000 characters.");
+  if (channels && (!channels.length || channels.some(channel => !vendorMessageChannels.includes(channel)))) throw Error("Choose a delivery channel.");
   const replies = readVendorReplies();
   const current = replies.find(item => item.id === reply.id) ?? reply;
   if (kind !== "message" && current.decision) {
@@ -43,7 +58,7 @@ export function respondToVendorReply(reply: PlannerVendorReply, kind: "accepted"
   const next: PlannerVendorReply = {
     ...current, status: kind === "message" ? current.status : "read",
     decision: kind === "message" ? current.decision : kind,
-    plannerMessages: [...(current.plannerMessages ?? []), { id: crypto.randomUUID(), body: body.trim(), kind, createdAt: new Date().toISOString() }],
+    plannerMessages: [...(current.plannerMessages ?? []), { id: crypto.randomUUID(), body: body.trim(), kind, createdAt: new Date().toISOString(), ...(channels?.length ? { channels: [...new Set(channels)] } : {}) }],
   };
   window.localStorage.setItem(vendorReplyStorageKey, JSON.stringify([...replies.filter(item => item.id !== next.id), next]));
   raw = undefined; window.dispatchEvent(new Event(changed));

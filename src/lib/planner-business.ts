@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { getPlannerProExpiry, usePlannerProExpiry } from "./planner-credits";
 import { normalizePortfolioFolders, samplePlannerProfile, type PlannerProfile, type ProfileMetric } from "@/lib/planner-profile-types";
 import type { PlannerEvent } from "./planner-events";
 export type { PlannerProfile } from "@/lib/planner-profile-types";
@@ -38,6 +39,7 @@ function profileSnapshot() {
       ...Object.fromEntries(["brand", "location", "coverage", "instagram", "about", "slug", "email", "phone", "website", "banner", "logo"].map((field) => [field, typeof parsed[field] === "string" ? parsed[field] : emptyProfile[field as keyof PlannerProfile]])),
       specialties: Array.isArray(parsed.specialties) ? parsed.specialties.filter((value: unknown) => typeof value === "string") : emptyProfile.specialties,
       portfolio: [], portfolioFolders: normalizePortfolioFolders(parsed.portfolioFolders, parsed.portfolio), packages: Array.isArray(parsed.packages) ? parsed.packages : emptyProfile.packages,
+      galleryOrder: Array.isArray(parsed.galleryOrder) ? parsed.galleryOrder.filter((key: unknown) => typeof key === "string") : undefined,
       accounts: Array.isArray(parsed.accounts) ? parsed.accounts : [], reviews: Array.isArray(parsed.reviews) ? parsed.reviews : [],
       consultation: { ...emptyProfile.consultation, ...parsed.consultation }, booking: { ...emptyProfile.booking, ...parsed.booking }, rateCard: { ...emptyProfile.rateCard, ...parsed.rateCard },
     } : emptyProfile;
@@ -52,13 +54,26 @@ function inquirySnapshot() {
   catch { cachedInquiries = emptyInquiries; }
   return cachedInquiries;
 }
-export function getPlannerProfile() { return profileSnapshot(); }
-export function usePlannerProfile() { return useSyncExternalStore(subscribe, profileSnapshot, () => emptyProfile); }
+const profilesWithUpdatedPlan = new WeakMap<PlannerProfile, PlannerProfile>();
+function profileWithPlan(profile: PlannerProfile, active: boolean) {
+  if (Boolean(profile.pro) === active) return profile;
+  const cached = profilesWithUpdatedPlan.get(profile);
+  if (cached) return cached;
+  const updated = { ...profile, pro: active };
+  profilesWithUpdatedPlan.set(profile, updated);
+  return updated;
+}
+export function getPlannerProfile() { return profileWithPlan(profileSnapshot(), Boolean(getPlannerProExpiry())); }
+export function usePlannerProfile() {
+  const profile = useSyncExternalStore(subscribe, profileSnapshot, () => emptyProfile);
+  const active = Boolean(usePlannerProExpiry());
+  return profileWithPlan(profile, active);
+}
 export function useHasSavedPlannerProfile() { return useSyncExternalStore(subscribe, () => Boolean(read(profileKey)), () => false); }
 export function savePlannerProfile(profile: PlannerProfile) {
   window.localStorage.setItem(profileKey, JSON.stringify(profile)); profileRaw = undefined; window.dispatchEvent(new Event(change));
 }
-export function updatePlannerProfile(update: (profile: PlannerProfile) => PlannerProfile) { savePlannerProfile(update(profileSnapshot())); }
+export function updatePlannerProfile(update: (profile: PlannerProfile) => PlannerProfile) { savePlannerProfile(update(getPlannerProfile())); }
 export function usePlannerInquiries() { return useSyncExternalStore(subscribe, inquirySnapshot, () => emptyInquiries); }
 export function getPlannerInquiry(id: string) { return inquirySnapshot().find(inquiry => inquiry.id === id); }
 export function getPlannerInquiries() { return inquirySnapshot(); }
@@ -98,5 +113,11 @@ function metricSnapshot() {
 }
 export function useProfileMetrics() { return useSyncExternalStore(subscribe, metricSnapshot, () => emptyMetrics); }
 export function recordProfileMetric(type: ProfileMetric["type"]) {
-  try { window.localStorage.setItem(metricKey, JSON.stringify([...metricSnapshot().slice(-999), { id: crypto.randomUUID(), type, at: new Date().toISOString() }])); metricRaw = undefined; window.dispatchEvent(new Event(change)); } catch { /* Profile viewing can continue when storage is full. */ }
+  if (type !== "view") return;
+  const now = new Date();
+  const oldest = new Date(now);
+  oldest.setFullYear(oldest.getFullYear() - 1);
+  oldest.setDate(oldest.getDate() - 2);
+  const recent = metricSnapshot().filter(metric => metric.type === "view" && Date.parse(metric.at) >= oldest.getTime());
+  try { window.localStorage.setItem(metricKey, JSON.stringify([...recent, { id: crypto.randomUUID(), type, at: now.toISOString() }])); metricRaw = undefined; window.dispatchEvent(new Event(change)); } catch { /* Profile viewing can continue when storage is full. */ }
 }

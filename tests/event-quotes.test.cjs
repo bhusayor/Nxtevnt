@@ -8,6 +8,7 @@ const ts = require("typescript");
 const root = path.resolve(__dirname, "..");
 const originalLoad = Module._load;
 Module._load = function (id, parent, main) {
+  if (id === "next/image") return { default: props => React.createElement("img", props) };
   if (id === "@/components/ui/icons") return new Proxy({}, {
     get: (_, icon) => () => ["Camera", "Palette", "UtensilsCrossed"].includes(icon)
       ? React.createElement("svg", { "data-icon": icon }) : null,
@@ -171,6 +172,19 @@ for (const label of ["Quotes in", "Items still to book", "Lens &amp; Light", "Fr
 }
 assert(list.includes('aria-haspopup="dialog"') && !list.includes("The story so far"));
 assert(!list.includes("View sample quotes") && !list.includes("View event quotes"));
+assert(!list.includes("I asked for a quote"), "Both new quote states use Add quote");
+const { EventQuoteForm } = require("../src/components/planner/budget/event-quote-form.tsx");
+const addForm = renderToStaticMarkup(React.createElement(EventQuoteForm, { event, ...getEventBudgetContext(event), mode: "add", quotes: quotes(), vendorNames: [], onClose() {}, onSaved() {} }));
+for (const label of ["Review with Nimi", "nimi-character.webp", "Drop a screenshot or PDF here", "Search budget items or groups", "I have the quote", "Still waiting for it", "Price and terms"]) assert(addForm.includes(label), `Missing ${label} from Add quote`);
+assert(addForm.indexOf("Review with Nimi") < addForm.indexOf("Vendor details"));
+const { QuoteBudgetItemPicker } = require("../src/components/planner/budget/quote-budget-item-picker.tsx");
+const picker = renderToStaticMarkup(React.createElement(QuoteBudgetItemPicker, {
+  items: [{ ...item, id: "booked", name: "Booked coverage", vendorStatus: "booked" }, { ...item, name: "Still choosing photography", budgeted: 500000, vendorStatus: "sourcing" }],
+  groups: [{ id: item.groupId, name: "Photography & Video" }],
+  value: item.id, onSelect() {},
+}));
+assert(picker.indexOf("Still to book") < picker.indexOf("Booked coverage"));
+assert(picker.includes("Photography &amp; Video") && picker.includes('data-icon="Camera"') && picker.includes("Budget ₦500,000"));
 const detail = renderToStaticMarkup(React.createElement(EventQuotesWorkspace, { event, ...getEventBudgetContext(event), initialQuoteId: requestId }));
 assert(detail.includes('role="dialog"') && detail.includes("Active quotes"));
 for (const label of ["The story so far", "Include an album", "Adjusted coverage window", "New price", "I asked", "They replied", "Note"]) {

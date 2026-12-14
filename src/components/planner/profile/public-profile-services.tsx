@@ -5,13 +5,14 @@ import { ArrowRight, Download, FileText } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { getBudgetAttachment } from "@/lib/budget-attachments";
 import { formatBudgetMoney } from "@/lib/planner-budget";
-import type { PlannerProfile } from "@/lib/planner-profile-types";
+import { validTypicalFee, type PlannerProfile } from "@/lib/planner-profile-types";
 import type { PublicInquiryRequest } from "./public-profile-inquiry";
 import { PublicServiceViewport } from "./public-service-viewport";
 
 export function PublicProfileServices({ profile, onInquire }: { profile: PlannerProfile; onInquire: (request: PublicInquiryRequest) => void }) {
   const [error, setError] = useState("");
   const [downloading, setDownloading] = useState(false);
+  const typical = (profile.typicalFees ?? []).filter(validTypicalFee);
   const packages = profile.packages.filter((item) => item.title.trim());
   const rate = profile.rateCard;
   const rates = rate.mode === "create" ? rate.lines.filter((line) => line.title.trim()) : [];
@@ -29,14 +30,17 @@ export function PublicProfileServices({ profile, onInquire }: { profile: Planner
     } catch (problem) { setError(problem instanceof Error ? problem.message : "The rate card couldn’t be downloaded."); }
     finally { setDownloading(false); }
   }
-  if (!packages.length && !hasDocument && !rates.length) return null;
-  return <section id="services" aria-labelledby="services-title" className="min-w-0 scroll-mt-24 rounded-2xl border border-border-subtle bg-white p-5 sm:p-7">
+  if (!packages.length && !hasDocument && !rates.length && !typical.length) return null;
+  return <section id="services" aria-labelledby="services-title" className="min-w-0 scroll-mt-24 rounded-2xl border border-border-subtle bg-white p-5 @lg:p-7">
     <p className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-text-tertiary">Services & pricing</p>
     <h2 id="services-title" className="mt-2 text-2xl font-semibold tracking-tight">Find your kind of support</h2>
     <p className="mt-2 text-sm leading-6 text-text-secondary">A starting point for your plans. Ask about a package to explore the details.</p>
+    {typical.length > 0 && <dl className="mt-4 divide-y divide-border-subtle rounded-xl bg-[#edf4ed] px-3">
+      {typical.map(fee => <div key={fee.type} className="flex flex-wrap justify-between gap-1 py-2.5 text-xs"><dt>{fee.type}</dt><dd className="font-semibold text-brand-primary">Typical {formatBudgetMoney(Number(fee.min), fee.currency)} – {formatBudgetMoney(Number(fee.max), fee.currency)}</dd></div>)}
+    </dl>}
     {packages.length > 0 && <p className="mt-3 text-xs leading-5 text-text-tertiary">{packages.length} {packages.length === 1 ? "package" : "packages"}{packages.length > 4 && " · Scroll below to explore all packages"}</p>}
     <PublicServiceViewport packageCount={packages.length}>
-    {packages.length > 0 && <div className="grid gap-4 sm:grid-cols-2">{packages.map((item) => <article key={item.id} data-service-package className="flex min-w-0 flex-col rounded-2xl border border-border-default bg-white p-5 transition-shadow hover:shadow-[0_8px_24px_-16px_rgba(28,41,36,.25)]">
+    {packages.length > 0 && <div className="grid gap-4 @lg:grid-cols-2">{packages.map((item) => <article key={item.id} data-service-package className="flex min-w-0 flex-col rounded-2xl border border-border-default bg-white p-5 transition-shadow hover:shadow-[0_8px_24px_-16px_rgba(28,41,36,.25)]">
       {item.serviceLevel && <span className="text-[0.625rem] font-semibold uppercase tracking-[0.15em] text-text-tertiary">{item.serviceLevel}</span>}
       <h3 className="mt-4 break-words text-lg font-semibold tracking-tight">{item.title}</h3>
       <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-text-secondary">{item.description}</p>

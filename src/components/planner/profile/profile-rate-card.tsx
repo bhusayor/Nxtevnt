@@ -37,7 +37,7 @@ export function ProfileRateCard({ profile, update }: { profile: PlannerProfile; 
     setError("");
     try {
       const file = await getBudgetAttachment(rate.document.id);
-      if (!file) throw new Error("This document is no longer stored in this browser. Upload it again.");
+      if (!file) throw new Error("This document is unavailable. Upload it again.");
       const url = URL.createObjectURL(file);
       if (download) { const link = document.createElement("a"); link.href = url; link.download = rate.document.name; link.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1500); }
       else setPreview({ url, type: rate.document.type, name: rate.document.name });

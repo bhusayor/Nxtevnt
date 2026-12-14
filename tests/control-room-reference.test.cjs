@@ -17,7 +17,8 @@ const oldHooks = { ...React };
 React.useState = initial => { const owner = active, i = cursor++; if (!(i in owner)) owner[i] = typeof initial === 'function' ? initial() : initial; return [owner[i], next => owner[i] = typeof next === 'function' ? next(owner[i]) : next]; };
 React.useCallback = fn => fn; React.useEffect = () => {}; React.useId = () => `test-${cursor++}`;
 let storage = {};
-global.window = { location: { origin: 'https://example.test' }, localStorage: { getItem: key => storage[key] || null, setItem: (key, value) => storage[key] = value } };
+const changes = [];
+global.window = { location: { origin: 'https://example.test' }, localStorage: { getItem: key => storage[key] || null, setItem: (key, value) => storage[key] = value }, dispatchEvent: event => changes.push(event.type) };
 const walk = node => !node || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(walk) : [node, ...walk(node.props?.children)];
 const text = node => node == null || typeof node === 'boolean' ? '' : ['number', 'string'].includes(typeof node) ? String(node) : Array.isArray(node) ? node.map(text).join(' ') : text(node.props?.children);
 const render = (component, props) => { if (!states.has(component)) states.set(component, []); active = states.get(component); cursor = 0; return walk(component(props)); };
@@ -70,6 +71,25 @@ const save = recipe => { if (failSave) return false; currentEvent = recipe(curre
   const loaded = templates.applyControlTemplate({ ...fixture, controlRoom: { ...event.controlRoom, areas: [event.controlRoom.areas[0]] } }, duplicate);
   assert.equal(loaded.controlRoom.areas.length, 6); assert.equal(loaded.controlRoom.activity, event.controlRoom.activity);
   assert.equal(templates.applyControlTemplate(event, template).controlRoom.areas.length, 6);
+  const originalRoom = JSON.stringify(event.controlRoom);
+  const renamedTemplate = templates.updateControlTemplate(template, 'Wedding operations');
+  assert.equal(renamedTemplate.id, template.id);
+  assert.deepEqual(renamedTemplate.posts, template.posts);
+  assert.throws(() => templates.updateControlTemplate(template, 'Stale change'), /changed/);
+  const editedTemplate = templates.updateControlTemplate(renamedTemplate, renamedTemplate.name, [
+    { title: 'Lighting', detail: '', plan: 'Switch to backup power', shown: false, crewIds: ['personal'], note: 'live report' },
+  ]);
+  assert.deepEqual(templates.readControlTemplates(), [editedTemplate]);
+  const newPost = templates.applyControlTemplate(fixture, editedTemplate).controlRoom.areas[0];
+  assert.equal(newPost.title, 'Lighting');
+  assert.equal(newPost.shown, false);
+  assert.equal(newPost.plan, 'Switch to backup power');
+  assert.deepEqual(newPost.crewIds, []);
+  assert.equal(newPost.note, '');
+  templates.deleteControlTemplate(editedTemplate.id);
+  assert.deepEqual(templates.readControlTemplates(), []);
+  assert.equal(changes.filter(name => name === 'nxtevnt:control-room-templates-changed').length, 4);
+  assert.equal(JSON.stringify(event.controlRoom), originalRoom);
   const salt = 'test-salt', hash = await hashControlPasscode('crew123', salt); assert.equal(hash.length, 64); assert.notEqual(hash, await hashControlPasscode('wrong123', salt));
   const stopsAt = new Date(Date.now() + 3600000).toISOString();
   event = control.saveControlLink(event, { accessMode: 'passcode', passcodeHash: hash, passcodeSalt: salt, stopsAt });

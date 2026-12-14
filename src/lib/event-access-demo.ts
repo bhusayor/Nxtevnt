@@ -90,7 +90,7 @@ export function populateEventAccessDemo(event: PlannerEvent, today: string): Pla
     ...event, guestWorkspace: guests,
     guestServices: { options: [...hotelOptions, transfer], requests: [] },
     peopleAccess: {
-      planner: { guests: previousGuestAccess === 3 ? "full" : "view", accommodation: "full", "visa-travel": "full" },
+      planner: { guests: previousGuestAccess === 3 ? "full" : "view", accommodation: "full", "visa-travel": "full", "control-room": "view" },
       staff: {
         "business-demo:staff-ada": { overview: "view", guests: "view", accommodation: "view", tasks: "full" },
         "business-demo:staff-tunde": { overview: "view", tasks: "full", agenda: "full" },
@@ -113,7 +113,7 @@ export function populateEventAccessDemo(event: PlannerEvent, today: string): Pla
   const access = eventAccess(ended);
   return withReviewAsoEbi({
     ...ended,
-    visibleTabs: [...new Set([...(ended.visibleTabs ?? ["guests", "agenda"] as const), "guests", "accommodation", "visa-travel", "website"] as const)],
+    visibleTabs: [...new Set([...(ended.visibleTabs ?? ["guests", "agenda"] as const), "guests", "accommodation", "visa-travel", "website", "control-room"] as const)],
     peopleAccess: { ...access, partners: access.partners.map(person => person.id === departing.id ? { ...person, endedAt: at(dayFrom(today, -2)) } : person) },
   }, today);
 }

@@ -12,7 +12,7 @@ import { AgendaDialogFrame } from "./agenda-dialogs";
 
 type ShareProps = { event: PlannerEvent; track: "vendor" | "ready"; error?: string; onClose: () => void; onSave: (enabled: boolean, recipients?: string[], options?: AgendaShareOptions) => boolean };
 const deliveryMethods = [{ value: "email", label: "Email", missing: "No email on file", Icon: Mail }, { value: "whatsapp", label: "WhatsApp", missing: "No WhatsApp number on file", Icon: WhatsApp }, { value: "sms", label: "SMS", missing: "No phone number on file", Icon: MessageSquareText }] as const;
-function PreviewNotice() { return <p className="flex items-start gap-2 rounded-xl bg-background-subtle p-3 text-[0.6875rem] leading-5 text-text-tertiary"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" />Local preview only. Settings are saved in this browser; no link, message or notification is sent. Live delivery and authenticated access aren’t connected.</p>; }
+function PreviewNotice() { return <p className="flex items-start gap-2 rounded-xl bg-background-subtle p-3 text-[0.6875rem] leading-5 text-text-tertiary"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" />Preview only. No links or notifications are sent.</p>; }
 
 export function AgendaShareDialog(props: ShareProps) { return props.track === "vendor" ? <VendorSetupShareDialog {...props} /> : <ClientPublishDialog {...props} />; }
 

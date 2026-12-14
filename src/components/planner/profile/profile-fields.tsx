@@ -1,15 +1,23 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { Camera, LoaderCircle, Plus, X, type PhosphorIcon } from "@/components/ui/icons";
+import { useId, useState, type ReactNode } from "react";
+import { Camera, ChevronDown, LoaderCircle, Plus, X, type PhosphorIcon } from "@/components/ui/icons";
 import { prepareEventImage } from "@/lib/event-images";
 import { specialtyTone, type PlannerProfile } from "@/lib/planner-profile-types";
 import { cn } from "@/lib/utils/cn";
 
 export type ProfileUpdate = (change: Partial<PlannerProfile> | ((profile: PlannerProfile) => PlannerProfile)) => boolean;
 
-export function ProfileSection({ title, description, icon: Icon, action, children, className }: { title: string; description?: string; icon?: PhosphorIcon; action?: ReactNode; children: ReactNode; className?: string }) {
-  return <section className={cn("min-w-0 rounded-2xl border border-border-subtle bg-white", className)}><div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle px-5 py-5 sm:px-6"><div className="flex items-start gap-3">{Icon && <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#eef4e8] text-[#6f8c55]"><Icon className="size-5" aria-hidden="true" /></span>}<div><h2 className="text-base font-semibold tracking-tight">{title}</h2>{description && <p className="mt-1 max-w-xl text-xs leading-5 text-text-secondary">{description}</p>}</div></div>{action}</div><div className="p-5 sm:p-6">{children}</div></section>;
+export function ProfileSection({ title, description, icon: Icon, action, children, className, disclosure }: { title: string; description?: string; icon?: PhosphorIcon; action?: ReactNode; children: ReactNode; className?: string; disclosure?: { open: boolean; toggle: () => void } }) {
+  const content = useId();
+  const summary = <div><h2 className="text-base font-semibold tracking-tight">{title}</h2>{description && <p className="mt-1 max-w-xl text-xs leading-5 text-text-secondary">{description}</p>}</div>;
+  const icon = Icon && <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#eef4e8] text-[#6f8c55]"><Icon className="size-5" aria-hidden="true" /></span>;
+  return <section className={cn("min-w-0 rounded-2xl border border-border-subtle bg-white", className)}>
+    {disclosure ? <h2 className="text-base font-semibold tracking-tight"><button type="button" aria-expanded={disclosure.open} aria-controls={content} onClick={disclosure.toggle} className="flex w-full items-center gap-3 rounded-2xl px-5 py-4 text-left hover:bg-background-subtle focus-visible:outline-2 focus-visible:outline-brand-primary sm:px-6">
+      {icon}<span className="grow">{title}{description && <span className="mt-1 block text-xs font-normal leading-5 text-text-secondary">{description}</span>}</span><ChevronDown aria-hidden="true" className={cn("size-4 shrink-0 text-text-secondary transition-transform", disclosure.open && "rotate-180")} />
+    </button></h2> : <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle px-5 py-5 sm:px-6"><div className="flex items-start gap-3">{icon}{summary}</div>{action}</div>}
+    <div id={content} hidden={disclosure?.open === false} className={cn("p-5 sm:p-6", disclosure && "border-t border-border-subtle")}>{disclosure && action && <div className="mb-4 flex justify-end">{action}</div>}{children}</div>
+  </section>;
 }
 
 export function ProfileTextField({ label, value, onSave, placeholder = "Enter details", multiline = false, type = "text", maxLength = 500, validate, className, prefix, inputClassName }: { label: string; value: string; onSave: (value: string) => boolean | void; placeholder?: string; multiline?: boolean; type?: "text" | "email" | "url" | "tel"; maxLength?: number; validate?: (value: string) => string; className?: string; prefix?: string; inputClassName?: string }) {

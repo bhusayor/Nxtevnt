@@ -2,6 +2,12 @@ import type { EventItem, PlannerEvent } from "./planner-events";
 import { recordMoodboardDecisionActivity } from "./planner-moodboards";
 
 export const decisionCategories = ["Budget", "Design", "Vendors", "Guests", "Venue & dates", "Programme"] as const;
+export function decisionCategoryLabel(category?: (typeof decisionCategories)[number]) {
+  if (category === "Venue & dates") return "Event info";
+  if (category === "Programme") return "Event agenda";
+  return category ?? "Decision";
+}
+
 export const decisionChannels = { "in-app": "In the app", whatsapp: "WhatsApp", call: "Call", "in-person": "In person", email: "Email" } as const;
 export type DecisionChangeInput = {
   id: string; title: string; category: NonNullable<EventItem["decisionCategory"]>;

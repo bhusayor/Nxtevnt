@@ -2,18 +2,19 @@
 
 import { useRef, useState, type DragEvent } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { ArrowDown, ArrowLeft, ArrowUp, Check, ChevronLeft, ChevronRight, Copy, Download, Eye, ImageIcon, Plus, RotateCcw, Trash2 } from "@/components/ui/icons";
+import { ArrowDown, ArrowLeft, ArrowUp, Check, ChevronLeft, ChevronRight, Copy, Download, Eye, GripVertical, ImageIcon, Plus, RotateCcw, Trash2 } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils/cn";
 import { isMoodboardImageLiked, eventMoodboards } from "@/lib/planner-moodboards";
-import { emptyPresentationPage, isPresentationImageApproved, layoutSlots, placePresentationImage, presentationImages, presentationLayouts, setPresentationLayout, type ImagePlacement, type MoodboardPresentation, type PresentationImage, type PresentationLayout, type PresentationPage } from "@/lib/moodboard-presentations";
+import { emptyPresentationPage, isPresentationImageApproved, layoutSlots, placePresentationImage, presentationImages, presentationLayouts, reorderPresentationPages, setPresentationLayout, type MoodboardPresentation, type PresentationImage, type PresentationLayout, type PresentationPage } from "@/lib/moodboard-presentations";
 import { presentationScene, type PresentationContext } from "@/lib/moodboard-presentation-pages";
 import { MoodboardImage } from "./moodboard-image";
 import { DeckCanvas, presentationDragType } from "./moodboard-deck-canvas";
 import { DeckDialog, PresentationExport } from "./moodboard-deck-dialogs";
+import { usePresentationPageDrag } from "./use-presentation-page-drag";
 
 type Props = PresentationContext & { deck: MoodboardPresentation; onSave: (deck: MoodboardPresentation, version: string) => boolean; onClose: () => void };
 
@@ -68,6 +69,7 @@ export function MoodboardDeckEditor({ deck, event, brand, onSave, onClose }: Pro
   const previewHeading = useRef<HTMLHeadingElement>(null);
   const previewButton = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef<HTMLElement | null>(typeof document !== "undefined" ? document.activeElement as HTMLElement : null);
+  const { list: pageRail, drop: pageDrop, handle: pageHandle, cancel: cancelPageDrag } = usePresentationPageDrag(movePage);
 
   const context = { event, brand };
   const page = draft.pages.find(entry => entry.id === pageId);
@@ -128,12 +130,11 @@ export function MoodboardDeckEditor({ deck, event, brand, onSave, onClose }: Pro
     change(current => ({ ...current, pages: [...current.pages.slice(0, index), copy, ...current.pages.slice(index)] }));
     selectPage(copy.id);
   }
-  function reorder(direction: -1 | 1) {
-    change(current => {
-      const pages = [...current.pages];
-      [pages[index - 1], pages[index - 1 + direction]] = [pages[index - 1 + direction], pages[index - 1]];
-      return { ...current, pages };
-    });
+  function movePage(id: string, destination: number) {
+    const pages = reorderPresentationPages(draft.pages, id, destination);
+    if (pages === draft.pages) return;
+    change(current => ({ ...current, pages: reorderPresentationPages(current.pages, id, destination) }));
+    setFeedback(`Moved to page ${destination + 2}.`);
   }
   function removePage() {
     change(current => ({ ...current, pages: current.pages.filter(entry => entry.id !== pageId) }));
@@ -179,18 +180,25 @@ export function MoodboardDeckEditor({ deck, event, brand, onSave, onClose }: Pro
     setTargetSlot(null);
     setFeedback(`${photo.title} placed in slot ${slot + 1}.`);
   }
-  function movePlacement(slot: number, placement: ImagePlacement, toId: string) {
-    if (!page || !toId) return;
-    change(current => ({
-      ...current,
-      pages: current.pages.map(entry => {
-        if (entry.id === pageId) return { ...entry, slots: entry.slots.map((item, at) => slot === at ? null : item) };
-        if (entry.id !== toId || entry.slots.some(item => item?.photoId === placement.photoId)) return entry;
-        const empty = entry.slots.findIndex(item => !item || !images.has(item.photoId));
-        return empty >= 0 ? placePresentationImage(entry, empty, placement) : { ...entry, unplaced: [...entry.unplaced.filter(item => item.photoId !== placement.photoId), placement] };
-      }),
-    }));
+  function movePlacement(slot: number, to: string | PresentationPage) {
+    const toId = typeof to === "string" ? to : to.id;
+    if (!page || !toId || toId === page.id) return;
+    change(current => {
+      const placement = current.pages.find(entry => entry.id === page.id)?.slots[slot];
+      const pages = typeof to === "string" ? current.pages : [...current.pages, to];
+      if (!placement || !pages.some(entry => entry.id === toId)) return current;
+      return {
+        ...current,
+        pages: pages.map(entry => {
+          if (entry.id === page.id) return { ...entry, slots: entry.slots.map((item, at) => slot === at ? null : item) };
+          if (entry.id !== toId || entry.slots.some(item => item?.photoId === placement.photoId)) return entry;
+          const empty = entry.slots.findIndex(item => !item || !images.has(item.photoId));
+          return empty >= 0 ? placePresentationImage(entry, empty, placement) : { ...entry, unplaced: [...entry.unplaced.filter(item => item.photoId !== placement.photoId), placement] };
+        }),
+      };
+    });
     selectPage(toId);
+    setFeedback(typeof to === "string" ? "Image moved." : "Image moved to a new page.");
   }
   function handleBoard(value: string) {
     if (value.startsWith("add:")) {
@@ -216,7 +224,10 @@ export function MoodboardDeckEditor({ deck, event, brand, onSave, onClose }: Pro
 
   return <Dialog.Root open onOpenChange={open => { if (!open) close(); }}>
     <Dialog.Portal>
-      <Dialog.Content onCloseAutoFocus={e => { if (returnFocus.current?.isConnected) { e.preventDefault(); returnFocus.current.focus(); } }} onEscapeKeyDown={e => { if (preview !== null) { e.preventDefault(); dismissPreview(); } }} className="fixed inset-0 z-[70] flex min-w-0 flex-col bg-[#f2f3ee] outline-none">
+      <Dialog.Content onCloseAutoFocus={e => { if (returnFocus.current?.isConnected) { e.preventDefault(); returnFocus.current.focus(); } }} onEscapeKeyDown={e => {
+        if (cancelPageDrag()) e.preventDefault();
+        else if (preview !== null) { e.preventDefault(); dismissPreview(); }
+      }} className="fixed inset-0 z-[70] flex min-w-0 flex-col bg-[#f2f3ee] outline-none">
         <Dialog.Title className="sr-only">Presentation editor</Dialog.Title>
         <Dialog.Description className="sr-only">Arrange pages and images from your mood boards.</Dialog.Description>
         {preview !== null ? <div className="flex h-full flex-col bg-[#17241e] text-white" onKeyDown={e => {
@@ -250,27 +261,39 @@ export function MoodboardDeckEditor({ deck, event, brand, onSave, onClose }: Pro
             <span>{error}</span>{deck.updatedAt !== draft.updatedAt && <Button type="button" size="sm" variant="outline" onClick={() => { setDraft(deck); setDirty(false); setError(""); selectPage(null); }}>Load saved version</Button>}
           </div>}
           <div className="min-h-0 flex-1 overflow-y-auto xl:grid xl:grid-cols-[10rem_minmax(0,1fr)_17rem] xl:overflow-hidden 2xl:grid-cols-[12rem_minmax(0,1fr)_20rem]">
-            <aside aria-label="Presentation pages" className="min-w-0 border-b border-border-subtle bg-[#fbfcf9] p-3 xl:overflow-y-auto xl:border-r xl:border-b-0">
+            <aside aria-label="Presentation pages" className="min-w-0 border-b border-border-subtle bg-[#fbfcf9] p-3 xl:flex xl:min-h-0 xl:flex-col xl:border-r xl:border-b-0">
               <h3 className="mb-2 text-xs font-semibold text-text-secondary">Pages <span className="ml-1 font-normal">{draft.pages.length + 1}</span></h3>
-              <div className="flex gap-2 overflow-x-auto pb-1 xl:flex-col xl:overflow-visible">
+              <ol ref={pageRail} className="flex gap-2 overflow-x-auto p-1 xl:min-h-0 xl:flex-col xl:overflow-x-hidden xl:overflow-y-auto">
                 {[null, ...draft.pages].map((entry, position) => {
                   const selected = pageId === (entry?.id ?? null);
-                  return <button key={entry?.id ?? "cover"} type="button" aria-current={selected ? "page" : undefined} onClick={() => selectPage(entry?.id ?? null)}
-                    className={cn("w-28 shrink-0 rounded-lg border px-2 py-1.5 text-left focus-visible:outline-2 focus-visible:outline-brand-primary xl:w-full", selected ? "border-brand-primary/50 bg-[#e9f1e8]" : "border-transparent hover:border-border-subtle hover:bg-white")}>
-                    <span className="pointer-events-none block"><DeckCanvas scene={presentationScene(draft, context, position)} /></span>
-                    <span className="mt-1.5 flex min-w-0 items-center gap-2 text-xs"><span className="shrink-0 text-text-tertiary">{position + 1}</span><span className="truncate font-medium">{entry ? pageLabel(entry) : "Cover"}</span></span>
-                  </button>;
+                  const canDrag = entry && draft.pages.length > 1;
+                  const markBefore = entry && pageDrop?.index === position - 1;
+                  const markEnd = position === draft.pages.length && pageDrop?.index === draft.pages.length;
+                  return <li key={entry?.id ?? "cover"} data-reorder-page={entry?.id} className="relative w-28 shrink-0 xl:w-full">
+                    <button type="button" aria-current={selected ? "page" : undefined} onClick={() => selectPage(entry?.id ?? null)}
+                      className={cn("block w-full rounded-lg border px-2 py-1.5 text-left focus-visible:outline-2 focus-visible:outline-brand-primary", selected ? "border-brand-primary/50 bg-[#e9f1e8]" : "border-transparent hover:border-border-subtle hover:bg-white", entry && pageDrop?.pageId === entry.id && "opacity-55")}>
+                      <span className="pointer-events-none block"><DeckCanvas scene={presentationScene(draft, context, position)} /></span>
+                      <span className={cn("mt-1.5 flex min-w-0 items-center gap-1.5 text-xs", canDrag && "pr-6")}>
+                        <span className="shrink-0 text-text-tertiary">{position + 1}</span><span className="truncate font-medium">{entry ? pageLabel(entry) : "Cover"}</span>
+                      </span>
+                    </button>
+                    {canDrag && <button type="button" {...pageHandle(entry.id, position - 1)} aria-label={`Drag to reorder page ${position + 1}: ${pageLabel(entry)}`} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" title="Drag to reorder · Alt + ↑ or ↓"
+                      className="absolute right-1 bottom-0 flex size-7 touch-none select-none cursor-grab items-center justify-center rounded-lg text-text-secondary hover:bg-white hover:text-brand-primary focus-visible:outline-2 focus-visible:outline-brand-primary active:cursor-grabbing">
+                      <GripVertical className="pointer-events-none size-4" aria-hidden="true" />
+                    </button>}
+                    {(markBefore || markEnd) && <span aria-hidden="true" className={cn("pointer-events-none absolute z-10 inset-y-1 w-0.5 rounded-full bg-brand-primary xl:inset-x-1 xl:h-0.5 xl:w-auto", markBefore ? "-left-1 xl:-top-1" : "-right-1 xl:top-auto xl:-bottom-1")} />}
+                  </li>;
                 })}
-              </div>
-              <Button type="button" size="sm" variant="outline" className="mt-2 w-full" leadingIcon={<Plus className="size-4" />} onClick={addPage}>Add page</Button>
+              </ol>
+              <Button type="button" size="sm" variant="outline" className="mt-2 w-full shrink-0" leadingIcon={<Plus className="size-4" />} onClick={addPage}>Add page</Button>
             </aside>
             <main className="min-w-0 space-y-4 p-3 sm:p-5 xl:overflow-y-auto">
               <div className="mx-auto max-w-[62rem] space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold">{page ? `Page ${index + 1}` : "Cover page"}</h3>
                   {page && <div className="flex gap-1">
-                    <button type="button" className={toolbarButton} disabled={index <= 1} aria-label="Move page earlier" title="Move page earlier" onClick={() => reorder(-1)}><ArrowUp className="size-4" /></button>
-                    <button type="button" className={toolbarButton} disabled={index === draft.pages.length} aria-label="Move page later" title="Move page later" onClick={() => reorder(1)}><ArrowDown className="size-4" /></button>
+                    <button type="button" className={toolbarButton} disabled={index <= 1} aria-label="Move page earlier" title="Move page earlier" onClick={() => movePage(page.id, index - 2)}><ArrowUp className="size-4" /></button>
+                    <button type="button" className={toolbarButton} disabled={index === draft.pages.length} aria-label="Move page later" title="Move page later" onClick={() => movePage(page.id, index)}><ArrowDown className="size-4" /></button>
                     <button type="button" className={toolbarButton} aria-label="Duplicate page" title="Duplicate page" onClick={duplicatePage}><Copy className="size-4" /></button>
                     <button type="button" className={cn(toolbarButton, "hover:text-error")} aria-label="Delete page" title="Delete page" onClick={() => setDeletePage(true)}><Trash2 className="size-4" /></button>
                   </div>}
@@ -280,7 +303,7 @@ export function MoodboardDeckEditor({ deck, event, brand, onSave, onClose }: Pro
                 {page ? <>
                   <section aria-label="Image slots" className="space-y-3 rounded-xl border border-border-subtle bg-surface p-3 sm:p-4">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                      <div className="flex min-w-36 flex-1 items-center gap-2.5">
                         {selectedPhoto && <span className="relative size-10 shrink-0 overflow-hidden rounded-lg"><MoodboardImage source={selectedPhoto.image} alt="" sizes="40px" /></span>}
                         <div className="min-w-0">
                           <h4 className="text-xs font-semibold text-text-primary">Image {selectedSlot + 1} of {page.slots.length}</h4>
@@ -291,7 +314,8 @@ export function MoodboardDeckEditor({ deck, event, brand, onSave, onClose }: Pro
                         {selectedPhoto && placement ? <>
                           <Button type="button" variant="outline" size="sm" leadingIcon={<RotateCcw className="size-3.5" />} onClick={() => chooseImage(selectedSlot)}>Replace</Button>
                           <Button type="button" variant="ghost" size="sm" className="text-error hover:bg-error-soft hover:text-error" leadingIcon={<Trash2 className="size-3.5" />} onClick={removeImage}>Remove</Button>
-                          {destinations.length > 0 && <Select key={page.id + selectedSlot} ariaLabel={`Move image ${selectedSlot + 1} to page`} value="" placeholder="Move to page" options={destinations} onValueChange={id => movePlacement(selectedSlot, placement, id)} className="h-8 min-w-32 rounded-xl px-2.5 text-xs data-[placeholder]:text-text-secondary" contentClassName="max-w-[min(22rem,calc(100vw-1rem))] [&_[role=option]]:[overflow-wrap:anywhere]" />}
+                          {destinations.length > 0 && <Select key={page.id + selectedSlot} ariaLabel={`Move image ${selectedSlot + 1} to page`} value="" placeholder="Move to page" options={destinations} onValueChange={id => movePlacement(selectedSlot, id)} className="h-8 min-w-32 rounded-xl px-2.5 text-xs data-[placeholder]:text-text-secondary" contentClassName="max-w-[min(22rem,calc(100vw-1rem))] [&_[role=option]]:[overflow-wrap:anywhere]" />}
+                          <Button type="button" variant="outline" size="sm" leadingIcon={<Plus className="size-3.5" />} onClick={() => movePlacement(selectedSlot, emptyPresentationPage(crypto.randomUUID()))}>Move to a new page</Button>
                         </> : <Button type="button" variant="outline" size="sm" leadingIcon={<ImageIcon className="size-3.5" />} onClick={() => chooseImage(selectedSlot)}>Choose image</Button>}
                       </div>
                     </div>

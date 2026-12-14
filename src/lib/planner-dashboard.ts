@@ -28,6 +28,6 @@ export function dashboardPayments(events: readonly PlannerEvent[], items: Budget
   return items.flatMap((item) => {
     const event = item.eventId ? active.get(item.eventId) : undefined;
     if (!event || item.status === "cancelled" || itemBalance(item) <= 0) return [];
-    return upcomingBudgetPaymentRows([item]).map((payment) => ({ id: payment.key, date: payment.date, amount: payment.amount, label: payment.label, itemId: item.id, title: item.name, vendor: item.vendor, event, currency: item.currency }));
+    return upcomingBudgetPaymentRows([item]).map((payment) => ({ id: payment.key, date: payment.date, amount: payment.amount, label: payment.label, itemId: item.id, groupId: item.groupId, title: item.name, vendor: item.vendor, event, currency: item.currency }));
   }).sort((a, b) => a.date.localeCompare(b.date));
 }

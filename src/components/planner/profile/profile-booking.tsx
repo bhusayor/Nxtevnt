@@ -1,20 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { CalendarDays, CalendarCheck, Check, Info, X } from "@/components/ui/icons";
-import { Button } from "@/components/ui/button";
+import { CalendarDays, CalendarCheck, Check, Info } from "@/components/ui/icons";
 import { Switch } from "@/components/ui/switch";
-import { dateKey } from "@/lib/planner-dashboard";
-import { formatEventDate, isEventCancelled, usePlannerEvents } from "@/lib/planner-events";
 import type { PlannerProfile } from "@/lib/planner-profile-types";
 import { cn } from "@/lib/utils/cn";
 import { ProfileTextField, ProfileSection, type ProfileUpdate } from "./profile-fields";
 
 export function ProfileBooking({ profile, update }: { profile: PlannerProfile; update: ProfileUpdate }) {
   const booking = profile.booking;
-  const [availabilityOpen, setAvailabilityOpen] = useState(false);
-  const [date, setDate] = useState("");
-  const events = usePlannerEvents().filter((event) => !isEventCancelled(event) && event.date >= dateKey(new Date()));
   const enabled = booking.requestToBook || booking.instantBook;
   const patch = (values: Partial<typeof booking>) => update((current) => ({ ...current, booking: { ...current.booking, ...values } }));
   return <div className="space-y-5"><ProfileSection title="Booking options" description={enabled ? [booking.requestToBook && "Request to book", booking.instantBook && "Instant book"].filter(Boolean).join(" · ") : "Clients can request a quote."} icon={CalendarCheck}>
@@ -23,7 +16,6 @@ export function ProfileBooking({ profile, update }: { profile: PlannerProfile; u
       <ProfileTextField label="Refund & cancellation policy" value={booking.cancellation} multiline maxLength={2000} placeholder="Describe your refund window, deposit policy and cancellation terms." onSave={(value) => patch({ cancellation: value })} /><ProfileTextField label="Full booking terms & conditions" value={booking.terms} multiline maxLength={5000} placeholder="Add the agreement, payment, guest count, postponement and other terms your business uses." onSave={(value) => patch({ terms: value })} />
     </div>
   </ProfileSection><ProfileSection title="Availability on your page" description={booking.showAvailability ? "Availability is visible. Clients see free or unavailable, never your event details." : "Your availability is hidden from your profile."} icon={CalendarDays}>
-    <Switch label="Show my availability" description="Let clients find a date that works before they get in touch." checked={booking.showAvailability} onCheckedChange={(value) => patch({ showAvailability: value })} /><Button type="button" size="sm" variant="outline" className="mt-5" onClick={() => setAvailabilityOpen(!availabilityOpen)}>{availabilityOpen ? "Close availability" : "Manage availability"}</Button>
-    {availabilityOpen && <div className="mt-5 space-y-4 rounded-2xl border border-border-subtle bg-[#fafbf7] p-4"><div><h3 className="text-sm font-semibold">Dates you’re unavailable</h3><p className="mt-1 text-xs leading-5 text-text-secondary">Event dates are marked busy automatically. Add personal dates here without sharing why.</p></div><form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); if (!date) return; patch({ blockedDates: [...new Set([...booking.blockedDates, date])].sort() }); setDate(""); }}><label className="min-w-0 flex-1 text-xs text-text-secondary">Block a date<input type="date" required aria-label="Date to mark unavailable" min={dateKey(new Date())} value={date} onChange={(event) => setDate(event.target.value)} className="mt-1 block h-10 w-full min-w-0 rounded-lg border border-border-default bg-white px-3 text-xs" /></label><Button type="submit" size="md" className="text-xs" disabled={!date}>Mark unavailable</Button></form><div className="space-y-2">{booking.blockedDates.map((blocked) => <div key={blocked} className="flex items-center justify-between gap-3 rounded-lg border border-[#e9dec9] bg-[#fff8e9] px-3 py-2 text-xs"><span>{formatEventDate(blocked)} · Unavailable</span><button type="button" aria-label={`Make ${blocked} available`} onClick={() => patch({ blockedDates: booking.blockedDates.filter((item) => item !== blocked) })} className="flex size-7 items-center justify-center rounded-full hover:bg-white"><X className="size-3.5" /></button></div>)}{[...new Set(events.map((event) => event.date))].sort().map((day) => <div key={day} className="rounded-lg border border-[#dce6d3] bg-[#f0f5e9] px-3 py-3 text-xs text-[#647c50]">{formatEventDate(day)} · Event booked</div>)}{!booking.blockedDates.length && !events.length && <p className="py-3 text-xs text-text-tertiary">No blocked dates yet. Your calendar is open.</p>}</div></div>}
+    <Switch label="Show my availability" description="Show availability on your page and appear in date-filtered directory results." checked={booking.showAvailability} onCheckedChange={(value) => patch({ showAvailability: value })} />
   </ProfileSection></div>;
 }

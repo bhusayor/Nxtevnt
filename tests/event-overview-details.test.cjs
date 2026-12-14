@@ -7,7 +7,7 @@ const completedTasks = [];
 const stub = name => stubs[name] ||= Object.assign(() => null, { displayName: name });
 let current = { id: 'fixture', name: 'Fixture celebration', image: 'old-cover', description: 'Keep this description' };
 Module._load = function(id, parent, main) {
-  if (id === 'next/image') return stub('Image');
+  if (id === 'next/image' || id === 'next/link') return stub(id);
   if (id === '@radix-ui/react-dialog') return new Proxy({}, { get: (_, name) => stub(`Dialog.${name}`) });
   if (id === '@/components/ui/icons') return new Proxy({}, { get: (_, name) => stub(`Icon.${name}`) });
   if (id === '@/lib/planner-budget') return { useBudgetStore: () => ({ items: [] }), budgetContext: () => ({ items: [] }), formatBudgetMoney: value => String(value) };
@@ -15,11 +15,12 @@ Module._load = function(id, parent, main) {
   if (id === '@/lib/event-decisions') return { currentEventDecisions: () => [] };
   if (id === '@/lib/planner-events') return {
     usePlannerEvents: () => [], isTaskActive: task => !task.archived, isTaskComplete: task => task.done, taskStatus: task => task.status,
-    isEventCancelled: event => !!event.cancelledAt, formatEventDate: date => date, formatEventPlace: event => event.location, isCustomCover: () => false,
+    isEventCancelled: event => !!event.cancelledAt, formatEventDate: date => date, formatShortEventDate: date => date, formatEventPlace: event => event.location, isCustomCover: () => false,
     completePlannerTask: (eventId, taskId) => { if (failEventSave) throw Error('Storage unavailable'); completedTasks.push([eventId, taskId]); },
     updatePlannerEvent: (id, change) => { assert.equal(id, 'fixture'); if (failEventSave) throw Error('Storage unavailable'); current = change(current); writes++; },
   };
-  if (id.startsWith('@/components/') && !/event-(client-details|cover-editor)$/.test(id)) return new Proxy({}, { get: (_, name) => name === '__esModule' ? true : stub(name) });
+  if (id === '@/lib/planner-team') return { ...load.call(this, path.join(root, 'src/lib/planner-team.ts'), parent, main), usePlannerTeam: () => [{ id: 'business-demo:staff-tunde', name: 'Tunde Bakare' }] };
+  if (id.startsWith('@/components/') && !/event-(client-details|cover-editor|overview-queue)$/.test(id)) return new Proxy({}, { get: (_, name) => name === '__esModule' ? true : stub(name) });
   if (id.startsWith('@/')) id = path.join(root, 'src', id.slice(2));
   return load.call(this, id, parent, main);
 };
@@ -27,10 +28,11 @@ for (const extension of ['.ts', '.tsx']) Module._extensions[extension] = (mod, f
 global.window = { localStorage: { getItem: () => raw, setItem: (_, value) => { raw = value; } }, dispatchEvent() {} };
 const clientStore = require('../src/lib/planner-clients.ts');
 clientStore.usePlannerClients = () => clients;
-const { EventClientDetails } = require('../src/components/planner/event-client-details.tsx');
+const { EventClientDetails, EventOverviewFact } = require('../src/components/planner/event-client-details.tsx');
 const { EventCoverEditor } = require('../src/components/planner/event-cover-editor.tsx');
 const { EventOverviewPanel } = require('../src/components/planner/event-overview-panel.tsx');
-const walk = node => !node || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(walk) : [node, ...walk(node.props?.children)];
+const { OverviewQueueHeader } = require('../src/components/planner/event-overview-queue.tsx');
+const walk = node => !node || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(walk) : [node, ...walk(node.props?.children), ...(node.type === EventOverviewFact ? walk(node.props.action) : [])];
 const text = node => node == null ? '' : typeof node === 'string' || typeof node === 'number' ? String(node) : Array.isArray(node) ? node.map(text).join(' ') : text(node.props?.children);
 const originalState = React.useState, originalEffect = React.useEffect;
 React.useState = initial => { const i = cursor++; if (!(i in slots)) slots[i] = typeof initial === 'function' ? initial() : initial; return [slots[i], value => { slots[i] = typeof value === 'function' ? value(slots[i]) : value; }]; };
@@ -68,12 +70,20 @@ try {
   render(EventCoverEditor, coverProps).find(n => n.type === stubs.Button && n.props.children === 'Save cover').props.onClick();
   assert(render(EventCoverEditor, coverProps).some(n => n.props?.role === 'alert'));
   reset(); clients = [{ ...client, id: 'wrong-id' }, client];
-  const event = { ...current, date: '2026-11-27', timeZone: 'Africa/Lagos', type: 'Wedding', location: 'Lagos', clientId: client.id, clientName: client.name, guestCount: '150', sections: { tasks: [] } };
-  const props = { event, onOpenTasks() {}, onOpenMoodboard() {} };
+  const event = { ...current, date: '2026-11-27', timeZone: 'Africa/Lagos', type: 'Wedding', location: 'Lagos', clientId: client.id, clientName: client.name, guestCount: '150', assignedTeamMember: 'business-demo:staff-tunde', tier: 'premium', sections: { tasks: [] } };
+  let peopleOpened = 0;
+  const props = { event, onOpenTasks() {}, onOpenMoodboard() {}, onOpenPeople() { peopleOpened++; }, actionsId: 'overview-actions' };
   render(EventOverviewPanel, props); slots[2] = new Date('2026-10-22T12:00:00Z');
   nodes = render(EventOverviewPanel, props);
   assert.equal(nodes.find(n => n.type === EventClientDetails).props.client.id, client.id, 'Client ID takes precedence over same-name records');
   const coverSection = nodes.find(n => n.props?.['aria-label'] === 'Event details');
+  const cardNodes = walk(coverSection);
+  assert(text(coverSection).includes('Tunde Bakare'));
+  assert(!text(coverSection).includes(event.assignedTeamMember) && !text(coverSection).includes(event.description));
+  assert.equal(cardNodes.filter(n => n.type === stubs.EventTierChip).length, 1);
+  assert.deepEqual([...cardNodes, ...render(EventClientDetails, contactProps)].filter(n => n.type === EventOverviewFact).map(n => n.props.label), ['Event date', 'Location', 'Guest size', 'Client & host', 'Phone number', 'Email address']);
+  cardNodes.find(n => n.props?.triggerId === props.actionsId).props.items.find(item => item.label === 'People & access').onSelect();
+  assert.equal(peopleOpened, 1);
   assert(!walk(coverSection).some(n => n.type === 'h1'), 'Event title belongs above the tabs, not inside the overview card');
   assert(walk(coverSection.props.children[0]).some(n => n.props?.['aria-label'] === `Open full photo for ${event.name}`), 'Cover is first on desktop and mobile');
   assert(!text(coverSection).includes('Africa/Lagos'), 'Time-zone setting is not displayed on the overview card');
@@ -117,12 +127,16 @@ try {
   assert(render(EventOverviewPanel, taskProps).some(n => n.props?.role === 'alert'));
   assert(render(EventOverviewPanel, { ...taskProps, event: { ...taskProps.event, cancelledAt: '2026-10-22' } }).find(n => n.props?.['aria-label'] === 'Mark complete: Confirm venue').props.disabled);
   const openedTasks = [];
-  const manyTasks = Array.from({ length: 5 }, (_, index) => ({ id: `next-${index}`, title: `Next task ${index}`, dueDate: `2099-01-0${index + 1}`, status: 'todo' }));
+  const assignees = [event.assignedTeamMember, 'Legacy name', 'business-demo:staff-missing'];
+  const manyTasks = Array.from({ length: 5 }, (_, index) => ({ id: `next-${index}`, title: `Next task ${index}`, dueDate: `2099-01-0${index + 1}`, status: 'todo', assignee: assignees[index] }));
   const listProps = { ...props, onOpenTasks: id => openedTasks.push(id), event: { ...event, sections: { tasks: [...manyTasks, { id: 'done', title: 'Already done', done: true }] } } };
   nodes = render(EventOverviewPanel, listProps);
-  assert(nodes.some(n => n.type === 'h2' && text(n) === 'Next 3 tasks'));
+  assert(nodes.some(n => n.type === OverviewQueueHeader && n.props.title === 'Next 3 tasks'));
   const taskRows = nodes.filter(n => n.type === 'button' && n.props['aria-label']?.startsWith('Open task:'));
   assert.equal(taskRows.length, 3);
+  assert(text(taskRows[0]).includes('Tunde Bakare'));
+  assert(text(taskRows[1]).includes('Legacy name'));
+  assert(!text(taskRows[2]).includes(assignees[2]));
   taskRows.forEach(n => n.props.onClick());
   assert.deepEqual(openedTasks, ['next-0', 'next-1', 'next-2']);
   assert.equal(completedTasks.length, 1, 'Opening task rows never completes them');

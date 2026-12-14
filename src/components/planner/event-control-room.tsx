@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, CheckCircle2, ChevronDown, Eye, EyeOff
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { getPlannerEventById, updatePlannerEvent, type PlannerEvent } from "@/lib/planner-events";
+import { assertAreaEdit, getAreaAccess } from "@/lib/event-access";
 import { controlCrewOnBoard, controlDayActive, controlGatePost, controlPostContacts, controlPostPoint, controlPostReady, controlRoomLive, endControlRoom, eventControlRoom, moveControlPost, patchControlPost, pauseControlRoom, removeControlArea, renameControlPost, setUpControlRoom, shareControlRoom, type ControlStatus } from "@/lib/event-control-room";
 import { controlRoomPreview, type ControlPostDraft } from "@/lib/control-room-preview";
 import { cn } from "@/lib/utils/cn";
@@ -21,10 +22,12 @@ import { ControlPostTitle } from "./control-room/control-post-title";
 import { ControlPostEditor } from "./control-room/control-post-editor";
 import { ControlLinkPanel } from "./control-room/control-link-panel";
 import { ControlTemplateDialog } from "./control-room/control-template-dialog";
+import { AreaAccessCard } from "./event-access/area-access";
 import { ServiceDialog } from "./guest-services/service-ui";
 
 export function EventControlRoom({ event }: { event: PlannerEvent }) {
   const room = eventControlRoom(event);
+  const access = getAreaAccess(event, "planner", "control-room");
   const [crewOpen, setCrewOpen] = useState(false), [previewOpen, setPreviewOpen] = useState(false), [addOpen, setAddOpen] = useState(false);
   const [template, setTemplate] = useState<"save" | "load" | null>(null);
   const [editingSetup, setEditingSetup] = useState(false);
@@ -63,7 +66,14 @@ export function EventControlRoom({ event }: { event: PlannerEvent }) {
   const availableCrew = draftRoom.crew.filter(person => controlCrewOnBoard(draftRoom, person));
   const previewId = availableCrew.some(person => person.id === previewCrew) ? previewCrew : availableCrew[0]?.id || "";
   function save(recipe: (event: PlannerEvent) => PlannerEvent, showError: (message: string) => void = setError) {
-    try { if (!getPlannerEventById(event.id)) throw Error("Event unavailable."); updatePlannerEvent(event.id, recipe); setError(""); setNotice(""); return true; }
+    try {
+      if (!getPlannerEventById(event.id)) throw Error("Event unavailable.");
+      updatePlannerEvent(event.id, current => {
+        assertAreaEdit(current, "planner", "control-room");
+        return recipe(current);
+      });
+      setError(""); setNotice(""); return true;
+    }
     catch (problem) { showError(problem instanceof Error ? problem.message : "Could not save the control room."); return false; }
   }
   function pauseLink() {
@@ -100,6 +110,21 @@ export function EventControlRoom({ event }: { event: PlannerEvent }) {
         setError(""); return true;
       } catch (problem) { setError(problem instanceof Error ? problem.message : "Check the preview entry."); return false; }
     } } : undefined} />;
+  if (access === "none") return null;
+  if (access === "view") return <div className="space-y-4">
+    <h2 className="text-xl font-semibold tracking-tight">Control room</h2>
+    <AreaAccessCard event={event} area="control-room" />
+    <section className="space-y-3">
+      <h3 className="text-base font-semibold">Posts on the day</h3>
+      {room.areas.length ? room.areas.map(post => <article key={post.id} className="rounded-xl border border-border-subtle bg-white p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="text-sm font-semibold">{post.title}</h4>
+          <span className="text-xs text-text-secondary">{post.shown === false ? "Hidden" : "Shown on crew board"}</span>
+        </div>
+        {(post.plan || post.detail) && <p className="mt-2 whitespace-pre-wrap break-words text-xs leading-5 text-text-secondary">{post.plan ?? post.detail}</p>}
+      </article>) : <p className="rounded-xl border border-border-subtle bg-white p-4 text-sm text-text-secondary">No posts have been set up yet.</p>}
+    </section>
+  </div>;
   return <div className="space-y-4">
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div>
@@ -112,6 +137,7 @@ export function EventControlRoom({ event }: { event: PlannerEvent }) {
         <Button size="sm" variant="outline" className="xl:hidden" leadingIcon={<Smartphone className="size-4" />} onClick={() => setPreviewOpen(true)}>Phone preview</Button>
       </div>}
     </header>
+    <AreaAccessCard event={event} area="control-room" />
     {(error || notice) && <p role={error ? "alert" : "status"} className={cn("rounded-xl px-4 py-3 text-sm", error ? "bg-error-soft text-error" : "bg-success-soft text-success")}>{error || notice}</p>}
     {activeDay && !setupVisible && <ControlLiveBoard event={event} operator={operator} save={save} status={live ? "live" : paused ? "paused" : "expired"}
       onSetup={() => setEditingSetup(true)} onPreview={() => setPreviewOpen(true)} onPause={pauseLink} onResume={resumeLink}

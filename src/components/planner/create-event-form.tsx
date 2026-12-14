@@ -26,7 +26,7 @@ import { validBudgetLines, type BudgetFit } from "@/lib/budget-fit";
 import { planBudgetTemplate } from "@/lib/budget-template-plan";
 import { useMilestoneTemplates } from "@/lib/planner-task-templates";
 import { createPlannerEvent, eventCovers, formatEventDate, isCustomCover, useBrowserReady, type NewPlannerEvent } from "@/lib/planner-events";
-import { convertPlannerInquiry, getPlannerInquiry } from "@/lib/planner-business";
+import { convertPlannerInquiry, getPlannerInquiry, getPlannerProfile } from "@/lib/planner-business";
 
 const initial: NewPlannerEvent = {
   name: "", type: "", date: "", startTime: "", endTime: "", location: "", city: "", currency: "NGN", timeZone: "Africa/Lagos", clientId: "",
@@ -78,22 +78,30 @@ export function CreateEventForm() {
   const [draftReady, setDraftReady] = useState(false);
   useEffect(() => {
     const draft = readDraft();
+    const profile = getPlannerProfile();
+    const defaults = { ...initial, currency: profile.defaultCurrency ?? initial.currency, timeZone: profile.timeZone ?? initial.timeZone };
     const inquiryId = new URLSearchParams(window.location.search).get("lead");
     const lead = inquiryId ? getPlannerInquiry(inquiryId) : undefined;
     if (lead && lead.status === "open" && !lead.convertedEventId && draft?.values.sourceInquiryId !== lead.id) {
       const knownType = ["Wedding", "Corporate", "Party", "Other event"].includes(lead.eventType || "");
       // One-time restoration from the selected lead, before draft autosaving starts.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setValues({ ...initial, sourceInquiryId: lead.id, name: lead.subject, type: knownType ? lead.eventType! : "Other event", date: lead.eventDate || "", city: lead.location || "", location: lead.location || "", clientName: lead.name, clientId: `lead-client:${lead.id}`, guestCount: lead.guestCount ? String(lead.guestCount) : "", currency: lead.currency || "NGN", description: lead.message });
+      setValues({ ...defaults, sourceInquiryId: lead.id, name: lead.subject, type: knownType ? lead.eventType! : "Other event", date: lead.eventDate || "", city: lead.location || "", location: lead.location || "", clientName: lead.name, clientId: `lead-client:${lead.id}`, guestCount: lead.guestCount ? String(lead.guestCount) : "", currency: lead.currency || defaults.currency, description: lead.message });
       setOtherType(knownType ? "" : lead.eventType || "");
     } else if (inquiryId && (!lead || lead.status !== "open" || lead.convertedEventId)) {
       setSaveError("This inquiry is already converted, closed or no longer available. Return to Client inquiries to review it.");
     } else if (draft) {
       // Restoring a saved form after the credits route is a one-time browser-state sync.
-      setValues(draft.values);
+      setValues({
+        ...draft.values,
+        currency: currencies.some(currency => currency.code === draft.values.currency) ? draft.values.currency : defaults.currency,
+        timeZone: draft.values.timeZone || defaults.timeZone,
+      });
       setBudgetFit(draft.budgetFit);
       setOtherType(draft.otherType); setStep(draft.step); setCreatingClient(draft.creatingClient);
       setNewClientName(draft.newClientName); setNewClientEmail(draft.newClientEmail);
+    } else {
+      setValues(defaults);
     }
     const query = new URLSearchParams(window.location.search);
     const preset = businessEventPresets.find(item => item.id === query.get("eventTemplate"));
@@ -248,7 +256,7 @@ export function CreateEventForm() {
       }
       if (usage && !eventSaved) refundCreditUse(usage.id);
       setSaving(false);
-      setSaveError(eventSaved ? "Your event was saved, but we couldn’t open it. Find it in All events." : "We couldn’t save your event in this browser. Check that site storage is available and try again.");
+      setSaveError(eventSaved ? "Your event was saved, but we couldn’t open it. Find it in All events." : "We couldn’t save your event. Check that site storage is available and try again.");
     }
   }
 
@@ -294,7 +302,11 @@ export function CreateEventForm() {
                   <EventDatePicker id="event-date" value={values.date} onChange={(date) => setField("date", date)} error={errors.date} />
                   <div className="grid gap-5 sm:grid-cols-2">
                     <Input id="event-city" label="City" placeholder="e.g. Lagos" required value={values.city || ""} onChange={(event) => setField("city", event.target.value)} error={errors.city} />
-                    <Select id="event-currency" label="Event currency" required options={currencies.map((currency) => ({ label: currency.label, value: currency.code }))} value={values.currency || "NGN"} onValueChange={(value) => { setField("currency", value); if (value !== "NGN") setField("budgetTemplateId", ""); }} />
+                    <Select id="event-currency" label="Event currency" required options={currencies.map((currency) => ({ label: currency.label, value: currency.code }))} value={values.currency || "NGN"} onValueChange={(value) => {
+                      if (!currencies.some(currency => currency.code === value)) return;
+                      setField("currency", value);
+                      if (value !== "NGN") setField("budgetTemplateId", "");
+                    }} />
                   </div>
                 </AdvancedSection>
                 <button type="button" role="switch" aria-checked={values.tier === "premium"} aria-label="Make a premium event" onClick={() => { setField("tier", values.tier === "premium" ? "standard" : "premium"); setSaveError(""); }} className={cn("flex w-full items-center gap-3 rounded-2xl border px-4 py-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary sm:px-5", values.tier === "premium" ? "border-[#d9b978] bg-[#fffbf2]" : "border-border-subtle bg-[#fbfcfb] hover:border-[#d9b978] hover:bg-[#fffbf2]")}><span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#f8e8bc] text-[#98712c]"><Crown className="size-5" weight="duotone" aria-hidden="true" /></span><span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2"><span className="text-sm font-semibold text-text-primary">Make a premium event</span><span className="rounded-full bg-[#f8eccc] px-2 py-0.5 text-[0.6875rem] font-semibold text-[#825e20]">2 credits</span></span><span className="mt-1 block text-xs leading-5 text-text-secondary">More storage, proposals, questionnaires, mood boards and guest website options.</span></span><span aria-hidden="true" className={cn("relative h-6 w-11 shrink-0 rounded-full transition-colors", values.tier === "premium" ? "bg-brand-primary" : "bg-[#aebbb2]")}><span className={cn("absolute top-0.5 size-5 rounded-full bg-white shadow-sm transition-transform", values.tier === "premium" ? "translate-x-[1.375rem]" : "translate-x-0.5")} /></span></button>
