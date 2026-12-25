@@ -21,11 +21,11 @@ export function EventPlanningFee({ event }: { event: PlannerEvent }) {
   }
   const paidInFull = summary.total > 0 && summary.balance < 0.005;
   const state = paidInFull ? "Paid in full" : summary.paid > 0 ? "Partially paid" : summary.total > 0 ? "Awaiting payment" : "Fee not set";
-  return <section aria-label="Your planning fee" className="min-w-0 rounded-lg border border-border-subtle bg-white px-3 py-2.5">
+  return <section aria-label="Your planning fee" className="min-w-0 border-t border-border-subtle bg-white px-3 pb-2.5 pt-4">
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <h2 className="text-sm font-semibold">Your planning fee</h2>
-        <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium", paidInFull ? "bg-[#ecf6ef] text-[#306747]" : "bg-background-subtle text-text-secondary")}>
+        <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-sm font-medium", paidInFull ? "bg-[#ecf6ef] text-[#306747]" : "bg-background-subtle text-text-secondary")}>
           {paidInFull && <Check className="size-3" aria-hidden="true" />}{state}
         </span>
       </div>
@@ -54,7 +54,7 @@ export function EventPlanningFee({ event }: { event: PlannerEvent }) {
               <form onSubmit={save} className="mt-5 space-y-4">
                 <Input label={`Agreed fee (${currency})`} type="number" min="0" step="0.01" required value={fee} onChange={e => { setFee(e.target.value); setError(""); }} />
                 <Input label={`Total paid (${currency})`} type="number" min="0" step="0.01" required value={paid} onChange={e => { setPaid(e.target.value); setError(""); }} />
-                <p className="text-xs text-text-secondary">Include any payments already recorded on your invoices.</p>
+                <p className="text-sm text-text-secondary">Include any payments already recorded on your invoices.</p>
                 {error && <p role="alert" className="text-sm text-error">{error}</p>}
                 <div className="flex justify-end gap-2 border-t border-border-subtle pt-4">
                   <Dialog.Close asChild><Button type="button" variant="outline">Cancel</Button></Dialog.Close>
@@ -73,7 +73,7 @@ export function EventPlanningFee({ event }: { event: PlannerEvent }) {
         { label: "Total paid", amount: summary.paid, settled: paidInFull },
         { label: "Balance left", amount: summary.balance },
       ].map(({ label, amount, settled }) => <div key={label} className="min-w-0">
-        <dt className="text-xs leading-4 text-text-secondary">{label}</dt>
+        <dt className="text-sm leading-4 text-text-secondary">{label}</dt>
         <dd className={cn("mt-0.5 text-sm font-semibold tabular-nums [overflow-wrap:anywhere]", settled && "text-[#306747]")}>{formatBudgetMoney(amount, currency)}</dd>
       </div>)}
     </dl>

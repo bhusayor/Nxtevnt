@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils/cn";
 import type { ReactNode } from "react";
 
 export function ProMark({ className }: { className?: string } = {}) {
-  return <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full border border-[#c8dfd3] bg-[#e8f3ed] px-2 py-0.5 text-[0.6875rem] font-semibold text-[#235042]", className)}><Gem className="size-3" aria-hidden="true" /><span>Pro</span></span>;
+  return <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full border border-[#c8dfd3] bg-[#e8f3ed] px-2 py-0.5 text-xs font-semibold text-[#235042]", className)}><Gem className="size-3" aria-hidden="true" /><span>Pro</span></span>;
 }
 
 export function GoProLink({ children = "Go Pro", className }: { children?: ReactNode; className?: string }) {

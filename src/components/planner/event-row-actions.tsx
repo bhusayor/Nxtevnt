@@ -39,7 +39,7 @@ export function EventRowActions({ event, triggerClassName }: { event: PlannerEve
         : { label: "Cancel event", icon: <Ban />, onSelect: () => setAction("cancel") },
       { label: leave ? "Leave event" : "Delete event", icon: leave ? <LogOut /> : <Trash2 />, destructive: true, onSelect: () => { setError(""); setAction("delete"); } },
     ]} />
-    {error && action !== "delete" && <span role="alert" className="text-xs text-error">{error}</span>}
+    {error && action !== "delete" && <span role="alert" className="text-sm text-error">{error}</span>}
     {action === "edit" && <EventDetailsEditor event={event} open onOpenChange={open => { if (!open) close(); }} hideTrigger />}
     {action === "expiry" && <EventExpiryDialog event={event} onClose={close} />}
     <EventCancellationDialog event={action === "cancel" ? event : null} onClose={close} />

@@ -18,7 +18,7 @@ const bandColours: Record<string, string> = {
 
 function GuestBand({ data, guest }: { data: GuestWorkspaceData; guest: EventGuest }) {
   const band = guestGateBand(data, guest);
-  return <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-border-subtle bg-white px-2 py-1 text-[11px] font-medium text-text-secondary">
+  return <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-border-subtle bg-white px-2 py-1 text-sm font-medium text-text-secondary">
     {band && <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: bandColours[band] || "#838d86" }} />}
     {band ? `${band} band` : "No band"}
   </span>;
@@ -33,19 +33,19 @@ export function ControlGateTile({ post, data, onOpen, disabled, reason, classNam
       <span className="flex items-center gap-2.5">
         <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-success-soft text-brand-primary"><UsersRound className="size-4" /></span>
         <span className="min-w-0 flex-1 text-sm font-semibold">{gateCheckInTitle}</span>
-        {post.status === "help-now" && <span className="rounded-full bg-error-soft px-2 py-1 text-[10px] font-semibold text-error">Help now</span>}
+        {post.status === "help-now" && <span className="rounded-full bg-error-soft px-2 py-1 text-sm font-semibold text-error">Help now</span>}
         {!disabled && <ChevronRight className="size-4 shrink-0 text-brand-primary transition group-hover:translate-x-0.5" />}
       </span>
       <span className="mt-3 grid grid-cols-3 gap-1.5">
         {([[counts.checkedIn, "Checked in"], [counts.notYetIn, "Not yet in"], [counts.expected, "Expected"]] as const).map(([value, label]) =>
           <span key={label} className="min-w-0">
             <strong className="block text-2xl font-semibold tabular-nums leading-tight text-brand-primary sm:text-3xl">{value}</strong>
-            <span className="block text-[10px] leading-4 text-text-secondary">{label}</span>
+            <span className="block text-sm leading-4 text-text-secondary">{label}</span>
           </span>
         )}
       </span>
-      <span className="mt-3 block border-t border-border-subtle pt-2 text-[11px] text-text-secondary">{counts.walkIns} {counts.walkIns === 1 ? "walk-in" : "walk-ins"}</span>
-      {reason && <span className="mt-2 block text-[11px] leading-4 text-text-secondary">{reason}</span>}
+      <span className="mt-3 block border-t border-border-subtle pt-2 text-sm text-text-secondary">{counts.walkIns} {counts.walkIns === 1 ? "walk-in" : "walk-ins"}</span>
+      {reason && <span className="mt-2 block text-sm leading-4 text-text-secondary">{reason}</span>}
     </button>
   </section>;
 }
@@ -95,7 +95,7 @@ export function ControlGate({ eventId, post, gate, onBack, preview = false, onCl
       if (person) select(person);
       else setFeedback({ error: true, text: "This QR code doesn’t match a guest at this event. Try another code or search by PIN." });
     }} />}
-    {feedback && <p role={feedback.error ? "alert" : "status"} className={cn("rounded-lg px-3 py-2 text-xs leading-5", feedback.error ? "bg-error-soft text-error" : "bg-success-soft text-success")}>{feedback.text}</p>}
+    {feedback && <p role={feedback.error ? "alert" : "status"} className={cn("rounded-lg px-3 py-2 text-sm leading-5", feedback.error ? "bg-error-soft text-error" : "bg-success-soft text-success")}>{feedback.text}</p>}
     {allowWalkIns && <Button type="button" size="sm" variant="outline" className="h-auto min-h-10 w-full justify-start whitespace-normal py-2 text-left" aria-expanded={walkIn} leadingIcon={<Plus className="size-4 shrink-0" />} onClick={() => {
       setWalkIn(!walkIn);
       if (!walkIn) { setGuestId(""); setFeedback(null); }
@@ -118,11 +118,11 @@ export function ControlGate({ eventId, post, gate, onBack, preview = false, onCl
         setSelection(previous => previous.filter(id => !ids.includes(id)));
       }} />
     ) : !walkIn && <div>
-      <p className="mb-2 text-[11px] font-medium text-text-secondary">{query.trim() ? `${matches.length} ${matches.length === 1 ? "match" : "matches"}` : "Guest list"}</p>
+      <p className="mb-2 text-sm font-medium text-text-secondary">{query.trim() ? `${matches.length} ${matches.length === 1 ? "match" : "matches"}` : "Guest list"}</p>
       <ul className="divide-y divide-border-subtle overflow-hidden rounded-xl border border-border-subtle bg-white">
         {matches.slice(0, limit).map(person => <li key={person.id}>
           <button type="button" onClick={() => select(person)} className="flex min-h-14 w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-[#f0f7f1] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-primary">
-            <span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold">{person.name}</span><span className="mt-0.5 block text-xs text-text-secondary">{guestGateTable(data, person)}{person.checkedInAt ? " · Checked in" : ""}</span></span>
+            <span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold">{person.name}</span><span className="mt-0.5 block text-sm text-text-secondary">{guestGateTable(data, person)}{person.checkedInAt ? " · Checked in" : ""}</span></span>
             <GuestBand guest={person} data={data} /><ChevronRight className="size-3.5 shrink-0 text-text-tertiary" />
           </button>
         </li>)}
@@ -132,9 +132,9 @@ export function ControlGate({ eventId, post, gate, onBack, preview = false, onCl
     </div>}
     <div className="rounded-xl border border-border-subtle bg-white p-3">
       <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">Gate support</p><Button type="button" size="sm" variant="outline" className="text-error" disabled={helpRequested} onClick={requestHelp}>{helpRequested ? "Help requested" : "Ask for help"}</Button></div>
-      {helpRequested && post.helpOwner && <p className="mt-1 text-xs text-text-secondary">{post.helpOwner} is on it.</p>}
+      {helpRequested && post.helpOwner && <p className="mt-1 text-sm text-text-secondary">{post.helpOwner} is on it.</p>}
       {helpRequested && onClearHelp && <Button type="button" size="xs" variant="ghost" className="mt-1" onClick={() => { if (onClearHelp()) setFeedback({ text: "Gate support marked resolved." }); }}>Mark resolved</Button>}
-      {contacts.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{contacts.map(contact => <a key={contact.id} href={preview ? undefined : `tel:${contact.phone.replace(/[^\d+]/g, "")}`} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-border-subtle px-2.5 text-xs text-brand-primary"><Phone className="size-3" />{contact.name}</a>)}</div>}
+      {contacts.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{contacts.map(contact => <a key={contact.id} href={preview ? undefined : `tel:${contact.phone.replace(/[^\d+]/g, "")}`} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-border-subtle px-2.5 text-sm text-brand-primary"><Phone className="size-3" />{contact.name}</a>)}</div>}
     </div>
   </section>;
 }
@@ -151,21 +151,21 @@ function GuestArrivalCard({ guest, data, selection, setSelection, onClose, check
     <div className="space-y-1.5 bg-[#eaf3eb] p-3.5">
       <div className="flex flex-wrap items-center gap-2">
         <h4 className="min-w-0 grow break-words text-sm font-semibold">{guest.name}</h4>
-        {guest.checkedInAt && <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-1 text-[10px] font-semibold text-success"><Check className="size-3" />Checked in</span>}
+        {guest.checkedInAt && <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-1 text-sm font-semibold text-success"><Check className="size-3" />Checked in</span>}
       </div>
       <p className="break-words text-2xl font-semibold leading-tight tracking-tight text-brand-primary sm:text-3xl">{guestGateTable(data, guest)}</p>
-      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-text-secondary">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-text-secondary">
         {group && <span>{group}</span>}<GuestBand data={data} guest={guest} /><span className="tabular-nums">PIN {guestGatePin(guest.id)}</span>
       </div>
     </div>
     <div className="space-y-2.5 p-3.5">
       {party.length > 1 && <fieldset>
-        <legend className="mb-1 text-xs font-semibold">Who is here?</legend>
-        {waiting.length > 1 && <button type="button" className="mb-1 inline-flex min-h-7 items-center text-xs font-semibold text-brand-primary underline underline-offset-2" onClick={() => setSelection(selected.length === waiting.length ? [] : waiting.map(person => person.id))}>{selected.length === waiting.length ? "Clear selection" : "Select everyone arriving"}</button>}
+        <legend className="mb-1 text-sm font-semibold">Who is here?</legend>
+        {waiting.length > 1 && <button type="button" className="mb-1 inline-flex min-h-7 items-center text-sm font-semibold text-brand-primary underline underline-offset-2" onClick={() => setSelection(selected.length === waiting.length ? [] : waiting.map(person => person.id))}>{selected.length === waiting.length ? "Clear selection" : "Select everyone arriving"}</button>}
         {party.map(person => <div key={person.id} className="flex items-center gap-2 border-b border-border-subtle py-1.5 last:border-0">
-          <label className="flex min-w-0 flex-1 items-center gap-2 py-1 text-xs">
+          <label className="flex min-w-0 flex-1 items-center gap-2 py-1 text-sm">
             <input type="checkbox" disabled={Boolean(person.checkedInAt)} checked={Boolean(person.checkedInAt) || selected.includes(person.id)} className="size-4 shrink-0 accent-brand-primary" onChange={e => setSelection(e.target.checked ? [...selection, person.id] : selection.filter(id => id !== person.id))} />
-            <span className="min-w-0 break-words">{person.name}{person.checkedInAt && <span className="block text-[10px] text-success">Checked in</span>}</span>
+            <span className="min-w-0 break-words">{person.name}{person.checkedInAt && <span className="block text-sm text-success">Checked in</span>}</span>
           </label>
           {!person.checkedInAt && <Button type="button" size="xs" variant="outline" aria-label={`Check in ${person.name}`} onClick={() => checkIn([person.id])}>Check in</Button>}
         </div>)}

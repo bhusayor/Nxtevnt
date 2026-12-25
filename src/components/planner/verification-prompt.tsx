@@ -2,66 +2,34 @@
 
 import { useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, BadgeCheck, ShieldCheck } from "@/components/ui/icons";
-
+import { Check, Circle, ShieldCheck, X } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
-import { StatusBadge } from "@/components/ui/status-badge";
 import { usePlannerVerified } from "@/lib/planner-business";
-import { useVerificationCheckpoint } from "@/lib/planner-verification";
+import { useVerificationProgress } from "@/lib/planner-verification";
 
-const verificationStorageKey = "nxtevnt-planner-verification-started";
-const verificationEvent = "nxtevnt-verification-change";
-
-function subscribeToVerification(callback: () => void) {
-  window.addEventListener("storage", callback);
-  window.addEventListener(verificationEvent, callback);
-  return () => {
-    window.removeEventListener("storage", callback);
-    window.removeEventListener(verificationEvent, callback);
-  };
+const dismissedKey = "nxtevnt.overview.verification-dismissed";
+function subscribe(update: () => void) {
+  window.addEventListener("nxtevnt:verification-banner-dismissed", update);
+  window.addEventListener("storage", update);
+  return () => { window.removeEventListener("nxtevnt:verification-banner-dismissed", update); window.removeEventListener("storage", update); };
 }
-
-function getVerificationSnapshot() {
-  try { return window.localStorage.getItem(verificationStorageKey) === "true"; } catch { return false; }
-}
+function readDismissed() { try { return window.sessionStorage.getItem(dismissedKey) === "true"; } catch { return false; } }
 
 export function VerificationPrompt() {
   const router = useRouter();
-  const legacyStarted = useSyncExternalStore(subscribeToVerification, getVerificationSnapshot, () => false);
-  const checkpoint = useVerificationCheckpoint();
-  const started = legacyStarted || Boolean(checkpoint.updatedAt);
   const verified = usePlannerVerified();
-
-  function openVerification() {
-    router.push("/planner/verification");
-  }
-
-  if (verified) return null;
-  return (
-    <section className="rounded-xl border border-[#dce7f4] bg-[#edf4fc] px-4 py-4 sm:px-5" aria-labelledby="verification-title">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3.5">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-white bg-white/80 text-[#5180af] shadow-[0_2px_8px_-5px_rgba(49,95,120,0.3)]">
-            {started ? <BadgeCheck aria-hidden="true" className="size-6" weight="regular" /> : <ShieldCheck aria-hidden="true" className="size-6" weight="regular" />}
-          </span>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 id="verification-title" className="text-sm font-semibold text-text-primary">
-                {started ? "Continue your verification" : "Verify your planner profile"}
-              </h2>
-              <StatusBadge status={started ? "in-progress" : "unverified"}>{started ? "In progress" : "Not started"}</StatusBadge>
-            </div>
-            <p className="mt-1 max-w-2xl text-xs leading-5 text-text-secondary">
-              {started
-                ? "Pick up where you stopped to complete your identity and business checks."
-                : "Build trust with clients. Get your verified planner badge."}
-            </p>
-          </div>
-        </div>
-        <Button type="button" variant="outline" size="md" className="w-full border-[#ccdbed] bg-white/80 text-xs sm:w-auto" trailingIcon={<ArrowRight aria-hidden="true" className="size-3.5" />} onClick={openVerification}>
-          {started ? "Continue verification" : "Start verification"}
-        </Button>
-      </div>
-    </section>
-  );
+  const steps = useVerificationProgress(verified);
+  const dismissed = useSyncExternalStore(subscribe, readDismissed, () => false);
+  const completed = steps.filter(step => step.done).length;
+  if (verified || dismissed) return null;
+  return <section aria-labelledby="verification-title" className="rounded-xl border border-[#dce6df] bg-white px-4 py-2.5">
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+      <ShieldCheck className="size-5 shrink-0 text-brand-primary" />
+      <div className="mr-auto flex items-baseline gap-2"><h2 id="verification-title" className="whitespace-nowrap text-sm font-semibold">Get verified</h2><p className="whitespace-nowrap text-xs text-text-secondary">{completed} of 4 steps complete</p></div>
+      <ul aria-label="Verification steps" className="order-3 flex w-full flex-wrap items-center gap-x-4 gap-y-2 xl:order-none xl:w-auto">{steps.map(step => { const Icon = step.done ? Check : Circle; return <li key={step.label} className="inline-flex items-center gap-1.5 text-xs text-text-secondary"><Icon aria-hidden="true" className={step.done ? "size-4 rounded-full bg-[#2c9062] p-0.5 text-white" : "size-4 text-[#b7c2ba]"} /><span>{step.label}</span><span className="sr-only">{step.done ? "complete" : "incomplete"}</span></li>; })}</ul>
+      <Button type="button" size="sm" leadingIcon={<ShieldCheck className="size-4" />} onClick={() => router.push("/planner/settings?tab=verification")}>Complete verification</Button>
+      <button type="button" aria-label="Dismiss verification banner" className="flex size-9 shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-background-subtle" onClick={() => { try { window.sessionStorage.setItem(dismissedKey, "true"); window.dispatchEvent(new Event("nxtevnt:verification-banner-dismissed")); } catch { /* The banner remains available when session storage is restricted. */ } }}><X className="size-4" /></button>
+    </div>
+    <div role="progressbar" aria-label="Verification completion" aria-valuemin={0} aria-valuemax={4} aria-valuenow={completed} className="mt-2 h-1 overflow-hidden rounded-full bg-[#edf0ee]"><span className="block h-full rounded-full bg-brand-primary" style={{ width: `${completed * 25}%` }} /></div>
+  </section>;
 }

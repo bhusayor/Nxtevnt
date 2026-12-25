@@ -57,12 +57,12 @@ export function EventRsvpForm({ event, data, save, onCollect }: Props) {
   }
 
   return <div className="space-y-4">
-    <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#dce7df] bg-[#f7faf8] px-4 py-3"><div><h4 className="text-sm font-semibold">For invited guests</h4><p className="mt-1 text-xs text-text-secondary">Only people already on your guest list can RSVP.</p></div><p className="text-xs text-text-secondary">Need a public form? <button type="button" onClick={onCollect} className="font-semibold text-brand-primary underline">Use Collect</button></p></section>
+    <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#dce7df] bg-[#f7faf8] px-4 py-3"><div><h4 className="text-sm font-semibold">For invited guests</h4><p className="mt-1 text-sm text-text-secondary">Only people already on your guest list can RSVP.</p></div><p className="text-sm text-text-secondary">Need a public form? <button type="button" onClick={onCollect} className="font-semibold text-brand-primary underline">Use Collect</button></p></section>
 
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_290px]">
       <section className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div><h4 className="text-sm font-semibold">Form questions</h4><p className="mt-0.5 text-xs text-text-secondary">{form.sections.length} sections · {form.questions.length} questions</p></div>
+          <div><h4 className="text-sm font-semibold">Form questions</h4><p className="mt-0.5 text-sm text-text-secondary">{form.sections.length} sections · {form.questions.length} questions</p></div>
           <div className="flex flex-wrap items-center gap-2"><Button size="sm" variant="outline" leadingIcon={<Plus className="size-3.5" />} onClick={addSection}>Add section</Button><Button size="sm" leadingIcon={<Send className="size-3.5" />} onClick={() => setShareOpen(true)}>Share RSVP form</Button></div>
         </div>
         {form.sections.map((section, sectionIndex) => {
@@ -70,15 +70,15 @@ export function EventRsvpForm({ event, data, save, onCollect }: Props) {
           return <div key={section.id} className="space-y-2.5">
             <div className="flex items-center gap-2 border-b border-border-subtle pb-2">
               <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-[#dce7df] bg-[#f3f7f4] px-3 focus-within:border-brand-primary focus-within:ring-2 focus-within:ring-brand-primary/15">
-                <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-text-tertiary">Section {sectionIndex + 1}</span>
+                <span className="shrink-0 text-sm font-semibold uppercase tracking-wider text-text-tertiary">Section {sectionIndex + 1}</span>
                 <input
                   aria-label={`Edit section ${sectionIndex + 1} title`}
                   value={section.title}
                   onChange={(event) => patchForm((current) => ({ ...current, sections: current.sections.map((item) => item.id === section.id ? { ...item, title: event.target.value } : item) }))}
-                  className="min-w-0 flex-1 bg-transparent py-2 text-xs font-semibold text-brand-primary outline-none"
+                  className="min-w-0 flex-1 bg-transparent py-2 text-sm font-semibold text-brand-primary outline-none"
                 />
                 <Pencil className="size-3.5 shrink-0 text-brand-primary" aria-hidden="true" />
-                <span className="hidden shrink-0 text-[11px] font-medium text-brand-primary sm:inline">Edit title</span>
+                <span className="hidden shrink-0 text-sm font-medium text-brand-primary sm:inline">Edit title</span>
               </div>
               <Button size="sm" leadingIcon={<Plus className="size-3.5" />} onClick={() => addQuestion(section.id)}>Add question</Button>
             </div>
@@ -89,32 +89,32 @@ export function EventRsvpForm({ event, data, save, onCollect }: Props) {
                   aria-label={`Question ${index + 1} in ${section.title}`}
                   value={question.label}
                   onChange={(event) => updateQuestion(question.id, { label: event.target.value })}
-                  className="min-w-0 flex-1 rounded-lg border border-border-subtle bg-[#f8faf8] px-3 py-2 text-xs text-text-primary outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/10"
+                  className="min-w-0 flex-1 rounded-lg border border-border-subtle bg-[#f8faf8] px-3 py-2 text-sm text-text-primary outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/10"
                 />
                 <button type="button" aria-label={`Delete ${question.label}`} onClick={() => patchForm((current) => ({ ...current, questions: current.questions.filter((item) => item.id !== question.id) }))} className="flex size-8 shrink-0 items-center justify-center rounded-lg text-text-tertiary hover:bg-error-soft hover:text-error"><Trash2 className="size-3.5" /></button>
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2 pl-5">
-                <Select ariaLabel={`Answer type for ${question.label}`} value={question.type} onValueChange={(value) => updateQuestion(question.id, { type: value as RsvpFormQuestion["type"] })} options={questionTypes.map((type) => ({ value: type, label: type }))} className="h-8 w-[126px] gap-1.5 rounded-lg px-2.5 text-xs" />
-                <label className="inline-flex items-center gap-1.5 text-xs text-text-secondary"><input type="checkbox" checked={question.required} onChange={(event) => updateQuestion(question.id, { required: event.target.checked })} className="size-3.5 accent-brand-primary" />Required</label>
+                <Select ariaLabel={`Answer type for ${question.label}`} value={question.type} onValueChange={(value) => updateQuestion(question.id, { type: value as RsvpFormQuestion["type"] })} options={questionTypes.map((type) => ({ value: type, label: type }))} className="h-8 w-[126px] gap-1.5 rounded-lg px-2.5 text-sm" />
+                <label className="inline-flex items-center gap-1.5 text-sm text-text-secondary"><input type="checkbox" checked={question.required} onChange={(event) => updateQuestion(question.id, { required: event.target.checked })} className="size-3.5 accent-brand-primary" />Required</label>
                 <div className="ml-auto flex items-center gap-1">
                   <button type="button" disabled={index === 0} aria-label={`Move ${question.label} up`} onClick={() => moveQuestion(question.id, -1)} className="flex size-7 items-center justify-center rounded-lg text-text-secondary hover:bg-[#f1f5f2] disabled:opacity-35"><ArrowUp className="size-3.5" /></button>
                   <button type="button" disabled={index === questions.length - 1} aria-label={`Move ${question.label} down`} onClick={() => moveQuestion(question.id, 1)} className="flex size-7 items-center justify-center rounded-lg text-text-secondary hover:bg-[#f1f5f2] disabled:opacity-35"><ArrowDown className="size-3.5" /></button>
                 </div>
               </div>
             </div>)}
-            {questions.length === 0 && <p className="rounded-xl border border-dashed border-border-subtle bg-white px-3 py-4 text-xs text-text-secondary">No questions in this section yet.</p>}
+            {questions.length === 0 && <p className="rounded-xl border border-dashed border-border-subtle bg-white px-3 py-4 text-sm text-text-secondary">No questions in this section yet.</p>}
           </div>;
         })}
       </section>
 
       <aside className="min-w-0 lg:sticky lg:top-5 lg:self-start">
-        <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-text-secondary"><Smartphone className="size-3.5" />Guest phone preview</p>
+        <p className="mb-2 flex items-center gap-1.5 text-sm font-medium text-text-secondary"><Smartphone className="size-3.5" />Guest phone preview</p>
         <div className="flex max-h-[min(580px,calc(100dvh-5rem))] flex-col overflow-hidden rounded-[1.5rem] border-[4px] border-[#e1e7e5] bg-white shadow-[0_8px_24px_rgba(27,55,40,0.06)]">
-          <div className="bg-[#edf3ef] px-4 py-4"><p className="text-[11px] font-bold tracking-wider text-brand-primary">NXTEVNT</p><h5 className="mt-2 text-base font-semibold leading-snug">{event.name}</h5></div>
+          <div className="bg-[#edf3ef] px-4 py-4"><p className="text-sm font-bold tracking-wider text-brand-primary">NXTEVNT</p><h5 className="mt-2 text-base font-semibold leading-snug">{event.name}</h5></div>
           <div className="min-h-0 space-y-5 overflow-y-auto px-4 py-4">
             {form.sections.map((section, index) => {
               const questions = form.questions.filter((item) => item.sectionId === section.id);
-              return <div key={section.id} className="space-y-3"><h6 className="text-xs font-semibold">{index + 1}. {section.title || "Untitled section"}</h6>{questions.map((question) => <div key={question.id}><p className="mb-1.5 text-xs font-medium text-text-primary">{question.label || "Untitled question"}{question.required && <span className="text-error"> *</span>}</p>{question.type === "Yes or no" ? <div className="space-y-1 text-xs text-text-secondary"><p>◯ Yes</p><p>◯ No</p></div> : <div className={cn("rounded-lg border border-border-subtle bg-[#f8faf8]", question.type === "Long answer" ? "h-14" : "h-8")} />}</div>)}</div>;
+              return <div key={section.id} className="space-y-3"><h6 className="text-sm font-semibold">{index + 1}. {section.title || "Untitled section"}</h6>{questions.map((question) => <div key={question.id}><p className="mb-1.5 text-sm font-medium text-text-primary">{question.label || "Untitled question"}{question.required && <span className="text-error"> *</span>}</p>{question.type === "Yes or no" ? <div className="space-y-1 text-sm text-text-secondary"><p>◯ Yes</p><p>◯ No</p></div> : <div className={cn("rounded-lg border border-border-subtle bg-[#f8faf8]", question.type === "Long answer" ? "h-14" : "h-8")} />}</div>)}</div>;
             })}
           </div>
         </div>

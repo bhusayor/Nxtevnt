@@ -21,7 +21,7 @@ const partnerPath = (person: EventPartner) => `/partner/${person.token}`;
 const statusText = { waiting: "Waiting", active: "Joined", cancelled: "Invite cancelled", ended: "Access ended" };
 
 function PermissionPill({ value }: { value: AccessLevel }) {
-  return <span className={cn("inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium", value === "full" ? "bg-[#e7f2ea] text-brand-primary" : value === "view" ? "bg-[#edf2fa] text-[#385575]" : "text-text-tertiary")}>{accessLevelNames[value]}</span>;
+  return <span className={cn("inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-sm font-medium", value === "full" ? "bg-[#e7f2ea] text-brand-primary" : value === "view" ? "bg-[#edf2fa] text-[#385575]" : "text-text-tertiary")}>{accessLevelNames[value]}</span>;
 }
 
 export function PeopleOnEvent({ event, actor, initialArea, onClose }: {
@@ -106,7 +106,7 @@ export function PeopleOnEvent({ event, actor, initialArea, onClose }: {
         }}>{copied ? "Copied" : "Copy invite link"}</Button>
       </div>}>
       <input id="event-invitation-link" className="w-full rounded-lg border border-border-default p-3 text-sm" readOnly aria-label="Invite link" value={new URL(partnerPath(share), window.location.origin).href} />
-      <p className="mt-3 text-xs text-text-secondary">The invite appears under People & access in the client preview.</p>
+      <p className="mt-3 text-sm text-text-secondary">The invite appears under People & access in the client preview.</p>
     </ServiceDialog>;
     return null;
   }
@@ -132,12 +132,12 @@ export function PeopleOnEvent({ event, actor, initialArea, onClose }: {
           {actor === "client" ? <div className="flex gap-2">
             <Button size="sm" variant="outline" onClick={() => apply(current => decideAreaAccess(current, request, false))}>Decline</Button>
             <Button size="sm" onClick={() => apply(current => decideAreaAccess(current, request, true))}>Approve</Button>
-          </div> : <span className="text-xs font-medium text-[#876022]">Waiting for the client</span>}
+          </div> : <span className="text-sm font-medium text-[#876022]">Waiting for the client</span>}
         </li>)}</ul>
       </section>}
       <section className="overflow-hidden rounded-xl border border-border-subtle">
         {[{ name: client, detail: "Client · Controls event access", icon: ShieldCheck }, { name: owner, detail: "Planner · Created the event", icon: UsersRound }].map((person, index) => <div key={index} className="flex items-center gap-3 border-b border-border-subtle px-4 py-3 last:border-0">
-          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#eaf2ed] text-brand-primary"><person.icon className="size-4" /></span><div><p className="text-sm font-semibold">{person.name}</p><p className="text-xs text-text-secondary">{person.detail}</p></div>
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#eaf2ed] text-brand-primary"><person.icon className="size-4" /></span><div><p className="text-sm font-semibold">{person.name}</p><p className="text-sm text-text-secondary">{person.detail}</p></div>
         </div>)}
       </section>
       <section className="space-y-2">
@@ -146,14 +146,14 @@ export function PeopleOnEvent({ event, actor, initialArea, onClose }: {
         {partners.map(person => {
           const canEdit = actor === "client" || person.status === "waiting" && person.from === "planner";
           return <article key={person.id} className="space-y-2 rounded-xl border border-border-subtle px-4 py-3">
-            <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-semibold">{person.name}</span><span className={cn("rounded-full px-2.5 py-0.5 text-xs", person.status === "waiting" ? "bg-[#fff4d9] text-[#835c23]" : "bg-background-subtle text-text-secondary")}>{statusText[person.status]}</span></div>
-            <p className="text-xs text-text-secondary">{person.business} · {person.role === "partner" ? "Partner" : "Client collaborator"} · Invited by {person.invitedBy}</p>
+            <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-semibold">{person.name}</span><span className={cn("rounded-full px-2.5 py-0.5 text-sm", person.status === "waiting" ? "bg-[#fff4d9] text-[#835c23]" : "bg-background-subtle text-text-secondary")}>{statusText[person.status]}</span></div>
+            <p className="text-sm text-text-secondary">{person.business} · {person.role === "partner" ? "Partner" : "Client collaborator"} · Invited by {person.invitedBy}</p>
             {person.status !== "ended" && <p className="text-sm font-medium text-brand-primary">{partnerAccessSummary(person.access)}</p>}
             <div className="flex flex-wrap items-center gap-2">
               {canEdit && person.status !== "ended" && <Button size="sm" variant="outline" onClick={() => { setEditing(person); setScreen("invite"); }}>Edit access</Button>}
               {canEdit && person.status === "waiting" && <Button size="sm" variant="ghost" onClick={() => { setCopied(false); setShare(person); }}>Copy invite link</Button>}
               {canEdit && person.status !== "ended" && <Button size="sm" variant="ghost" className="text-error" onClick={() => setRemoval(person)}>{person.status === "waiting" ? "Cancel invite" : "Remove access"}</Button>}
-              {person.status !== "waiting" && <Link href={partnerPath(person)} target="_blank" className="rounded-lg px-2 py-1 text-xs font-semibold text-brand-primary hover:underline">{person.status === "ended" ? "Preview archived view" : "Preview partner workspace"}</Link>}
+              {person.status !== "waiting" && <Link href={partnerPath(person)} target="_blank" className="rounded-lg px-2 py-1 text-sm font-semibold text-brand-primary hover:underline">{person.status === "ended" ? "Preview archived view" : "Preview partner workspace"}</Link>}
             </div>
           </article>;
         })}
@@ -165,18 +165,18 @@ export function PeopleOnEvent({ event, actor, initialArea, onClose }: {
       </section>}
     </> : <div className="overflow-auto rounded-xl border border-border-subtle" tabIndex={0} aria-label="Access matrix">
       <table className="w-full min-w-[560px] text-left text-sm">
-        <thead className="bg-[#f4f7f4]"><tr><th scope="col" className="sticky left-0 bg-[#f4f7f4] px-4 py-3">Area</th>{roster.map(person => <th scope="col" className="min-w-36 px-3 py-3" key={person.id}>{person.name}<span className="block text-xs font-normal text-text-secondary">{person.kind}</span></th>)}</tr></thead>
+        <thead className="bg-[#f4f7f4]"><tr><th scope="col" className="sticky left-0 bg-[#f4f7f4] px-4 py-3">Area</th>{roster.map(person => <th scope="col" className="min-w-36 px-3 py-3" key={person.id}>{person.name}<span className="block text-sm font-normal text-text-secondary">{person.kind}</span></th>)}</tr></thead>
         {[{ title: "Guest areas", rows: guestAreas }, { title: "Planning areas", rows: [...planningAreas, ...controlRoomAreas] }].map(group => <tbody key={group.title} className="divide-y divide-border-subtle">
-          <tr><th className="bg-background-subtle px-4 py-2 text-xs uppercase tracking-wide text-text-secondary" colSpan={roster.length + 1}>{group.title}</th></tr>
+          <tr><th className="bg-background-subtle px-4 py-2 text-sm uppercase tracking-wide text-text-secondary" colSpan={roster.length + 1}>{group.title}</th></tr>
           {group.rows.map(([area, label]) => <tr key={area}>
-            <th scope="row" className="sticky left-0 z-[1] whitespace-nowrap bg-white px-4 py-3 text-xs font-semibold">{label}</th>
+            <th scope="row" className="sticky left-0 z-[1] whitespace-nowrap bg-white px-4 py-3 text-sm font-semibold">{label}</th>
             {roster.map(person => <td key={person.id} className="px-3 py-2.5">{person.id === "planner" && actor === "client" && eventAreaAvailable(event, area)
               ? <Select ariaLabel={`Planner access to ${label}`} value={person.level(area)} onValueChange={level => apply(current => setPlannerAreaAccess(current, area, level as AccessLevel))} options={accessValues.map(value => ({ value, label: accessLevelNames[value] }))} />
               : <PermissionPill value={person.level(area)} />}</td>)}
           </tr>)}
         </tbody>)}
       </table>
-      {actor === "client" && <p className="border-t border-border-subtle px-4 py-2.5 text-xs text-text-secondary">Change the event planner’s access here. Edit a partner from the People list.</p>}
+      {actor === "client" && <p className="border-t border-border-subtle px-4 py-2.5 text-sm text-text-secondary">Change the event planner’s access here. Edit a partner from the People list.</p>}
     </div>}
   </div>;
 

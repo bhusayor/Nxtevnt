@@ -45,13 +45,13 @@ export function ProfileLocation({ profile, update, editing = false }: { profile:
       <div className="rounded-xl border border-border-subtle bg-background-subtle p-3"><Switch label="Willing to travel" description="Show clients you work outside your primary city." checked={current.travel ?? false} onCheckedChange={travel => patch({ travel })} /></div>
       <div>
         <p className="mb-2 text-sm font-medium">Additional cities you serve</p>
-        {cities.length > 0 && <ul className="mb-3 flex flex-wrap gap-2">{cities.map(name => <li key={name} className="inline-flex items-center gap-1 rounded-full bg-[#eaf2eb] pl-3 text-xs text-brand-primary">{name}<button type="button" aria-label={`Remove ${name}`} onClick={() => patch({ serviceCities: cities.filter(city => city !== name) })} className="rounded-full p-2 hover:bg-brand-primary/10"><X className="size-3" aria-hidden="true" /></button></li>)}</ul>}
-        {!current.serviceCities && profile.coverage && <p className="mb-2 text-xs text-text-secondary">Current coverage · {profile.coverage}</p>}
+        {cities.length > 0 && <ul className="mb-3 flex flex-wrap gap-2">{cities.map(name => <li key={name} className="inline-flex items-center gap-1 rounded-full bg-[#eaf2eb] pl-3 text-sm text-brand-primary">{name}<button type="button" aria-label={`Remove ${name}`} onClick={() => patch({ serviceCities: cities.filter(city => city !== name) })} className="rounded-full p-2 hover:bg-brand-primary/10"><X className="size-3" aria-hidden="true" /></button></li>)}</ul>}
+        {!current.serviceCities && profile.coverage && <p className="mb-2 text-sm text-text-secondary">Current coverage · {profile.coverage}</p>}
         <div className="flex items-center gap-2"><div className="min-w-0 flex-1"><Input aria-label="Additional city" placeholder="City, country" value={newCity} maxLength={100} onChange={e => setNewCity(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); addCity(); } }} /></div><Button className="h-10" size="sm" type="button" variant="outline" disabled={!cityName || alreadyAdded} onClick={addCity}>Add</Button></div>
-        {alreadyAdded && <p className="mt-1 text-xs text-text-secondary">This city is already on your list.</p>}
+        {alreadyAdded && <p className="mt-1 text-sm text-text-secondary">This city is already on your list.</p>}
       </div>
-      <p className="text-xs text-text-secondary">Edit your country, time zone and default currency in <Link href="/planner/settings?tab=location" className="font-semibold text-brand-primary underline">Settings</Link>.</p>
-      {!editing && <div className="flex flex-wrap items-center gap-3"><Button type="submit" size="sm" disabled={!Object.keys(changes).length}>Save location</Button>{message && <p role={message.error ? "alert" : "status"} className={message.error ? "text-xs text-error" : "text-xs text-text-secondary"}>{message.text}</p>}</div>}
+      <p className="text-sm text-text-secondary">Edit your country, time zone and default currency in <Link href="/planner/settings?tab=location" className="font-semibold text-brand-primary underline">Settings</Link>.</p>
+      {!editing && <div className="flex flex-wrap items-center gap-3"><Button type="submit" size="sm" disabled={!Object.keys(changes).length}>Save location</Button>{message && <p role={message.error ? "alert" : "status"} className={message.error ? "text-sm text-error" : "text-sm text-text-secondary"}>{message.text}</p>}</div>}
     </form>
   </ProfileSection></div>;
 }

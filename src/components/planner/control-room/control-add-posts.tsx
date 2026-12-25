@@ -54,8 +54,8 @@ export function ControlAddPosts({ event, save, onClose, onAdded }: { event: Plan
     }}>
       <div className="relative"><Search className="pointer-events-none absolute left-3 top-3 z-10 size-4 text-text-tertiary" /><Input aria-label="Search suggested posts" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search posts" className="pl-9" /></div>
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold text-text-secondary">Suggested posts</h3>
-        {available.length > 0 && <button type="button" className="rounded text-xs font-semibold text-brand-primary underline-offset-4 hover:underline" onClick={() => setSelected(previous => {
+        <h3 className="text-sm font-semibold text-text-secondary">Suggested posts</h3>
+        {available.length > 0 && <button type="button" className="rounded text-sm font-semibold text-brand-primary underline-offset-4 hover:underline" onClick={() => setSelected(previous => {
           const ids = available.map(post => post.id);
           return allSelected ? previous.filter(id => !ids.includes(id)) : [...new Set([...previous, ...ids])];
         })}>{allSelected ? "Clear selection" : query.trim() ? "Select all results" : "Select all"}</button>}
@@ -63,10 +63,10 @@ export function ControlAddPosts({ event, save, onClose, onAdded }: { event: Plan
       <div className="grid gap-2 sm:grid-cols-2">
         {visible.map(post => {
           const added = hasControlPost(room, post), checked = added || selected.includes(post.id), Icon = icons[post.id] ?? CalendarDays;
-          return <label key={post.id} className={cn("flex min-h-11 items-center gap-2.5 rounded-lg border px-3 py-2 text-xs", added ? "border-border-subtle bg-background-subtle text-text-secondary" : checked ? "cursor-pointer border-brand-primary/40 bg-success-soft text-brand-primary" : "cursor-pointer border-border-subtle hover:bg-background-subtle")}>
+          return <label key={post.id} className={cn("flex min-h-11 items-center gap-2.5 rounded-lg border px-3 py-2 text-sm", added ? "border-border-subtle bg-background-subtle text-text-secondary" : checked ? "cursor-pointer border-brand-primary/40 bg-success-soft text-brand-primary" : "cursor-pointer border-border-subtle hover:bg-background-subtle")}>
             <Icon className="size-4 shrink-0 text-brand-primary" />
             <span className="min-w-0 flex-1 font-medium">{post.title}</span>
-            {added ? <span className="flex shrink-0 items-center gap-1 text-[11px]"><Check className="size-3" />Added</span> :
+            {added ? <span className="flex shrink-0 items-center gap-1 text-sm"><Check className="size-3" />Added</span> :
               <input type="checkbox" checked={checked} className="size-4 shrink-0 accent-brand-primary" onChange={e => setSelected(previous => e.target.checked ? [...previous, post.id] : previous.filter(id => id !== post.id))} />}
           </label>;
         })}

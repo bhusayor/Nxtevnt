@@ -91,7 +91,7 @@ export function ProfileGallery({ profile, update, openPortfolio, disclosure }: {
 
   return <ProfileSection title="Gallery" className="order-4" disclosure={disclosure} icon={ImageIcon} description={`${photos.length} of ${limits.photos} photos on your visitor page`}>
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <p className="text-xs text-text-secondary">{photos.length > 1 ? "Drag to reorder, or use the photo menu." : profile.portfolioFolders.length ? "Add photos from your portfolio events." : "Add a portfolio event to start your gallery."}</p>
+      <p className="text-sm text-text-secondary">{photos.length > 1 ? "Drag to reorder, or use the photo menu." : profile.portfolioFolders.length ? "Add photos from your portfolio events." : "Add a portfolio event to start your gallery."}</p>
       <Button type="button" size="sm" variant="outline" onClick={() => openPortfolio()}>Manage portfolio</Button>
     </div>
     <div className="grid grid-cols-2 gap-2 min-[385px]:grid-cols-3 sm:grid-cols-4" aria-label="Gallery photos">
@@ -113,13 +113,13 @@ export function ProfileGallery({ profile, update, openPortfolio, disclosure }: {
           { label: "Open portfolio event", onSelect: () => openPortfolio(photo.eventId) },
         ]} /></div>
       </div>)}
-      {!atLimit && (profile.portfolioFolders.length ? <button type="button" onClick={() => setUploadTo("")} className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border-default bg-background-subtle p-2 text-center text-xs font-semibold text-brand-primary hover:bg-[#edf5ed]"><Plus className="size-5" aria-hidden="true" />Add photos</button> : <PortfolioFolderDialog folders={[]} trigger={<button type="button" className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border-default bg-background-subtle p-2 text-center text-xs font-semibold text-brand-primary hover:bg-[#edf5ed]"><Plus className="size-5" aria-hidden="true" />Add an event</button>} onCreate={folder => {
+      {!atLimit && (profile.portfolioFolders.length ? <button type="button" onClick={() => setUploadTo("")} className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border-default bg-background-subtle p-2 text-center text-sm font-semibold text-brand-primary hover:bg-[#edf5ed]"><Plus className="size-5" aria-hidden="true" />Add photos</button> : <PortfolioFolderDialog folders={[]} trigger={<button type="button" className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border-default bg-background-subtle p-2 text-center text-sm font-semibold text-brand-primary hover:bg-[#edf5ed]"><Plus className="size-5" aria-hidden="true" />Add an event</button>} onCreate={folder => {
         const saved = update(current => ({ ...current, portfolioFolders: [...current.portfolioFolders, folder] }));
         if (saved) setUploadTo(folder.id);
         return saved;
       }} />)}
     </div>
-    {atLimit && !profile.pro && <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-text-secondary"><p>Free includes 5 photos.</p><GoProLink>Go Pro for 15</GoProLink></div>}
+    {atLimit && !profile.pro && <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-text-secondary"><p>Free includes 5 photos.</p><GoProLink>Go Pro for 15</GoProLink></div>}
     <p role="status" className="sr-only">{status}</p>
     {uploadTo !== undefined && <GalleryUpload profile={profile} initialEvent={uploadTo} update={update} close={() => setUploadTo(undefined)} />}
     <DeleteConfirmation open={Boolean(removing)} onOpenChange={open => { if (!open) setRemoving(undefined); }} title="Remove this photo?" description="This removes the photo from its portfolio event and your gallery." confirmLabel="Remove photo" onConfirm={() => {

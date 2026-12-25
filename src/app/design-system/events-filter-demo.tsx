@@ -51,10 +51,10 @@ export function EventsFilterDemo() {
           <FilterDropdown label="Sort" value={sort} options={sortOptions} align="end" icon={<ArrowUpDown className="size-3.5" />} onValueChange={setSort} />
         </FilterBar>
         <div className="hidden lg:block"><ViewSwitcher value={view} onChange={setView} /></div>
-        <div className="flex items-center justify-between lg:hidden"><span className="inline-flex items-center gap-2 text-xs font-semibold text-text-tertiary"><SlidersHorizontal className="size-3.5" />{chips.length} active</span><ViewSwitcher value={view} onChange={setView} /></div>
+        <div className="flex items-center justify-between lg:hidden"><span className="inline-flex items-center gap-2 text-sm font-semibold text-text-tertiary"><SlidersHorizontal className="size-3.5" />{chips.length} active</span><ViewSwitcher value={view} onChange={setView} /></div>
       </div>
       {chips.length ? <div className="border-t border-border-subtle px-3 py-2.5"><ActiveFilters count={chips.length} onClear={clearFilters}>{chips.map((chip) => <FilterChip key={chip.key} onRemove={() => removeChip(chip.key)}>{chip.label}</FilterChip>)}</ActiveFilters></div> : null}
-      <div className="hidden items-center justify-between border-t border-border-subtle bg-surface-subtle px-3 py-2.5 lg:flex"><p className="text-xs text-text-tertiary">On smaller layouts, the toolbar collapses to a single filter control.</p><MobileFilterSheet activeCount={chips.length}>{filterFields}</MobileFilterSheet></div>
+      <div className="hidden items-center justify-between border-t border-border-subtle bg-surface-subtle px-3 py-2.5 lg:flex"><p className="text-sm text-text-tertiary">On smaller layouts, the toolbar collapses to a single filter control.</p><MobileFilterSheet activeCount={chips.length}>{filterFields}</MobileFilterSheet></div>
     </div>
   );
 }

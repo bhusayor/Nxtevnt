@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils/cn";
 const channelIcons = {
   WhatsApp, Email: Mail, Call: Phone, "In person": Handshake, "In app": MessageSquareText, SMS: Smartphone, Other: MoreHorizontal,
 };
-const pill = "inline-flex w-fit items-center gap-1.5 rounded-full border border-border-subtle bg-white px-2.5 text-xs font-medium text-text-secondary";
+const pill = "inline-flex w-fit items-center gap-1.5 rounded-full border border-border-subtle bg-white px-2.5 text-sm font-medium text-text-secondary";
 const interactivePill = "min-h-9 transition-colors hover:border-brand-primary/40 hover:bg-background-subtle focus-visible:outline-2 focus-visible:outline-brand-primary";
 
 export function QuoteChannelTag({ channel }: { channel: QuoteChannel | "SMS" }) {
@@ -41,7 +41,7 @@ export function QuoteContactPills({ vendor, phone, whatsappNumber, email, messag
     ? `mailto:${encodeURIComponent(address)}${message ? `?body=${encodeURIComponent(message)}` : ""}`
     : undefined;
   const methods = [
-    { channel: "WhatsApp", href: whatsapp && (message ? `${whatsapp}?text=${encodeURIComponent(message)}` : whatsapp) },
+    { channel: "WhatsApp", href: whatsapp ? (message ? `${whatsapp}?text=${encodeURIComponent(message)}` : whatsapp) : message ? `https://wa.me/?text=${encodeURIComponent(message)}` : null },
     { channel: "Call", href: call },
     { channel: "Email", href: mail },
   ] as const;

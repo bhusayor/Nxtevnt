@@ -65,9 +65,9 @@ export function ProfileBookingCalendar({ profile, update }: { profile: PlannerPr
           <Button type="button" size="sm" variant="ghost" onClick={() => { setMonth(today.slice(0, 7)); setSelected(today); }}>Today</Button>
           <h3 aria-live="polite" className="text-sm font-semibold">{first.toLocaleDateString("en-NG", { month: "long", year: "numeric" })}</h3>
         </div>
-        <ul className="flex flex-wrap gap-2">{Object.entries(tones).map(([status, tone]) => <li key={status} className={cn("rounded-md border border-border-subtle px-2 py-1 text-[0.6875rem]", tone)}>{status}</li>)}</ul>
+        <ul className="flex flex-wrap gap-2">{Object.entries(tones).map(([status, tone]) => <li key={status} className={cn("rounded-md border border-border-subtle px-2 py-1 text-sm", tone)}>{status}</li>)}</ul>
       </div>
-      <table className="w-full table-fixed overflow-hidden rounded-xl border border-border-subtle text-xs" aria-label="Availability calendar">
+      <table className="w-full table-fixed overflow-hidden rounded-xl border border-border-subtle text-sm" aria-label="Availability calendar">
         <thead className="bg-background-subtle">{<tr>{weekdays.map(day => <th key={day} scope="col" className="py-2 font-medium text-text-secondary">{day}</th>)}</tr>}</thead>
         <tbody>{Array.from({ length: Math.ceil((start + days) / 7) }, (_, row) => <tr key={row}>{weekdays.map((day, column) => {
           const number = row * 7 + column - start + 1;
@@ -78,15 +78,15 @@ export function ProfileBookingCalendar({ profile, update }: { profile: PlannerPr
           return <td key={day} className="border border-border-subtle p-0 align-top">
             <button type="button" aria-label={`${formatEventDate(key)}, ${status}`} aria-pressed={selected === key} aria-current={key === today ? "date" : undefined} onClick={() => setSelected(key)} className={cn("flex min-h-12 w-full flex-col items-start gap-1 p-1.5 text-left transition hover:brightness-95 sm:min-h-19 sm:p-2", tones[status], selected === key && "ring-2 ring-inset ring-brand-primary")}>
               <span className={cn("flex size-5 items-center justify-center rounded-full", key === today && tones.Today)}>{number}</span>
-              {bookings && <span className="hidden w-full truncate text-[0.625rem] sm:block">{bookings[0].title}{bookings.length > 1 && ` +${bookings.length - 1}`}</span>}
+              {bookings && <span className="hidden w-full truncate text-sm sm:block">{bookings[0].title}{bookings.length > 1 && ` +${bookings.length - 1}`}</span>}
             </button>
           </td>;
         })}</tr>)}</tbody>
       </table>
       <div className="mt-4 rounded-xl bg-background-subtle p-3">
         <p className="text-sm font-semibold">{formatEventDate(selected)}</p>
-        {(dateList.get(selected) ?? []).map(entry => <div className="mt-2 flex items-center justify-between gap-2 text-sm" key={entry.id}><span>{entry.title} <span className="text-xs text-text-tertiary">· {entry.custom ? "Custom booking" : "NXTEVNT event"}</span></span>{entry.custom && <button type="button" aria-label={`Remove ${entry.title}`} onClick={() => patch(current => ({ ...current, customBookings: current.customBookings?.filter(booking => booking.id !== entry.id) }))} className="rounded p-1.5 text-error hover:bg-error-soft"><Trash2 className="size-4" /></button>}</div>)}
-        {booking.blockedDates.includes(selected) ? <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => patch(current => ({ ...current, blockedDates: current.blockedDates.filter(date => date !== selected) }))}>Remove calendar block</Button> : !dateList.has(selected) && <p className="mt-1 text-xs text-text-secondary">{unavailable.has(selected) ? "Kept free by your booking preferences" : "Available"}</p>}
+        {(dateList.get(selected) ?? []).map(entry => <div className="mt-2 flex items-center justify-between gap-2 text-sm" key={entry.id}><span>{entry.title} <span className="text-sm text-text-tertiary">· {entry.custom ? "Custom booking" : "NXTEVNT event"}</span></span>{entry.custom && <button type="button" aria-label={`Remove ${entry.title}`} onClick={() => patch(current => ({ ...current, customBookings: current.customBookings?.filter(booking => booking.id !== entry.id) }))} className="rounded p-1.5 text-error hover:bg-error-soft"><Trash2 className="size-4" /></button>}</div>)}
+        {booking.blockedDates.includes(selected) ? <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => patch(current => ({ ...current, blockedDates: current.blockedDates.filter(date => date !== selected) }))}>Remove calendar block</Button> : !dateList.has(selected) && <p className="mt-1 text-sm text-text-secondary">{unavailable.has(selected) ? "Kept free by your booking preferences" : "Available"}</p>}
       </div>
     </ProfileSection>
     <ProfileSection title="Booking preferences" icon={CalendarCheck}>
@@ -97,7 +97,7 @@ export function ProfileBookingCalendar({ profile, update }: { profile: PlannerPr
           <Input type="number" label="Days free after an event" name="bufferAfter" required min={0} max={90} defaultValue={booking.bufferAfter ?? 0} />
         </div>
         <Button type="submit" size="sm" variant="outline">Save booking preferences</Button>
-        {!dialog && message && <p role="status" className="text-xs text-text-secondary">{message}</p>}
+        {!dialog && message && <p role="status" className="text-sm text-text-secondary">{message}</p>}
       </form>
     </ProfileSection>
     {dialog && <ServiceDialog title={dialog === "block" ? "Add calendar block" : "Add custom booking"} description={dialog === "block" ? "Mark a day as unavailable." : "Add an event booked outside NXTEVNT."} onClose={() => setDialog(undefined)}>

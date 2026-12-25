@@ -68,7 +68,7 @@ export function ProfileDesignPanel({ profile, previewProfile, verified, update, 
           const Icon = design.icon;
           return <button key={design.id} type="button" aria-pressed={chosen === design.id} onClick={() => { setSelection(design.id); setProblem(""); }} className={cn("relative flex w-full items-start gap-3 rounded-xl border p-3.5 text-left transition-colors @xl:flex-col", chosen === design.id ? "border-[#8ca991] bg-[#edf5ed]" : "border-border-subtle bg-white hover:bg-background-subtle")}>
             <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white text-brand-primary"><Icon className="size-5" /></span>
-            <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2 text-sm font-semibold">{design.title}{design.id !== "standard" && <ProMark />}{design.id === published && <span className="text-xs font-medium text-brand-primary">Live</span>}</span><span className="mt-1 block text-xs leading-5 text-text-secondary">{design.description}</span>{chosen === design.id && previewOnly && <span className="mt-1 block text-xs font-semibold text-[#5d4c87]">Previewing only</span>}</span>
+            <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2 text-sm font-semibold">{design.title}{design.id !== "standard" && <ProMark />}{design.id === published && <span className="text-sm font-medium text-brand-primary">Live</span>}</span><span className="mt-1 block text-sm leading-5 text-text-secondary">{design.description}</span>{chosen === design.id && previewOnly && <span className="mt-1 block text-sm font-semibold text-[#5d4c87]">Previewing only</span>}</span>
             {chosen === design.id && <Check className="size-4 shrink-0 text-brand-primary @xl:absolute @xl:right-3 @xl:top-3" />}
           </button>;
         })}</div>
@@ -77,18 +77,18 @@ export function ProfileDesignPanel({ profile, previewProfile, verified, update, 
       <ProfileSection title="Top of page" className="order-3" description="Cover photo and background video" disclosure={disclosure("cover")} icon={ImageIcon}>
         <h3 className="mb-2 text-sm font-semibold">Cover photo</h3>
         <div className="flex flex-wrap items-center gap-3">{profile.banner && <div className="relative h-16 w-24 overflow-hidden rounded-lg"><Image src={profile.banner} alt="Cover photo" fill unoptimized sizes="96px" className="object-cover" /></div>}<ProfileImageUpload label="Change cover photo" onUpload={banner => { if (!update({ banner })) setProblem("The cover photo couldn’t be saved."); }} onError={setProblem} /></div>
-        <div className="mt-5 border-t border-border-subtle pt-4"><div className="flex items-center gap-2"><Camera className="size-4" /><h3 className="text-sm font-semibold">Background video</h3><ProMark /></div><p className="mt-1 max-w-sm text-xs leading-5 text-text-secondary">Up to 15 seconds, muted and looping. Your cover photo shows when video is unavailable.</p>
+        <div className="mt-5 border-t border-border-subtle pt-4"><div className="flex items-center gap-2"><Camera className="size-4" /><h3 className="text-sm font-semibold">Background video</h3><ProMark /></div><p className="mt-1 max-w-sm text-sm leading-5 text-text-secondary">Up to 15 seconds, muted and looping. Your cover photo shows when video is unavailable.</p>
         {profile.pro ? <div className="mt-3 flex flex-wrap items-center gap-2">
           <input ref={picker} type="file" accept="video/mp4,video/webm" className="sr-only" aria-label="Choose background video" disabled={busy} onChange={e => void upload(e.target.files?.[0])} />
           <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => picker.current?.click()}>{busy ? "Checking video…" : profile.backgroundVideo ? "Replace video" : "Add video"}</Button>
-          {profile.backgroundVideo && <><span className="max-w-full truncate text-xs text-text-secondary">{profile.backgroundVideo.name}</span><Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => { if (!update({ backgroundVideo: null })) setProblem("The video couldn’t be removed."); }}>Remove video</Button></>}
+          {profile.backgroundVideo && <><span className="max-w-full truncate text-sm text-text-secondary">{profile.backgroundVideo.name}</span><Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => { if (!update({ backgroundVideo: null })) setProblem("The video couldn’t be removed."); }}>Remove video</Button></>}
         </div> : <GoProLink className="mt-3">Go Pro to add a video</GoProLink>}</div>
-        {problem && <p role="alert" className="mt-3 text-xs text-error">{problem}</p>}
+        {problem && <p role="alert" className="mt-3 text-sm text-error">{problem}</p>}
       </ProfileSection>
       <ProfileGallery profile={previewProfile} update={updateGallery} openPortfolio={openPortfolio} disclosure={disclosure("gallery")} />
     </div>
     <aside className="order-2 lg:order-none lg:sticky lg:top-5" aria-label="Live phone preview">
-      <p className="mb-3 text-center text-xs font-semibold text-text-secondary">What clients see · {choice.title}{previewOnly ? " preview" : ""}</p>
+      <p className="mb-3 text-center text-sm font-semibold text-text-secondary">What clients see · {choice.title}{previewOnly ? " preview" : ""}</p>
       <div className="relative mx-auto max-w-[350px] rounded-[2.45rem] border border-[#344e43] bg-[#1b3027] p-2.5 shadow-[0_18px_42px_-22px_#1c3228]">
         <div className="pointer-events-none absolute left-1/2 top-4 z-10 h-4 w-22 -translate-x-1/2 rounded-full bg-[#1b3027]" />
         <div className="h-[min(620px,75dvh)] min-h-70 overflow-y-auto overflow-x-hidden rounded-[1.95rem] bg-white pt-8" tabIndex={0} aria-label={`${choice.title} visitor page`}>

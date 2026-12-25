@@ -22,7 +22,7 @@ export function PublicCrewBoard({ token }: { token: string }) {
       <div className="max-w-sm rounded-2xl border border-[#dde5d8] bg-white p-7 text-center">
         <h1 className="text-xl font-semibold">{paused ? "Crew link paused" : ended ? "The day has ended" : "Crew link unavailable"}</h1>
         <p className="mt-3 text-sm leading-6 text-text-secondary">{paused ? "You can use this same link when the planner resumes the board." : ended ? "The planner has closed the crew board." : "This link may have expired, been closed or been replaced. Ask the planner for a current link."}</p>
-        {!event && <p className="mt-4 text-[11px] leading-5 text-text-tertiary">Prototype crew links open in the browser where the event is saved.</p>}
+        {!event && <p className="mt-4 text-sm leading-5 text-text-tertiary">Prototype crew links open in the browser where the event is saved.</p>}
       </div>
     </main>;
   }

@@ -47,7 +47,7 @@ export function PartnerInviteDialog({ event, actor, preselected, existing, onClo
       <div className="space-y-2">
         {people.map(profile => <button key={profile.accountId} type="button" aria-pressed={profile.accountId === person?.accountId} className={cn("flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left", profile.accountId === person?.accountId ? "border-[#a4c2ac] bg-[#eff7f0]" : "border-border-subtle hover:bg-background-subtle")} onClick={() => setPerson(profile)}>
           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#eaf2ec] text-brand-primary"><UsersRound className="size-4" /></span>
-          <span className="flex-1"><strong className="block text-sm">{profile.name}</strong><span className="text-xs text-text-secondary">{profile.business}</span></span>
+          <span className="flex-1"><strong className="block text-sm">{profile.name}</strong><span className="text-sm text-text-secondary">{profile.business}</span></span>
           {person?.accountId === profile.accountId && <Check className="size-4 text-brand-primary" />}
         </button>)}
         {!people.length && <p className="rounded-xl border border-border-subtle p-4 text-sm text-text-secondary">No preview accounts match your search.</p>}
@@ -60,11 +60,11 @@ export function PartnerInviteDialog({ event, actor, preselected, existing, onClo
       <AccessGrants event={event} actor={actor} value={access} onChange={setAccess} />
     </div>}
     {step === 2 && <div className="space-y-4">
-      <div className="rounded-xl border border-[#d9e5db] bg-[#f3f8f3] p-4"><p className="text-sm font-semibold">{person?.name}</p><p className="mt-1 text-xs text-text-secondary">{person?.business} · {role === "partner" ? "Partner" : "Collaborator"}</p></div>
+      <div className="rounded-xl border border-[#d9e5db] bg-[#f3f8f3] p-4"><p className="text-sm font-semibold">{person?.name}</p><p className="mt-1 text-sm text-text-secondary">{person?.business} · {role === "partner" ? "Partner" : "Collaborator"}</p></div>
       <dl className="divide-y divide-border-subtle rounded-xl border border-border-subtle px-4">
         {granted.map(([area]) => <div key={area} className="flex items-center justify-between gap-3 py-3 text-sm"><dt>{areaName(area)}</dt><dd className="font-medium text-brand-primary">{accessLevelNames[access[area]!]}</dd></div>)}
       </dl>
-      <p className="text-xs leading-5 text-text-secondary">Inviting uses no credits. The client can change or remove access at any time.</p>
+      <p className="text-sm leading-5 text-text-secondary">Inviting uses no credits. The client can change or remove access at any time.</p>
     </div>}
     {error && <p role="alert" className="mt-4 rounded-xl bg-error-soft p-3 text-sm text-error">{error}</p>}
   </ServiceDialog>;

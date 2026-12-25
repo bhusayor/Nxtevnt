@@ -24,7 +24,7 @@ export function AskForAreaAccess({ event, area, actor = "planner" }: { event: Pl
   }, [eventId, request, approvalAt]);
   if (event.cancelledAt || getAreaAccess(event, actor, area) !== "view") return null;
   return <div className="flex flex-wrap items-center gap-2">
-    {request?.status === "pending" ? <span role="status" className="rounded-lg bg-[#fff6df] px-3 py-2 text-xs font-semibold text-[#805a21]">Request pending</span>
+    {request?.status === "pending" ? <span role="status" className="rounded-lg bg-[#fff6df] px-3 py-2 text-sm font-semibold text-[#805a21]">Request pending</span>
       : <Button type="button" size="sm" variant="outline" onClick={() => {
           try {
             if (!getPlannerEventById(event.id)) throw Error("This event is unavailable.");
@@ -34,8 +34,8 @@ export function AskForAreaAccess({ event, area, actor = "planner" }: { event: Pl
             setError(problem instanceof Error ? problem.message : "Couldn’t request access.");
           }
         }}>{request?.status === "declined" ? "Request again" : "Request access"}</Button>}
-    {request?.status === "declined" && <span className="text-xs text-text-secondary">The client declined the last request.</span>}
-    {error && <p role="alert" className="text-xs text-error">{error}</p>}
+    {request?.status === "declined" && <span className="text-sm text-text-secondary">The client declined the last request.</span>}
+    {error && <p role="alert" className="text-sm text-error">{error}</p>}
   </div>;
 }
 
@@ -46,9 +46,9 @@ export function AreaAccessCard({ event, area, actor = "planner" }: { event: Plan
     <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-[#e0e8e1] bg-white text-brand-primary">{level === "full" ? <ShieldCheck className="size-5" /> : <Eye className="size-5" />}</span>
     <div className="min-w-0 flex-1">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">{actor === "client" ? "You manage access" : areaName(area) + " access"}
-        <span role="status" className="rounded-full border border-[#d9e6dc] bg-white px-2 py-0.5 text-[11px] text-brand-primary">{level === "full" ? "View and edit" : "View only"}</span>
+        <span role="status" className="rounded-full border border-[#d9e6dc] bg-white px-2 py-0.5 text-sm text-brand-primary">{level === "full" ? "View and edit" : "View only"}</span>
       </p>
-      <p className="mt-1 text-xs leading-5 text-text-secondary">{actor === "client" ? "You decide who can view or edit this area." : level === "full" ? "Your changes are shared with the client." : "The client can give you editing access."}</p>
+      <p className="mt-1 text-sm leading-5 text-text-secondary">{actor === "client" ? "You decide who can view or edit this area." : level === "full" ? "Your changes are shared with the client." : "The client can give you editing access."}</p>
     </div>
     <AskForAreaAccess event={event} area={area} actor={actor} />
   </section>;

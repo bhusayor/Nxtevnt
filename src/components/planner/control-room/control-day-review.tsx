@@ -76,21 +76,21 @@ export function ControlDayReviewPanel({ event, review, operator, save, onNewDay 
     </header>
     <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
       {metrics.map(({ label, value }) => <div key={label} className="min-w-0 rounded-xl border border-border-subtle px-3 py-3.5 sm:px-4">
-        <dt className="text-[11px] font-medium uppercase tracking-wide text-text-tertiary">{label}</dt>
+        <dt className="text-sm font-medium uppercase tracking-wide text-text-tertiary">{label}</dt>
         <dd className="mt-1 text-lg font-semibold tabular-nums">{value}</dd>
       </div>)}
     </dl>
     {longestOpen && <p className="text-sm text-text-secondary">Longest open <span className="ml-1 font-semibold text-text-primary">{longestOpen}</span></p>}
     <div>
-      <h4 className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-text-secondary">Everything that was raised</h4>
+      <h4 className="mb-2.5 text-sm font-semibold uppercase tracking-wide text-text-secondary">Everything that was raised</h4>
       {issues.length ? <ul className="divide-y divide-border-subtle rounded-xl border border-border-subtle">
         {issues.map(issue => <li key={issue.id} className="flex flex-wrap items-start justify-between gap-2 px-3 py-3 text-sm sm:px-4">
           <div className="min-w-0">
             <p className="font-medium"><time dateTime={issue.raisedAt} className="mr-2 font-normal tabular-nums text-text-tertiary">{issue.time}</time>{issue.post}</p>
-            <p className="mt-1 break-words text-xs text-text-secondary">{issue.priorityLabel} · Raised by {issue.raisedBy}{issue.handledBy && ` · Handled by ${issue.handledBy}`}</p>
+            <p className="mt-1 break-words text-sm text-text-secondary">{issue.priorityLabel} · Raised by {issue.raisedBy}{issue.handledBy && ` · Handled by ${issue.handledBy}`}</p>
             {issue.note && <p className="mt-1 break-words text-sm text-text-secondary">{issue.note}</p>}
           </div>
-          <span className={`rounded-full px-2 py-1 text-xs font-medium ${issue.handledBy ? "bg-success-soft text-success" : "bg-error-soft text-error"}`}>{issue.status}</span>
+          <span className={`rounded-full px-2 py-1 text-sm font-medium ${issue.handledBy ? "bg-success-soft text-success" : "bg-error-soft text-error"}`}>{issue.status}</span>
         </li>)}
       </ul> : <p className="rounded-xl border border-border-subtle bg-background-subtle px-4 py-3 text-sm text-text-secondary">No concerns were raised.</p>}
     </div>

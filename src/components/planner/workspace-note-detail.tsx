@@ -82,7 +82,7 @@ export function WorkspaceNoteDetail({
               <Dialog.Title className="mt-3 line-clamp-2 break-words text-xl font-semibold tracking-tight text-text-primary sm:text-2xl">
                 {note.title || "Untitled note"}
               </Dialog.Title>
-              <Dialog.Description id="note-detail-meta" className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-secondary sm:text-sm">
+              <Dialog.Description id="note-detail-meta" className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-text-secondary sm:text-sm">
                 <LockSimple className="size-3.5" aria-hidden="true" />
                 {privacy}<span>·</span>{note.author}<span>·</span>{kind}
                 <span>·</span>{date} at {noteTime(note.createdAt)}
@@ -108,33 +108,33 @@ export function WorkspaceNoteDetail({
                   <Copy className="size-4" />
                 </button>
               </div>
-              {copied && <p role="status" className="mb-2 text-xs text-brand-primary">Copied note text.</p>}
+              {copied && <p role="status" className="mb-2 text-sm text-brand-primary">Copied note text.</p>}
               <div className="min-h-64 whitespace-pre-wrap break-words rounded-xl border border-border-subtle bg-[#fcfdfc] px-5 py-4 text-sm leading-7 text-text-primary sm:text-base sm:leading-8 md:min-h-0 md:flex-1 md:overflow-y-auto">
                 {body}
               </div>
               <div className="mt-5 border-t border-border-subtle pt-2">
                 <button type="button" onClick={() => setThoughtsOpen((open) => !open)} aria-expanded={thoughtsOpen} className="flex min-h-11 w-full items-center gap-2 text-left text-sm font-semibold text-text-primary hover:text-brand-primary">
                   <ChevronRight className={`size-4 shrink-0 transition-transform ${thoughtsOpen ? "rotate-90" : ""}`} aria-hidden="true" />
-                  <span className="flex-1">Additional thoughts</span><span className="text-xs font-normal text-text-tertiary">Optional</span>
+                  <span className="flex-1">Additional thoughts</span><span className="text-sm font-normal text-text-tertiary">Optional</span>
                 </button>
                 {thoughtsOpen && <textarea value={thoughts} onChange={(event) => setThoughts(event.target.value)} onBlur={() => { if (!thoughtsSaved) onAdditionalThoughts(thoughts); }} placeholder="Add context or a follow-up thought…" aria-label="Additional thoughts" className="mt-2 min-h-28 w-full resize-y rounded-xl border border-border-default bg-white px-4 py-3 text-sm leading-6 text-text-primary outline-none focus:border-brand-primary" />}
-                {thoughtsOpen && <p role="status" className="mt-1 text-xs text-text-tertiary">{thoughtsSaved ? "Saved" : "Saving…"}</p>}
+                {thoughtsOpen && <p role="status" className="mt-1 text-sm text-text-tertiary">{thoughtsSaved ? "Saved" : "Saving…"}</p>}
               </div>
             </section>
 
             <aside className="space-y-5 border-t border-border-subtle bg-[#fafbf9] px-5 py-5 md:min-h-0 md:overflow-y-auto md:border-l md:border-t-0" aria-label="Note details">
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-text-secondary">Notebook or person</label>
+                <label className="mb-1.5 block text-sm font-semibold text-text-secondary">Notebook or person</label>
                 <NoteDestinationPicker value={destination} onChange={onMove} events={events} compact />
               </div>
-              <label className="block text-xs font-semibold text-text-secondary">
+              <label className="block text-sm font-semibold text-text-secondary">
                 Category
                 <NoteSelect className="mt-1.5" value={note.category || "General"} onChange={onCategory} label="Note category">
                   {note.category && !NOTE_CATEGORIES.some((item) => item === note.category) && <option value={note.category}>{note.category}</option>}
                   {NOTE_CATEGORIES.map((item) => <option key={item}>{item}</option>)}
                 </NoteSelect>
               </label>
-              <label className="block text-xs font-semibold text-text-secondary">
+              <label className="block text-sm font-semibold text-text-secondary">
                 Tags
                 <input
                   value={tags}
@@ -156,7 +156,7 @@ export function WorkspaceNoteDetail({
             <div className="w-full min-w-0 sm:w-64"><NoteDestinationPicker value={destination} onChange={onMove} events={events} compact initialTab="events" triggerContent={<span className="inline-flex items-center gap-1.5"><Link2 className="size-4" aria-hidden="true" />Move to event notebook…</span>} /></div>
             <div className="w-full min-w-0 sm:w-48"><NoteDestinationPicker value={destination} onChange={onMove} events={events} compact initialTab="prospects" triggerContent={<span className="inline-flex items-center gap-1.5"><Handshake className="size-4" aria-hidden="true" />Save as prospect</span>} /></div>
             <button type="button" disabled title="Nimi is not connected to notes yet" className="flex min-h-11 items-center gap-2 rounded-xl bg-brand-primary px-4 text-sm font-semibold text-white opacity-50">Send to Nimi</button>
-            <span className="ml-auto hidden items-center gap-1.5 text-xs text-text-secondary lg:flex"><LockSimple className="size-3.5" aria-hidden="true" />{note.archivedAt ? "Archived" : privacy}</span>
+            <span className="ml-auto hidden items-center gap-1.5 text-sm text-text-secondary lg:flex"><LockSimple className="size-3.5" aria-hidden="true" />{note.archivedAt ? "Archived" : privacy}</span>
             <ActionMenu
               label={`More actions for ${note.title || "note"}`}
               triggerClassName="border border-border-default bg-white"

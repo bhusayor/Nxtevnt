@@ -15,10 +15,10 @@ export function AgendaTimeFields({ window, edit, labels, onEdit }: {
         return <div key={edge} className="min-w-0">
           <Input type="time" label={labels[index]} value={edit?.edge === edge ? edit.time : value?.time || ""}
             disabled={!window} onChange={(event) => onEdit({ edge, time: event.target.value, date })} className="min-w-0 px-2.5 tabular-nums" />
-          {date && <p className="mt-1 text-[0.6875rem] text-text-tertiary">{agendaDateLabel(date)}</p>}
+          {date && <p className="mt-1 text-sm text-text-tertiary">{agendaDateLabel(date)}</p>}
         </div>;
       })}
     </div>
-    <p className="text-xs leading-5 text-text-secondary">Changing either time moves the whole selection and keeps activity lengths and gaps.</p>
+    <p className="text-sm leading-5 text-text-secondary">Changing either time moves the whole selection and keeps activity lengths and gaps.</p>
   </div>;
 }

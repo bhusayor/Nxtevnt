@@ -14,5 +14,5 @@ function inline(line: string): ReactNode[] {
 }
 
 export function NoteBody({ body }: { body: string }) {
-  return <div className="space-y-1.5 text-[0.8125rem] leading-6 text-text-primary">{body.split("\n").map((line, index) => line.startsWith("- ") ? <div key={index} className="flex gap-2"><span aria-hidden="true">•</span><span className="min-w-0 break-words">{inline(line.slice(2))}</span></div> : line ? <p key={index} className="whitespace-pre-wrap break-words">{inline(line)}</p> : <div key={index} className="h-1" />)}</div>;
+  return <div className="space-y-1.5 text-sm leading-6 text-text-primary">{body.split("\n").map((line, index) => line.startsWith("- ") ? <div key={index} className="flex gap-2"><span aria-hidden="true">•</span><span className="min-w-0 break-words">{inline(line.slice(2))}</span></div> : line ? <p key={index} className="whitespace-pre-wrap break-words">{inline(line)}</p> : <div key={index} className="h-1" />)}</div>;
 }

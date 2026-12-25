@@ -29,9 +29,9 @@ export function moodboardRelativeTime(value: string, now: number) {
 }
 
 export function MoodboardAvatar({ name, className }: { name: string; className?: string }) {
-  return <span title={name} aria-label={name} className={cn("inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-[#f5a000] text-xs font-medium text-white", className)}>{name.trim().charAt(0).toUpperCase() || "P"}</span>;
+  return <span title={name} aria-label={name} className={cn("inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-[#f5a000] text-sm font-medium text-white", className)}>{name.trim().charAt(0).toUpperCase() || "P"}</span>;
 }
 
 export function MoodboardPublication({ published, archived = false }: { published: boolean; archived?: boolean }) {
-  return <span className={cn("inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-medium leading-none", archived ? "border-[#e2e4e9] bg-[#f5f6f8] text-text-tertiary" : published ? "border-[#d3d0ff] bg-[#f1f0ff] text-[#493cf0]" : "border-[#e1e4e9] bg-[#f7f8fa] text-text-secondary")}>{archived ? "Archived" : published ? "Live with client" : "Draft"}</span>;
+  return <span className={cn("inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-1 text-sm font-medium leading-none", archived ? "border-[#e2e4e9] bg-[#f5f6f8] text-text-tertiary" : published ? "border-[#d3d0ff] bg-[#f1f0ff] text-[#493cf0]" : "border-[#e1e4e9] bg-[#f7f8fa] text-text-secondary")}>{archived ? "Archived" : published ? "Live with client" : "Draft"}</span>;
 }

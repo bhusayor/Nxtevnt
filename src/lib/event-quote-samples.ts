@@ -56,7 +56,7 @@ export function eventQuoteSamples(eventId: string, today: string) {
       { id: "follow-up", kind: "asked", at: at(-3, "08:15:00"), channel: "WhatsApp", body: "Can the team set up the evening before, and is the 60% deposit fixed?" },
     ]),
     quote("marigold", decor, "Marigold Event Décor", [
-      { id: "request", kind: "asked", at: at(0, "07:30:00"), channel: "WhatsApp", body: "Asked for reception décor pricing and set-up availability." },
+      { id: "request", kind: "asked", at: at(-5, "07:30:00"), channel: "WhatsApp", body: "Asked for reception décor pricing and set-up availability." },
     ]),
     quote("table-thyme", catering, "Table & Thyme Catering", [
       { id: "quote", kind: "reply", at: at(-7), channel: "Email", body: "Dinner service for 200 with two menu options.", price: { amount: 2_600_000, currency, deposit: 1_300_000, includes: "Buffet dinner, service crew and tasting for two." } },
@@ -73,4 +73,12 @@ export function eventQuoteSamples(eventId: string, today: string) {
     ], "closed", -8),
   ];
   return { groups, items, quotes: assembleEventQuotes({ id: eventId, currency }, items, records, [], [], today) };
+}
+
+export const workingExampleItemId=(eventId:string,itemId:string)=>`example-item:${eventId}:${itemId}`;
+/** Keep the event’s real photography item instead of injecting a second example. */
+export function visibleQuoteExamples(data:ReturnType<typeof eventQuoteSamples>,items:readonly BudgetItem[],groups:readonly BudgetGroup[]) {
+ const visible=data.items.filter(sample=>!items.some(item=>item.id===workingExampleItemId(sample.eventId||"",sample.id))&&!(sample.id==="sample-item:photo"&&items.some(item=>item.status!=="cancelled"&&/photograph|photo|video|film/i.test(`${item.name} ${groups.find(group=>group.id===item.groupId)?.name||""}`))));
+ const ids=new Set(visible.map(item=>item.id));
+ return {...data,items:visible,quotes:data.quotes.filter(quote=>quote.item&&ids.has(quote.item.id))};
 }

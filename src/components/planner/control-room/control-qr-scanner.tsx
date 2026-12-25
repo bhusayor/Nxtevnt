@@ -76,7 +76,7 @@ export function ControlQrScanner({ onRead, onClose }: { onRead: (code: string) =
   return <div className="space-y-3 rounded-xl border border-border-subtle bg-white p-3.5">
     <div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">Scan guest QR</p><Button size="sm" type="button" variant="ghost" aria-label="Close scanner" onClick={onClose}><X className="size-4" /></Button></div>
     <div hidden={!camera} className="relative overflow-hidden rounded-lg bg-[#17251e]"><video ref={video} muted playsInline className="aspect-[4/3] w-full object-cover" /><span aria-hidden="true" className="pointer-events-none absolute inset-0 m-auto aspect-square w-1/2 rounded-xl border-2 border-white/80" /></div>
-    <p aria-live="polite" className="text-xs leading-5 text-text-secondary">{message}</p>
+    <p aria-live="polite" className="text-sm leading-5 text-text-secondary">{message}</p>
     <input ref={upload} type="file" accept="image/*" className="hidden" onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void readImage(file); }} />
     <Button size="sm" type="button" variant="outline" leadingIcon={<ImagePlus className="size-4" />} onClick={() => upload.current?.click()}>Upload QR photo</Button>
   </div>;

@@ -28,7 +28,7 @@ export function GuestClientAccessCard({ event, level }: { event: PlannerEvent; l
     <section className="flex flex-wrap items-center gap-4 rounded-2xl border border-border-subtle bg-white px-5 py-4 shadow-[0_1px_2px_rgba(20,45,32,0.03)]">
       <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#f0f3f5] text-[#405166]"><ShieldCheck className="size-5" /></span>
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2.5"><h3 className="text-sm font-semibold text-text-primary">Client access</h3><span className="rounded-full bg-[#fff7e7] px-2.5 py-1 text-xs font-semibold text-[#a75b00]">Level {level} · {levelLabels[level]}</span></div>
+        <div className="flex flex-wrap items-center gap-2.5"><h3 className="text-sm font-semibold text-text-primary">Client access</h3><span className="rounded-full bg-[#fff7e7] px-2.5 py-1 text-sm font-semibold text-[#a75b00]">Level {level} · {levelLabels[level]}</span></div>
         <p className="mt-1 text-sm text-text-secondary">{linked ? `${event.clientName || "The client"} controls what you can see and manage in this guest workspace.` : "No client account is linked to this event, so you have full guest-management access."}</p>
       </div>
       <button type="button" onClick={() => setOpen(true)} className="rounded-lg px-3 py-2 text-sm font-semibold text-brand-primary hover:bg-[#f1f6f2] focus-visible:outline-2 focus-visible:outline-brand-primary">View access details</button>

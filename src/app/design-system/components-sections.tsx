@@ -24,7 +24,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 const selectOptions = [{ label: "Wedding", value: "wedding" }, { label: "Corporate event", value: "corporate" }, { label: "Private celebration", value: "private" }, { label: "Other", value: "other" }];
 
 function StatusGroup({ label, statuses }: { label: string; statuses: ProductStatus[] }) {
-  return <div className="grid gap-3 border-b border-border-subtle px-4 py-4 last:border-b-0 sm:grid-cols-[7rem_1fr] sm:items-center"><p className="text-xs font-semibold text-text-secondary">{label}</p><div className="flex flex-wrap gap-2">{statuses.map((status) => <StatusBadge key={status} status={status} />)}</div></div>;
+  return <div className="grid gap-3 border-b border-border-subtle px-4 py-4 last:border-b-0 sm:grid-cols-[7rem_1fr] sm:items-center"><p className="text-sm font-semibold text-text-secondary">{label}</p><div className="flex flex-wrap gap-2">{statuses.map((status) => <StatusBadge key={status} status={status} />)}</div></div>;
 }
 
 export function ComponentsSections() {

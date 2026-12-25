@@ -10,9 +10,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { BriefcaseBusiness, FileText, FolderPlus, UploadCloud } from "@/components/ui/icons";
 import { deleteBudgetAttachments, saveBudgetAttachments, validateBudgetAttachment } from "@/lib/budget-attachments";
 import { budgetGroupNames, currencies, formatBudgetMoney, isBooked, type BudgetAttachment, type BudgetGroup, type BudgetItem } from "@/lib/planner-budget";
-import { saveQuoteWithItem, validateQuotePrice } from "@/lib/event-quote-store";
+import { applyQuoteExampleAction, saveQuoteWithItem, validateQuotePrice } from "@/lib/event-quote-store";
 import { quoteGroupForService, type QuoteItemChoice } from "@/lib/quote-budget-item";
-import { isArchivedQuote, quoteChannels, quoteValue, readQuoteDraft, type EventQuote, type QuoteChannel, type QuotePrice } from "@/lib/event-quotes";
+import { isArchivedQuote, quoteChannels, quoteValue, readQuoteDraft, type EventQuote, type QuoteChannel, type QuotePrice, type SavedQuote } from "@/lib/event-quotes";
 import { type PlannerEvent } from "@/lib/planner-events";
 import { usePlannerTeam } from "@/lib/planner-team";
 import { cn } from "@/lib/utils/cn";
@@ -78,7 +78,7 @@ export function QuotePriceFields({ draft, setDraft, currency, budget, previous }
         <p className="flex min-h-11 items-center break-all rounded-lg border border-border-subtle bg-background-subtle px-3 text-sm font-semibold tabular-nums">{budget ? formatBudgetMoney(budget, currency) : "Not set"}</p>
       </div>
     </div>
-    {(previous || budget) && <div className="flex min-h-5 flex-wrap gap-x-3 gap-y-1 text-xs leading-5 text-text-secondary">
+    {(previous || budget) && <div className="flex min-h-5 flex-wrap gap-x-3 gap-y-1 text-sm leading-5 text-text-secondary">
       {previous && <p>Previous price <strong>{formatBudgetMoney(previous.amount, previous.currency)}</strong></p>}
       {budget ? <p aria-live="polite" className={variance && variance > 0 ? "font-semibold text-[#905519]" : "font-semibold text-brand-primary"}>
         {variance === undefined ? "Enter an amount to compare with the budget." : variance === 0 ? "Matches the item budget" : `${formatBudgetMoney(Math.abs(variance), currency)} ${variance > 0 ? "over" : "under"} budget`}
@@ -86,12 +86,12 @@ export function QuotePriceFields({ draft, setDraft, currency, budget, previous }
     </div>}
     {draft.currency !== currency && <div className="rounded-xl border border-border-subtle bg-[#f7f9f5] p-3">
       <Input label={`Conversion rate to ${currency}`} className={control} type="number" min="0.00000001" step="any" value={draft.rate} onChange={e => set({ rate: e.target.value })} placeholder={`1 ${draft.currency} = … ${currency}`} />
-      <p className="mt-2 text-xs leading-5 text-text-secondary">{amount !== undefined ? `Converted total ${formatBudgetMoney(amount, currency)}.` : "Enter a rate to compare this quote with the event budget."}</p>
+      <p className="mt-2 text-sm leading-5 text-text-secondary">{amount !== undefined ? `Converted total ${formatBudgetMoney(amount, currency)}.` : "Enter a rate to compare this quote with the event budget."}</p>
     </div>}
     <div className="grid min-w-0 items-start gap-3 sm:grid-cols-2">
       <div className="min-w-0">
         <EventDatePicker id={validityId} label="Valid until" allowPast layer="z-[80]" triggerClassName={`${control} min-h-11`} value={draft.validUntil} onChange={validUntil => set({ validUntil })} />
-        {draft.validUntil && <button type="button" className="mt-1 text-xs text-text-secondary underline-offset-4 hover:underline" onClick={() => set({ validUntil: "" })}>Clear date</button>}
+        {draft.validUntil && <button type="button" className="mt-1 text-sm text-text-secondary underline-offset-4 hover:underline" onClick={() => set({ validUntil: "" })}>Clear date</button>}
       </div>
       <div className="grid min-w-0 items-start grid-cols-[minmax(0,1fr)_5rem] gap-2 sm:grid-cols-[minmax(0,1fr)_5.75rem]">
         <BudgetAmountInput label="Deposit" className={control} value={draft.deposit} onChange={deposit => set({ deposit })} />
@@ -102,9 +102,9 @@ export function QuotePriceFields({ draft, setDraft, currency, budget, previous }
     <div className="rounded-xl border border-dashed border-border-default p-3">
       <label className="inline-flex cursor-pointer">
         <input type="file" aria-label="Quote file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.doc,.docx,.xls,.xlsx,.xlsm,.csv,.txt" className="peer sr-only" onChange={e => { const file = e.target.files?.[0]; if (file) set({ file }); }} />
-        <span className="flex min-h-9 items-center gap-2 rounded-md px-2 text-xs font-semibold text-brand-primary hover:bg-background-subtle peer-focus-visible:outline-2 peer-focus-visible:outline-brand-primary"><FileText className="size-4" aria-hidden="true" />{draft.file || draft.attachments?.length ? "Replace quote file" : "Attach quote file"}</span>
+        <span className="flex min-h-9 items-center gap-2 rounded-md px-2 text-sm font-semibold text-brand-primary hover:bg-background-subtle peer-focus-visible:outline-2 peer-focus-visible:outline-brand-primary"><FileText className="size-4" aria-hidden="true" />{draft.file || draft.attachments?.length ? "Replace quote file" : "Attach quote file"}</span>
       </label>
-      {draft.file ? <p className="mt-2 break-words text-xs text-text-secondary">Attached for saving · {draft.file.name}</p> : draft.attachments?.map(file => <p className="mt-2 break-words text-xs text-text-secondary" key={file.id}>{file.name}</p>)}
+      {draft.file ? <p className="mt-2 break-words text-sm text-text-secondary">Attached for saving · {draft.file.name}</p> : draft.attachments?.map(file => <p className="mt-2 break-words text-sm text-text-secondary" key={file.id}>{file.name}</p>)}
     </div>
   </div>;
 }
@@ -229,7 +229,7 @@ export function EventQuoteForm({ event, groups, items, quotes, vendorNames, mode
       setSaving(true);
       const id = target?.id ?? crypto.randomUUID();
       let undo: (() => void) | undefined;
-      const save = (price?: QuotePrice) => { undo = saveQuoteWithItem(event, id, { ...choice, budget: choice.budget.replaceAll(",", "") }, current => {
+      const save = (price?: QuotePrice) => { const update = (current:SavedQuote):SavedQuote => {
         if (assigning) return { ...current, updatedAt: now };
         const changed = price && (!target?.price || channel !== target.channel || (receivedBy && receivedBy !== target.entries.findLast(entry => entry.kind === "reply")?.receivedBy) || [
           "amount", "currency", "validUntil", "deposit", "depositUnit", "includes", "rate", "rateCurrency", "attachments",
@@ -243,7 +243,11 @@ export function EventQuoteForm({ event, groups, items, quotes, vendorNames, mode
         return { ...current, vendor: vendor.trim(), phone: phone.trim(), email: email.trim(), entries, updatedAt: now,
           status: changed && target?.status !== "booked" && target?.status !== "shortlisted" ? undefined : current.status,
           restoredAt: changed && target && ["declined", "not-chosen", "closed", "archived", "expired", "inactive"].includes(target.status) ? now : current.restoredAt };
-      }, target); };
+      };
+      undo = target?.id.startsWith("sample-quote:")
+        ? applyQuoteExampleAction(event,target,working=>saveQuoteWithItem(event,working.id,{...choice,itemId:choice.itemId===target.item?.id?working.item!.id:choice.itemId,budget:choice.budget.replaceAll(",","")},update,working))
+        : saveQuoteWithItem(event,id,{...choice,budget:choice.budget.replaceAll(",","")},update,target);
+      };
       if (newPrice) await withQuoteAttachment(newPrice, draft.file, save);
       else save();
       onSaved(assigning ? "Quote linked to the budget item." : target && priced ? "Quote updated." : priced ? "Quote added." : "Request recorded.", undo);
@@ -268,7 +272,7 @@ export function EventQuoteForm({ event, groups, items, quotes, vendorNames, mode
           <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[#e6eee3]"><Image src="/images/brand/nimi-character.webp" width={34} height={34} alt="" /></span>
           <div className="min-w-0">
             <h3 className="text-base font-semibold tracking-tight">Review with Nimi</h3>
-            <p className="mt-1 text-xs leading-5 text-text-secondary">Upload a quote or paste the details. Nimi fills in what it can read for you to check before saving.</p>
+            <p className="mt-1 text-sm leading-5 text-text-secondary">Upload a quote or paste the details. Nimi fills in what it can read for you to check before saving.</p>
           </div>
         </header>
         <div className="grid gap-3 sm:grid-cols-2 sm:gap-y-2">
@@ -291,7 +295,7 @@ export function EventQuoteForm({ event, groups, items, quotes, vendorNames, mode
               <span className="pointer-events-none flex flex-col items-center gap-1.5">
                 <UploadCloud className="size-5 text-brand-primary" aria-hidden="true" />
                 <span className="text-sm font-semibold">{draft.file ? "Replace screenshot or PDF" : "Drop a screenshot or PDF here"}</span>
-                <span className="text-xs text-text-secondary">or browse files</span>
+                <span className="text-sm text-text-secondary">or browse files</span>
               </span>
             </button>
           </FormField>
@@ -299,12 +303,12 @@ export function EventQuoteForm({ event, groups, items, quotes, vendorNames, mode
             <textarea id={`${formId}-nimi-notes`} rows={3} maxLength={3000} placeholder="Paste the quote or add details in your own words" className={cn(fieldControlStyles, "min-h-28 resize-y py-2.5 text-base sm:text-sm")} value={pasted} onChange={event => setPasted(event.target.value)} />
           </FormField>
           <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-            {draft.file && <p className="min-w-0 flex-1 break-words text-xs text-text-secondary">Attached · {draft.file.name}</p>}
+            {draft.file && <p className="min-w-0 flex-1 break-words text-sm text-text-secondary">Attached · {draft.file.name}</p>}
             <Button type="button" variant="outline" size="sm" className="ml-auto" disabled={!pasted.trim()} onClick={() => documentText ? fillQuoteDetails(documentText, undefined, pasted) : fillQuoteDetails(pasted)}>Fill quote details</Button>
           </div>
         </div>
-        <p role="status" className={reading || readResult ? "text-xs leading-5 text-brand-primary" : "sr-only"}>{reading ? "Reading the quote…" : readResult}</p>
-        {readError && <p role="alert" className="text-xs leading-5 text-error">{readError}</p>}
+        <p role="status" className={reading || readResult ? "text-sm leading-5 text-brand-primary" : "sr-only"}>{reading ? "Reading the quote…" : readResult}</p>
+        {readError && <p role="alert" className="text-sm leading-5 text-error">{readError}</p>}
       </section>}
       {!assigning && <section className={section} aria-label="Vendor details">
         <h3 className={sectionHeading}>Vendor details</h3>
@@ -333,15 +337,15 @@ export function EventQuoteForm({ event, groups, items, quotes, vendorNames, mode
           {quote?.status === "booked"
             ? <p className="rounded-lg border border-border-subtle bg-background-subtle px-3 py-2 text-sm">{item?.name ?? quote.item?.name ?? "Budget item unavailable"}</p>
             : <QuoteBudgetItemPicker items={items} groups={groups} value={choice.itemId} onSelect={itemId => setChoice({ ...choice, itemId })} />}
-          {item && isBooked(item) && item.vendor && <p className="text-xs text-text-secondary">Booked with {item.vendor}</p>}
+          {item && isBooked(item) && item.vendor && <p className="text-sm text-text-secondary">Booked with {item.vendor}</p>}
         </>}
       </section>
       {!assigning && <>
         {(adding || priced) && quote?.status !== "booked" && <section className={section} aria-label="Price and terms">
           <h3 className={sectionHeading}>Price and terms</h3>
           {adding && <div role="group" aria-label="Quote status" className="grid grid-cols-2 gap-2">
-            <Button type="button" variant={waiting ? "outline" : "soft"} className="h-auto min-h-11 whitespace-normal px-2 text-xs sm:text-sm" aria-pressed={!waiting} onClick={() => { setWaiting(false); setError(""); }}>I have the quote</Button>
-            <Button type="button" variant={waiting ? "soft" : "outline"} className="h-auto min-h-11 whitespace-normal px-2 text-xs sm:text-sm" aria-pressed={waiting} onClick={() => { setWaiting(true); setError(""); }}>Still waiting for it</Button>
+            <Button type="button" variant={waiting ? "outline" : "soft"} className="h-auto min-h-11 whitespace-normal px-2 text-sm sm:text-sm" aria-pressed={!waiting} onClick={() => { setWaiting(false); setError(""); }}>I have the quote</Button>
+            <Button type="button" variant={waiting ? "soft" : "outline"} className="h-auto min-h-11 whitespace-normal px-2 text-sm sm:text-sm" aria-pressed={waiting} onClick={() => { setWaiting(true); setError(""); }}>Still waiting for it</Button>
           </div>}
           {asking ? <>
             <QuoteChannelPicker label="How you asked" value={requestChannel} channels={quoteChannels.filter(option => option !== "Other")} onChange={setRequestChannel} />
@@ -360,10 +364,10 @@ export function EventQuoteForm({ event, groups, items, quotes, vendorNames, mode
           </div>
         </section>}
         {reviewedDraft && (candidatesForUpdate.length > 1 || match) && <div className="rounded-xl border border-[#cfdcca] bg-[#f3f7ef] p-4">
-          {candidatesForUpdate.length > 1 && <p className="mt-3 text-xs text-text-secondary">There’s more than one quote from this vendor for this item. Open the right quote to add the new price to its history.</p>}
+          {candidatesForUpdate.length > 1 && <p className="mt-3 text-sm text-text-secondary">There’s more than one quote from this vendor for this item. Open the right quote to add the new price to its history.</p>}
           {match && <div>
             <p className="text-sm font-semibold">Nimi found a new price</p>
-            <p className="mt-1 text-xs leading-5 text-text-secondary">{match.vendor} quoted {formatBudgetMoney(budgetAmountValue(draft.amount), draft.currency)} for {item?.name}, previously {formatBudgetMoney(match.price!.amount, match.price!.currency)}. Review the details before saving.</p>
+            <p className="mt-1 text-sm leading-5 text-text-secondary">{match.vendor} quoted {formatBudgetMoney(budgetAmountValue(draft.amount), draft.currency)} for {item?.name}, previously {formatBudgetMoney(match.price!.amount, match.price!.currency)}. Review the details before saving.</p>
           </div>}
         </div>}
       </>}

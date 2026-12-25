@@ -16,7 +16,7 @@ export default function DesignSystemPage() {
         <div className="mx-auto flex max-w-[96rem] items-center justify-between px-5 py-4 sm:px-8 lg:px-10">
           <a href="#brand" className="flex items-center gap-3 rounded-[var(--radius-sm)]">
             <BrandMark className="size-9 rounded-[var(--radius-md)]" />
-            <span><span className="block text-sm font-semibold tracking-[-0.01em]">NXTEVNT</span><span className="block text-[0.6875rem] text-white/55">Design system · Phase 1D</span></span>
+            <span><span className="block text-sm font-semibold tracking-[-0.01em]">NXTEVNT</span><span className="block text-sm text-white/55">Design system · Phase 1D</span></span>
           </a>
           <Badge className="bg-white/10 text-white">Product patterns 1.1</Badge>
         </div>

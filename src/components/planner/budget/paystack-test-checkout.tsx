@@ -29,7 +29,7 @@ export function PaystackTestCheckout({ item, initialAmount }: { item: BudgetItem
     </div>
     {step === "review" && <form onSubmit={review} className="space-y-4">
       <div className="rounded-xl border border-border-subtle p-4 text-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">{item.vendor || "Vendor"}</h3><span className="rounded-full bg-[#edf4ef] px-2.5 py-1 text-xs font-semibold text-brand-primary">Test mode</span></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">{item.vendor || "Vendor"}</h3><span className="rounded-full bg-[#edf4ef] px-2.5 py-1 text-sm font-semibold text-brand-primary">Test mode</span></div>
         <p className="mt-3 text-text-secondary">Test Bank · Account ending 0000</p>
         <p className="mt-1 text-text-tertiary">Placeholder bank details for this walkthrough only.</p>
       </div>

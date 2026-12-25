@@ -1,4 +1,6 @@
 "use client";
+import { Input } from "@/components/ui/input";
+
 
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -93,7 +95,7 @@ export function OtpVerificationForm({ mode = "signup" }: { mode?: "signup" | "re
       <form className="space-y-6" onSubmit={handleSubmit}>
         <div className="grid grid-cols-6 gap-2 sm:gap-2.5" onPaste={handlePaste}>
           {digits.map((digit, index) => (
-            <input
+            <Input
               key={index}
               ref={(node) => { inputRefs.current[index] = node; }}
               value={digit}

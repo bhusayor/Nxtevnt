@@ -16,7 +16,7 @@ export function SavedStartingBudget({ role }: { role: BudgetRole }) {
       <div>
         <h2 className="text-sm font-semibold">Saved starting budget</h2>
         <p className="mt-1 text-lg font-semibold text-brand-primary">{formatCostRange(budget)}</p>
-        <p className="mt-1 text-xs text-text-secondary">{budget.level} · {budget.eventType} in {budget.city} · {budget.guests.toLocaleString("en-NG")} guests</p>
+        <p className="mt-1 text-sm text-text-secondary">{budget.level} · {budget.eventType} in {budget.city} · {budget.guests.toLocaleString("en-NG")} guests</p>
       </div>
     </div>
     <a className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border-subtle px-3 text-sm font-semibold text-brand-primary hover:bg-surface-selected" href={startingBudgetCsv(budget)} download="nxtevnt-starting-budget.csv"><Download aria-hidden="true" className="size-4" /> Download budget</a>

@@ -57,7 +57,7 @@ export function ControlPostEditor({ event, post, save, disabled, onPreview, team
     catch (problem) { setError(problem instanceof Error ? problem.message : "Check the post details."); }
   }}><fieldset disabled={disabled} className="space-y-4">
     <section className="space-y-2.5">
-      <h4 className="text-[11px] font-semibold uppercase tracking-wide text-text-tertiary">Point person</h4>
+      <h4 className="text-sm font-semibold uppercase tracking-wide text-text-tertiary">Point person</h4>
       <div className="grid items-start gap-2.5 sm:grid-cols-[minmax(8.5rem,.8fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <Select disabled={disabled} ariaLabel="Point person source" value={source} onValueChange={value => {
           setSource(value);
@@ -73,17 +73,17 @@ export function ControlPostEditor({ event, post, save, disabled, onPreview, team
           <Input aria-label="Point person phone" type="tel" placeholder="Phone / WhatsApp" value={manual.phone} onChange={e => setManual({ ...manual, phone: e.target.value })} />
         </> : <>
           <Select disabled={disabled} ariaLabel={`Point person for ${post.title}`} value={selected?.id ?? ""} placeholder={source === "team" ? "Pick from Team" : "Pick from day-of crew"} onValueChange={value => { setPickedId(value); setSaved(false); }} options={choices.map(person => ({ value: person.id, label: person.name }))} />
-          {selected && <p className="self-center break-words text-xs text-text-secondary">{pointPhone || (source === "team" ? "No phone saved in Team" : "No phone saved")}</p>}
+          {selected && <p className="self-center break-words text-sm text-text-secondary">{pointPhone || (source === "team" ? "No phone saved in Team" : "No phone saved")}</p>}
         </>}
       </div>
       <Input aria-label="Optional backup" placeholder="Optional backup" maxLength={120} value={backup} onChange={e => setBackup(e.target.value)} className="max-w-sm" />
     </section>
-    <section className="space-y-2"><h4 className="text-[11px] font-semibold uppercase tracking-wide text-text-tertiary">Who to call <span className="font-normal">(up to 3 · tap to call on the day)</span></h4>
-      {contacts.map(item => <div key={item.id} className="flex items-center justify-between gap-3 rounded-xl border border-border-subtle px-3 py-2"><p className="text-xs">{item.name}<span className="text-text-tertiary">{item.role && ` · ${item.role}`} · {item.phone}</span></p><button type="button" aria-label={`Delete contact ${item.name}`} onClick={() => { setContacts(contacts.filter(contact => contact.id !== item.id)); setSaved(false); }} className="rounded-lg p-2 text-error hover:bg-error-soft"><Trash2 className="size-4" /></button></div>)}
+    <section className="space-y-2"><h4 className="text-sm font-semibold uppercase tracking-wide text-text-tertiary">Who to call <span className="font-normal">(up to 3 · tap to call on the day)</span></h4>
+      {contacts.map(item => <div key={item.id} className="flex items-center justify-between gap-3 rounded-xl border border-border-subtle px-3 py-2"><p className="text-sm">{item.name}<span className="text-text-tertiary">{item.role && ` · ${item.role}`} · {item.phone}</span></p><button type="button" aria-label={`Delete contact ${item.name}`} onClick={() => { setContacts(contacts.filter(contact => contact.id !== item.id)); setSaved(false); }} className="rounded-lg p-2 text-error hover:bg-error-soft"><Trash2 className="size-4" /></button></div>)}
       {contacts.length < 3 && <div className="grid items-start gap-2 sm:grid-cols-[1fr_1fr_1.2fr_auto]"><Input aria-label="Contact name" placeholder="Name" value={contact.name} maxLength={80} onChange={e => setContact({ ...contact, name: e.target.value })} /><Input aria-label="Contact role" placeholder="Role" value={contact.role} maxLength={80} onChange={e => setContact({ ...contact, role: e.target.value })} /><Input aria-label="Contact phone" placeholder="Phone / WhatsApp" type="tel" value={contact.phone} onChange={e => setContact({ ...contact, phone: e.target.value })} /><Button variant="outline" type="button" disabled={!contact.name.trim() || !contact.phone.trim()} leadingIcon={<Plus className="size-4" />} onClick={addContact}>Add</Button></div>}
     </section>
     <Textarea label="If it goes wrong" placeholder="Two or three lines of plan, in plain words." maxLength={2000} value={plan} onChange={e => setPlan(e.target.value)} rows={3} />
-    <div className="flex flex-wrap items-center gap-3"><Button size="sm" type="submit">Save post</Button>{saved && <p role="status" className="text-xs text-success">Post saved</p>}</div>
+    <div className="flex flex-wrap items-center gap-3"><Button size="sm" type="submit">Save post</Button>{saved && <p role="status" className="text-sm text-success">Post saved</p>}</div>
     {error && <p role="alert" className="text-sm text-error">{error}</p>}
   </fieldset></form>;
 }

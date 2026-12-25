@@ -20,7 +20,7 @@ export function PlannerOverview() {
       <SavedStartingBudget role="planner" />
       <VerificationPrompt />
       <WorkSnapshot />
-      {events.length ? <UpcomingEvents /> : <EmptyPlannerOverview showSummary={false} />}
+      <div id="overview-upcoming-events" className="scroll-mt-6">{events.length ? <UpcomingEvents /> : <EmptyPlannerOverview showSummary={false} />}</div>
       <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_360px]"><AttentionQueue /><div className="min-w-0 xl:sticky xl:top-6"><PlannerProfileCard /></div></div>
       <EventLineup />
     </>}

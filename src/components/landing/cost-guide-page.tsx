@@ -1,4 +1,6 @@
 "use client";
+import { Input } from "@/components/ui/input";
+
 
 import Image from "next/image";
 import Link from "next/link";
@@ -174,11 +176,11 @@ export function CostGuidePage() {
         <summary><span><strong>Edit a starting budget</strong><small>Replace example amounts with quotes as they come in.</small></span><Plus aria-hidden="true" /></summary>
         <div className={styles.worksheetBody}>
           <label className={styles.budgetTarget}>Your total budget (₦)
-            <input type="number" min={0} step={1000} value={budget} placeholder="Enter a target" onChange={event => setBudget(event.target.value === "" ? "" : String(Math.max(0, Number(event.target.value) || 0)))} />
+            <Input type="number" min={0} step={1000} value={budget} placeholder="Enter a target" onChange={event => setBudget(event.target.value === "" ? "" : String(Math.max(0, Number(event.target.value) || 0)))} />
           </label>
           <div className={styles.budgetRows}>
             {worksheetRows.map(item => <label key={item.name}><span>{item.name}</span>
-              <input aria-label={`${item.name} estimate`} type="number" min={0} step={1000} value={item.amount} onChange={event => setOverrides(current => ({ ...current, [item.name]: Math.max(0, Number(event.target.value) || 0) }))} />
+              <Input aria-label={`${item.name} estimate`} type="number" min={0} step={1000} value={item.amount} onChange={event => setOverrides(current => ({ ...current, [item.name]: Math.max(0, Number(event.target.value) || 0) }))} />
             </label>)}
           </div>
           <div className={styles.worksheetTotals} aria-live="polite">

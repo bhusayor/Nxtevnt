@@ -54,16 +54,16 @@ export function CreditHistory({ wallet, balance, lastExpiry, active, onChange, o
       : <ul className="mt-3 divide-y divide-border-subtle">
         {active === "events" ? usages.slice(...range).map(usage => <li key={usage.id} className="flex flex-wrap items-center gap-3 py-4">
           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#edf4fb] text-[#42729b]"><Ticket className="size-5" aria-hidden="true" /></span>
-          <div className="min-w-0 flex-[1_1_9rem]"><p className="break-words text-sm font-semibold">{usage.eventName}</p><p className="mt-1 text-xs text-text-secondary">{creditUsageLabel(usage.kind)} · {creditDate(usage.usedAt)}</p></div>
-          <span className="rounded-full bg-background-subtle px-3 py-1 text-xs font-semibold tabular-nums">−{creditAmount(usage.count ?? 1)}</span>
+          <div className="min-w-0 flex-[1_1_9rem]"><p className="break-words text-sm font-semibold">{usage.eventName}</p><p className="mt-1 text-sm text-text-secondary">{creditUsageLabel(usage.kind)} · {creditDate(usage.usedAt)}</p></div>
+          <span className="rounded-full bg-background-subtle px-3 py-1 text-sm font-semibold tabular-nums">−{creditAmount(usage.count ?? 1)}</span>
         </li>) : wallet.purchases.slice(...range).map(purchase => {
           const expired = Date.parse(purchase.expiresAt) <= lastExpiry;
           return <li key={purchase.id} className="flex flex-wrap items-start gap-3 py-4">
             <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-secondary text-brand-primary"><ReceiptText className="size-5" aria-hidden="true" /></span>
             <div className="min-w-0 flex-[1_1_10rem]">
               <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">{purchase.packName} <BusinessBadge tone="green">+{creditAmount(purchase.count)}</BusinessBadge></p>
-              <p className="mt-1 break-words text-xs text-text-secondary">{creditDate(purchase.purchasedAt)} · {purchase.reference}</p>
-              <p className="mt-1 text-xs text-text-secondary">{expired ? `Expired ${creditDate(purchase.expiresAt)}${purchase.remaining ? ` · ${creditAmount(purchase.remaining)} unused` : ""}` : purchase.remaining ? `${creditAmount(purchase.remaining)} remaining · Expires ${creditDate(purchase.expiresAt)}` : "Fully used"}</p>
+              <p className="mt-1 break-words text-sm text-text-secondary">{creditDate(purchase.purchasedAt)} · {purchase.reference}</p>
+              <p className="mt-1 text-sm text-text-secondary">{expired ? `Expired ${creditDate(purchase.expiresAt)}${purchase.remaining ? ` · ${creditAmount(purchase.remaining)} unused` : ""}` : purchase.remaining ? `${creditAmount(purchase.remaining)} remaining · Expires ${creditDate(purchase.expiresAt)}` : "Fully used"}</p>
             </div>
             <span className="text-sm font-semibold tabular-nums">{formatBudgetMoney(purchase.amount, "NGN")}</span>
           </li>;

@@ -20,8 +20,8 @@ export const buttonVariants = cva(
         destructive: "bg-error text-text-inverse hover:bg-[#923838] active:bg-[#7f3030]",
       },
       size: {
-        xs: "h-7 px-2.5 text-[0.6875rem] leading-4",
-        sm: "h-8 px-3 text-xs leading-4",
+        xs: "h-9 px-2.5 text-sm leading-5",
+        sm: "h-9 px-3 text-sm leading-5",
         md: "h-10 px-4 text-sm leading-5",
         lg: "h-12 px-5 text-base leading-6",
         xl: "h-14 px-6 text-lg leading-7",

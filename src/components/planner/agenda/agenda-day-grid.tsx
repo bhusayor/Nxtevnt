@@ -47,16 +47,16 @@ export function AgendaDayGrid({ items, dates, day, eventDate, eventStartTime, ra
 
   return <div ref={scroll} role="region" aria-label={gridLabels[range]} tabIndex={0} className="max-h-[32rem] overflow-auto overscroll-y-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-primary">
     <div style={{ gridTemplateColumns: `3.5rem repeat(${dates.length}, minmax(0, 1fr))` }} className={cn("relative grid", range === "three" && "min-w-[27rem]", range === "week" && "min-w-[46rem]")}>
-      <div className={cn(heading, "left-0 z-30 flex items-center justify-center px-1 py-2 text-xs font-semibold text-text-secondary")}>Time</div>
-      {range === "event" ? <div className={cn(heading, "border-l px-3 py-2 text-xs font-semibold text-text-secondary")}>Activities</div> : dates.map(date => (
+      <div className={cn(heading, "left-0 z-30 flex items-center justify-center px-1 py-2 text-sm font-semibold text-text-secondary")}>Time</div>
+      {range === "event" ? <div className={cn(heading, "border-l px-3 py-2 text-sm font-semibold text-text-secondary")}>Activities</div> : dates.map(date => (
         <button type="button" key={date} ref={date === day ? activeHeading : undefined} aria-label={agendaDateLabel(date)} aria-pressed={date === day} onClick={() => onDay(date)}
           className={cn(heading, "flex min-h-14 flex-col items-center justify-center gap-0.5 border-l px-1.5 py-2 hover:bg-surface-selected focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-primary", date === day && "bg-[#e8f1e9] text-brand-primary")}>
-          <span className="text-xs font-semibold">{dateLabel.format(new Date(`${date}T12:00:00Z`))}</span>
-          {date === eventDate && <span className="rounded-full bg-brand-primary px-1.5 py-0.5 text-[0.5625rem] font-semibold text-white">Event day</span>}
+          <span className="text-sm font-semibold">{dateLabel.format(new Date(`${date}T12:00:00Z`))}</span>
+          {date === eventDate && <span className="rounded-full bg-brand-primary px-1.5 py-0.5 text-sm font-semibold text-white">Event day</span>}
         </button>
       ))}
       <div className="sticky left-0 z-10 bg-[#fafbf9]">
-        {hours.map(hour => <div key={hour} style={{ height: hourHeight }} className="border-t border-border-subtle px-1 pt-1.5 text-right text-[0.625rem] tabular-nums text-text-secondary sm:px-2">{clockLabel(hour * 60)}</div>)}
+        {hours.map(hour => <div key={hour} style={{ height: hourHeight }} className="border-t border-border-subtle px-1 pt-1.5 text-right text-sm tabular-nums text-text-secondary sm:px-2">{clockLabel(hour * 60)}</div>)}
       </div>
       {dates.map(date => <div key={date} className={cn("relative min-w-0 border-l border-border-subtle", date === day ? "bg-[#f6faf6]" : "bg-white")}>
         {hours.map(hour => <div key={hour} aria-hidden="true" style={{ height: hourHeight }} className="border-t border-border-subtle" />)}
@@ -66,8 +66,8 @@ export function AgendaDayGrid({ items, dates, day, eventDate, eventStartTime, ra
           return <button key={item.id} type="button" onClick={() => { onDay(date); onActivity(item); }} aria-label={details} title={details}
             style={{ top: top * pixelsPerMinute + 1, height: Math.max(1, (bottom - top) * pixelsPerMinute - 2), left: `calc(${lane / lanes * 100}% + 2px)`, width: `calc(${100 / lanes}% - 4px)` }}
             className={cn("absolute flex min-w-0 flex-col justify-center overflow-hidden rounded-md border px-1.5 text-left focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-brand-primary", activityTone[item.agenda.track])}>
-            <span className="w-full truncate text-[0.6875rem] font-semibold leading-3.5">{item.title}</span>
-            {bottom - top >= 30 && <span className="w-full truncate text-[0.625rem] leading-3.5">{continuing ? "Continues from previous day" : agendaTimeRange(item)}</span>}
+            <span className="w-full truncate text-sm font-semibold leading-3.5">{item.title}</span>
+            {bottom - top >= 30 && <span className="w-full truncate text-sm leading-3.5">{continuing ? "Continues from previous day" : agendaTimeRange(item)}</span>}
           </button>;
         })}
       </div>)}

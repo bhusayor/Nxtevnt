@@ -147,7 +147,7 @@ export function AuthMediaCarousel({ variant = "photo" }: { variant?: "photo" | "
           <p className="text-lg font-semibold leading-tight tracking-[-0.025em] drop-shadow-sm sm:text-2xl lg:text-[1.75rem]">
             {slides[activeIndex].title}
           </p>
-          <p className="mt-2 max-w-lg text-xs leading-5 text-white/85 sm:text-sm sm:leading-6">
+          <p className="mt-2 max-w-lg text-sm leading-5 text-white/85 sm:text-sm sm:leading-6">
             {slides[activeIndex].description}
           </p>
 

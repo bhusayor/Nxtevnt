@@ -148,7 +148,7 @@ export function CreateEventBudgetFit({ template, guests, target, originalItems, 
           <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#e4eee1] text-brand-primary"><Check className="size-4" aria-hidden="true" /></span>
           <div>
             <p className="text-sm font-semibold">Fitted to {money(startingTotal)}</p>
-            <p className="mt-1 text-xs leading-5 text-text-secondary">These prices will start your event budget. You can fine-tune them in Budget.</p>
+            <p className="mt-1 text-sm leading-5 text-text-secondary">These prices will start your event budget. You can fine-tune them in Budget.</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -176,7 +176,7 @@ export function CreateEventBudgetFit({ template, guests, target, originalItems, 
         <NimiMark />
         <div className="min-w-0 flex-1">
           <h4 className="break-words text-sm font-semibold">Fit {money(startingTotal)} into {money(target)}</h4>
-          <p className="mt-1 text-xs leading-5 text-text-secondary">Nimi, our assistant, can make a first pass.</p>
+          <p className="mt-1 text-sm leading-5 text-text-secondary">Nimi, our assistant, can make a first pass.</p>
         </div>
         <button type="button" aria-label="Close budget fit" onClick={() => { setOpen(false); setResult(undefined); setEdits({}); }} className="grid size-8 shrink-0 place-items-center rounded-lg text-text-secondary hover:bg-background-subtle"><X className="size-4" aria-hidden="true" /></button>
       </div>
@@ -190,10 +190,10 @@ export function CreateEventBudgetFit({ template, guests, target, originalItems, 
             <Button type="button" size="sm" disabled={listening || !valid} onClick={() => runFit(notes.trim())}>Fit it</Button>
           </div>
         </div>
-        {voiceError && <p className="text-xs text-error" role="status">{voiceError}</p>}
-        {!valid && <p className="text-xs text-error">Review edited rates and quantities before running the fit again.</p>}
+        {voiceError && <p className="text-sm text-error" role="status">{voiceError}</p>}
+        {!valid && <p className="text-sm text-error">Review edited rates and quantities before running the fit again.</p>}
       </> : <>
-        <div className="rounded-lg bg-[#f2f6ee] px-3 py-2.5 text-xs leading-5 text-text-primary" role="status">
+        <div className="rounded-lg bg-[#f2f6ee] px-3 py-2.5 text-sm leading-5 text-text-primary" role="status">
           {!usedNotes ? (Object.keys(edits).length ? "Trimming unlocked lines evenly." : "Trimming all lines evenly.")
             : !result.kept.length && !result.trimFirst.length ? "Nimi didn’t match those priorities to a budget item. Review the even trim or change the priorities."
               : [result.kept.length ? `Protecting ${result.kept.join(", ")}` : "", result.trimFirst.length ? `Trimming ${result.trimFirst.join(", ")} first` : ""].filter(Boolean).join(". ") + "."}
@@ -203,9 +203,9 @@ export function CreateEventBudgetFit({ template, guests, target, originalItems, 
             <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-3 py-3 [&::-webkit-details-marker]:hidden">
               <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
                 <BudgetGroupBadge name={group.name} />{group.name}
-                {group.kept && <span className="rounded-full bg-[#e6f0e4] px-2 py-0.5 text-[11px] text-brand-primary">Kept</span>}
+                {group.kept && <span className="rounded-full bg-[#e6f0e4] px-2 py-0.5 text-sm text-brand-primary">Kept</span>}
               </span>
-              <span className="flex flex-wrap items-center gap-2 text-xs tabular-nums"><del className="text-text-secondary">{money(group.before)}</del><strong>{money(group.after)}</strong><ChevronDown className="size-4 text-text-tertiary group-open:rotate-180" aria-hidden="true" /></span>
+              <span className="flex flex-wrap items-center gap-2 text-sm tabular-nums"><del className="text-text-secondary">{money(group.before)}</del><strong>{money(group.after)}</strong><ChevronDown className="size-4 text-text-tertiary group-open:rotate-180" aria-hidden="true" /></span>
             </summary>
             <ul className="divide-y divide-border-subtle border-t border-border-subtle bg-[#fbfcfa] px-3">
               {group.lines.map(({ row, previous, index }) => {
@@ -218,8 +218,8 @@ export function CreateEventBudgetFit({ template, guests, target, originalItems, 
                 }
                 return <li key={index} className="space-y-2.5 py-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div><p className="text-sm font-semibold">{row.name}</p><p className="mt-1 text-xs text-text-secondary">{pricingOptions.find(option => option.value === row.pricedAs)?.label} · <del>{money(previous.unitPrice)}</del> <span aria-hidden="true">→</span> <span className="sr-only">to</span> {money(row.unitPrice)}{row.pricedAs === "per-guest" ? ` × ${guests.toLocaleString("en-NG")} guests` : ""}</p></div>
-                    <strong className="text-xs tabular-nums">{money(row.amount)}</strong>
+                    <div><p className="text-sm font-semibold">{row.name}</p><p className="mt-1 text-sm text-text-secondary">{pricingOptions.find(option => option.value === row.pricedAs)?.label} · <del>{money(previous.unitPrice)}</del> <span aria-hidden="true">→</span> <span className="sr-only">to</span> {money(row.unitPrice)}{row.pricedAs === "per-guest" ? ` × ${guests.toLocaleString("en-NG")} guests` : ""}</p></div>
+                    <strong className="text-sm tabular-nums">{money(row.amount)}</strong>
                   </div>
                   <div className={cn("grid items-end gap-2", quantityEditable ? "sm:grid-cols-[minmax(0,1fr)_minmax(0,0.65fr)_auto]" : "sm:grid-cols-[minmax(0,1fr)_auto]")}>
                     <BudgetAmountInput label={rateLabels[row.pricedAs]} aria-label={`${rateLabels[row.pricedAs]} for ${row.name}`} value={displayRate} disabled={edit?.held} onChange={rate => changeEdit({ rate })} onKeyDown={preventSubmit} className="text-base sm:text-sm" />
@@ -230,7 +230,7 @@ export function CreateEventBudgetFit({ template, guests, target, originalItems, 
                       } else changeEdit({ held: true });
                     }}>{edit?.held ? "Held" : "Hold"}</Button>
                   </div>
-                  {edit && <p className="text-xs text-text-secondary">{edit.held ? "Held at this price on the next pass." : "Your edit will stay on the next pass."}</p>}
+                  {edit && <p className="text-sm text-text-secondary">{edit.held ? "Held at this price on the next pass." : "Your edit will stay on the next pass."}</p>}
                 </li>;
               })}
             </ul>
@@ -240,8 +240,8 @@ export function CreateEventBudgetFit({ template, guests, target, originalItems, 
           <span className="font-medium">Fitted estimate</span>
           <strong className={fittedTotal <= target ? "text-brand-primary" : "text-error"} aria-live="polite">{money(fittedTotal)}</strong>
         </div>
-        <p className="text-xs leading-5 text-text-secondary">A rough starting estimate. Confirm prices with vendors before booking.</p>
-        {(!valid || fittedTotal > target) && <p className="text-xs leading-5 text-error" role="status">{valid ? `${money(fittedTotal - target)} over target. Rebalance, change priorities or free up a held line.` : "Enter a valid price and a whole quantity above zero."}</p>}
+        <p className="text-sm leading-5 text-text-secondary">A rough starting estimate. Confirm prices with vendors before booking.</p>
+        {(!valid || fittedTotal > target) && <p className="text-sm leading-5 text-error" role="status">{valid ? `${money(fittedTotal - target)} over target. Rebalance, change priorities or free up a held line.` : "Enter a valid price and a whole quantity above zero."}</p>}
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" size="sm" variant="ghost" disabled={!valid} onClick={() => setResult(undefined)}>Change priorities</Button>
           {Object.keys(edits).length > 0 && <Button type="button" size="sm" variant="outline" disabled={!valid} onClick={() => runFit(usedNotes)}>Rebalance around edits</Button>}

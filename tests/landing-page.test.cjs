@@ -158,7 +158,7 @@ for (let index=0;index<3;index++) render(NimiPreview).filter(node=>node.type==="
 assert(render(NimiPreview).find(node=>node.type==="button"&&words(node).includes("Approve template")).props.disabled);
 render(NimiPreview).find(node=>node.type==="button"&&words(node)==="Reminders").props.onClick();
 nodes=render(NimiPreview);
-nodes.find(node=>node.type==="input"&&node.props.type==="time").props.onChange({target:{value:"10:30"}});
+nodes.find(node=>node.props?.type==="time").props.onChange({target:{value:"10:30"}});
 render(NimiPreview).find(node=>node.type==="button"&&words(node).includes("Confirm reminder")).props.onClick();
 assert(words(render(NimiPreview)).includes("Preview reminder set for 10:30"));
 slots=[];

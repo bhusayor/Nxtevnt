@@ -83,8 +83,8 @@ export function EarningsMonthChart({ code, year, months, month, onMonth, split }
 
   return <div className="grid grid-cols-[3.25rem_minmax(0,1fr)] sm:grid-cols-[3.75rem_minmax(0,1fr)]" role="group" aria-label={`${code} monthly earnings for ${year}`} aria-describedby={hintId}>
     <p id={hintId} className="sr-only">Use the left and right arrow keys to select a month.</p>
-    <div aria-hidden="true" className="relative h-[14.5rem] text-right text-[10px] tabular-nums text-text-secondary sm:h-[16.5rem] sm:text-xs">
-      <span className="absolute top-1.5 right-2 text-[10px] font-semibold sm:right-3 sm:text-[11px]">Total</span>
+    <div aria-hidden="true" className="relative h-[14.5rem] text-right text-sm tabular-nums text-text-secondary sm:h-[16.5rem] sm:text-sm">
+      <span className="absolute top-1.5 right-2 text-sm font-semibold sm:right-3 sm:text-sm">Total</span>
       <div className="absolute inset-x-0 top-7 bottom-9">
         {ticks.map(tick => <span key={tick} className="absolute right-2 -translate-y-1/2 whitespace-nowrap sm:right-3" style={{ top: y(tick) }}>{compactMoney(tick, code)}</span>)}
       </div>
@@ -130,8 +130,8 @@ export function EarningsMonthChart({ code, year, months, month, onMonth, split }
               {renderStack(negative, true)}
               {!positive.extent && !negative.extent && <span className="absolute inset-x-0 h-0.5 -translate-y-full rounded-t bg-border-subtle" style={{ top: y(0) }} />}
             </span>
-            <span aria-hidden="true" className={cn("absolute inset-x-0 top-1.5 text-center text-[10px] font-semibold tabular-nums sm:text-[11px]", total ? "text-text-primary" : "text-text-secondary")}>{compactMoney(total, code)}</span>
-            <span className={cn("absolute inset-x-0 bottom-2 text-center text-xs text-text-secondary", index === month && "font-semibold text-brand-primary")}>{shortMonths.format(Date.UTC(Number(year), index, 2))}</span>
+            <span aria-hidden="true" className={cn("absolute inset-x-0 top-1.5 text-center text-sm font-semibold tabular-nums sm:text-sm", total ? "text-text-primary" : "text-text-secondary")}>{compactMoney(total, code)}</span>
+            <span className={cn("absolute inset-x-0 bottom-2 text-center text-sm text-text-secondary", index === month && "font-semibold text-brand-primary")}>{shortMonths.format(Date.UTC(Number(year), index, 2))}</span>
           </button></Tooltip>;
         })}
       </div>

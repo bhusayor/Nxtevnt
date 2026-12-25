@@ -61,10 +61,10 @@ export function WorkspaceAccountMenu({ role, compact = false, onOpenChange, onNa
   }}>
     <button ref={trigger} type="button" aria-label={`Account menu for ${name}`} aria-expanded={open} aria-controls={open ? id : undefined} title={compact ? "Account menu" : undefined} onClick={() => changeOpen(!open)}
       className={cn("flex min-h-12 w-full items-center gap-2.5 rounded-xl text-left transition-colors hover:bg-background-subtle focus-visible:outline-2 focus-visible:outline-brand-primary", compact ? "justify-center" : "px-2", open && "bg-background-subtle")}>
-      <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#e3ebe5] text-[11px] font-bold text-brand-primary">{initials}</span>
+      <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#e3ebe5] text-sm font-bold text-brand-primary">{initials}</span>
       <span className={compact ? "sr-only" : "min-w-0 flex-1"}>
         <span className="block truncate text-sm font-semibold">{name}</span>
-        <span className="block truncate text-xs text-text-tertiary">Personal account</span>
+        <span className="block truncate text-sm text-text-tertiary">Personal account</span>
       </span>
       {!compact && <ChevronDown className={cn("size-4 shrink-0 text-text-tertiary transition-transform", open && "rotate-180")} aria-hidden="true" />}
     </button>

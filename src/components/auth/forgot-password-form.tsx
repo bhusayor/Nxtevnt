@@ -29,9 +29,9 @@ export function ForgotPasswordForm() {
     <AuthFormHeader title="Forgot your password?" description="Enter the email address linked to your account to continue." />
     <form onSubmit={submit} noValidate className="space-y-5">
       <Input id="forgot-email" label="Email address" type="email" inputMode="email" autoComplete="email" placeholder="johndoe@gmail.com" value={email} error={error} onChange={(event) => { setEmail(event.target.value); if (error) setError(""); }} />
-      <button type="button" onClick={() => { setEmail(""); setError(""); document.getElementById("forgot-email")?.focus(); }} className="text-xs font-semibold text-brand-primary hover:underline">Use another email</button>
+      <button type="button" onClick={() => { setEmail(""); setError(""); document.getElementById("forgot-email")?.focus(); }} className="text-sm font-semibold text-brand-primary hover:underline">Use another email</button>
       <Button type="submit" fullWidth className="h-11" disabled={!email.trim()} trailingIcon={<ArrowRight className="size-4" aria-hidden="true" />}>Continue</Button>
     </form>
-    <Link href="/login" className="inline-flex min-h-10 items-center gap-2 text-xs font-semibold text-brand-primary hover:underline"><ArrowLeft className="size-4" aria-hidden="true" />Back to sign in</Link>
+    <Link href="/login" className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary hover:underline"><ArrowLeft className="size-4" aria-hidden="true" />Back to sign in</Link>
   </div>;
 }

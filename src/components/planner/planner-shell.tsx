@@ -120,7 +120,7 @@ export function PlannerShell({ children, role = "planner" }: { children: ReactNo
                   <nav className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4" aria-label="Mobile workspace navigation">
                     {role !== "vendor" ? workspaceGroups.map((group) => (
                       <div key={group.label}>
-                        <p className="mb-2 px-3 text-[0.625rem] font-bold uppercase tracking-[0.12em] text-text-tertiary">{group.label}</p>
+                        <p className="mb-2 px-3 text-sm font-bold uppercase tracking-[0.12em] text-text-tertiary">{group.label}</p>
                         <div className="space-y-1">
                           {group.items.map((item) => {
                             const Icon = item.icon;
@@ -132,14 +132,14 @@ export function PlannerShell({ children, role = "planner" }: { children: ReactNo
                     )) : <Link href={home} onClick={() => setMobileMenuOpen(false)} className="flex min-h-11 items-center gap-3 rounded-lg bg-[#e7e9ee] px-3 text-sm font-semibold text-[#172b42]"><LayoutDashboard className="size-5" weight="bold" aria-hidden="true" />Overview</Link>}
                   </nav>
                   <div className="shrink-0 space-y-2 border-t border-border-subtle px-3 py-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
-                    {role === "planner" && <Link href="/planner/credits" onClick={() => setMobileMenuOpen(false)} aria-current={pathname === "/planner/credits" ? "page" : undefined} className="mb-3 flex min-h-12 items-center gap-3 rounded-xl border border-[#eedec6] bg-[#fdf8ef] px-3 text-sm font-semibold text-[var(--credit-gold)] transition-colors hover:bg-[#faf0df] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"><Wallet className="size-5 shrink-0" weight="regular" aria-hidden="true" /><span className="flex-1">Credits</span><span className="rounded-full bg-white px-2.5 py-1 text-xs tabular-nums">{creditLabel} available</span></Link>}
+                    {role === "planner" && <Link href="/planner/credits" onClick={() => setMobileMenuOpen(false)} aria-current={pathname === "/planner/credits" ? "page" : undefined} className="mb-3 flex min-h-12 items-center gap-3 rounded-xl border border-[#eedec6] bg-[#fdf8ef] px-3 text-sm font-semibold text-[var(--credit-gold)] transition-colors hover:bg-[#faf0df] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"><Wallet className="size-5 shrink-0" weight="regular" aria-hidden="true" /><span className="flex-1">Credits</span><span className="rounded-full bg-white px-2.5 py-1 text-sm tabular-nums">{creditLabel} available</span></Link>}
                     {role === "planner" && <BetaFeedback />}
                     <WorkspaceAccountMenu role={role} onNavigate={() => setMobileMenuOpen(false)} />
                   </div>
                 </Dialog.Content>
               </Dialog.Portal>
             </Dialog.Root>
-            <div className="hidden min-w-0 items-center gap-2 text-xs lg:flex">
+            <div className="hidden min-w-0 items-center gap-2 text-sm lg:flex">
               <span className="shrink-0 text-text-tertiary">{roleLabel} workspace</span>
               <span className="text-border-strong">/</span>
               <span className="truncate font-medium capitalize text-text-primary">{sectionLabel}</span>
@@ -147,7 +147,7 @@ export function PlannerShell({ children, role = "planner" }: { children: ReactNo
           </div>
 
           <div data-workspace-header-pill className="ml-auto flex shrink-0 items-center gap-1 rounded-full border border-white/80 bg-white/75 p-1 shadow-[0_2px_8px_rgba(31,42,35,.08),inset_0_1px_0_rgba(255,255,255,.9)] backdrop-blur-xl backdrop-saturate-150 sm:gap-2 sm:p-1.5">
-            <Link href="/planner/credits" aria-label={`View credits, ${creditLabel} available`} title={`${creditLabel} credits available`} className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-white/90 bg-white/85 px-2.5 text-xs font-semibold tabular-nums text-[var(--credit-gold)] shadow-sm transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--credit-gold)] max-[359px]:gap-1 max-[359px]:px-2 sm:h-10 sm:gap-2 sm:px-4 sm:text-sm">
+            <Link href="/planner/credits" aria-label={`View credits, ${creditLabel} available`} title={`${creditLabel} credits available`} className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-white/90 bg-white/85 px-2.5 text-sm font-semibold tabular-nums text-[var(--credit-gold)] shadow-sm transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--credit-gold)] max-[359px]:gap-1 max-[359px]:px-2 sm:h-10 sm:gap-2 sm:px-4 sm:text-sm">
               <Wallet aria-hidden="true" className="size-4 shrink-0 sm:size-[18px]" weight="regular" />
               <span>{creditLabel}</span>
             </Link>
@@ -157,7 +157,7 @@ export function PlannerShell({ children, role = "planner" }: { children: ReactNo
               <Bell aria-hidden="true" className="size-5" weight="regular" />
               <span className="absolute right-1 top-1 size-1.5 rounded-full bg-error ring-2 ring-white" />
             </Link>}
-            <Link href="/planner/profile" aria-label={`${ownerName}, view your profile`} className="flex size-9 shrink-0 items-center justify-center rounded-full border-2 border-white bg-[#8299a2] text-xs font-semibold text-[#10242c] shadow-sm transition-shadow hover:ring-2 hover:ring-border-default sm:size-10">
+            <Link href="/planner/profile" aria-label={`${ownerName}, view your profile`} className="flex size-9 shrink-0 items-center justify-center rounded-full border-2 border-white bg-[#8299a2] text-sm font-semibold text-[#10242c] shadow-sm transition-shadow hover:ring-2 hover:ring-border-default sm:size-10">
               {ownerInitials}
             </Link>
           </div>

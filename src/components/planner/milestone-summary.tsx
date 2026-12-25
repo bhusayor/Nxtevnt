@@ -17,10 +17,10 @@ export function MilestoneSummary({ groups, tasks, today, compact = false }: { gr
 
   return <section aria-label="Milestone counts" className="@container">
     <div className="grid gap-3 @sm:grid-cols-2 @2xl:grid-cols-4">
-      <OverviewMetricCard animate={false} compact readable label="Total milestones" value={summary.total} detail={shortDetail("Event stages")} icon={Milestone} tone="blue" className="sm:p-4 [&>div:last-child]:pt-3" />
-      <OverviewMetricCard animate={false} compact readable label="Open" value={summary.open} detail={shortDetail("Work remaining")} icon={CircleDashed} tone="amber" className="sm:p-4 [&>div:last-child]:pt-3" />
-      <OverviewMetricCard animate={false} compact readable label="Completed" value={summary.completed} detail={shortDetail("All done")} icon={CheckCircle2} tone="sage" className="sm:p-4 [&>div:last-child]:pt-3" />
-      <OverviewMetricCard animate={false} compact readable label="Overdue" value={summary.overdue} detail={shortDetail(summary.overdue ? "Past due" : "Nothing overdue")} icon={AlertCircle} tone="rose" detailClassName="border border-[#efc1ca] bg-[#fbe5e8] text-[#963e4e]" className="border-[#e7c6c3] bg-[#fff8f7] sm:p-4 [&>div:last-child]:pt-3 [&_strong]:text-error" />
+      <OverviewMetricCard preserveLayout animate={false} compact readable label="Total milestones" value={summary.total} detail={shortDetail("Event stages")} icon={Milestone} tone="blue" className="sm:p-4 [&>div:last-child]:pt-3" />
+      <OverviewMetricCard preserveLayout animate={false} compact readable label="Open" value={summary.open} detail={shortDetail("Work remaining")} icon={CircleDashed} tone="amber" className="sm:p-4 [&>div:last-child]:pt-3" />
+      <OverviewMetricCard preserveLayout animate={false} compact readable label="Completed" value={summary.completed} detail={shortDetail("All done")} icon={CheckCircle2} tone="sage" className="sm:p-4 [&>div:last-child]:pt-3" />
+      <OverviewMetricCard preserveLayout animate={false} compact readable label="Overdue" value={summary.overdue} detail={shortDetail(summary.overdue ? "Past due" : "Nothing overdue")} icon={AlertCircle} tone="rose" detailClassName="border border-[#efc1ca] bg-[#fbe5e8] text-[#963e4e]" className="border-[#e7c6c3] bg-[#fff8f7] sm:p-4 [&>div:last-child]:pt-3 [&_strong]:text-error" />
     </div>
   </section>;
 }

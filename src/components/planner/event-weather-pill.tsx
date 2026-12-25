@@ -23,10 +23,10 @@ export function EventWeatherPill({ date, city = "", timeZone, status, showStatus
     }).catch((problem) => { if (active && !controller.signal.aborted) setResult({ key, error: problem instanceof Error ? problem.message : "Forecast unavailable." }); });
     return () => { active = false; controller.abort(); };
   }, [eligible, key, city, date, timeZone, refresh]);
-  if (!eligible) return showStatusFallback ? <StatusBadge status={status} showDot={false} className="text-xs" /> : null;
+  if (!eligible) return showStatusFallback ? <StatusBadge status={status} showDot={false} className="text-sm" /> : null;
   const current = result.key === key ? result : undefined, weather = current?.data;
   const label = weather ? `${Math.round(weather.high)}° · ${weather.condition}` : !city.trim() ? "Add city for forecast" : current?.error ? "Forecast unavailable" : "Loading forecast…";
   const detail = weather ? `${weather.city} · ${weather.date}: ${Math.round(weather.low)}–${Math.round(weather.high)}°C, ${weather.condition}${weather.rainChance !== null ? `, ${weather.rainChance}% chance of rain` : ""}. Forecast, not a guarantee. Source: Open-Meteo.` : current?.error || (!city.trim() ? "Add the city in your event details to enable the event-day forecast." : "Fetching the forecast for the event date.");
   const Icon = weather?.condition === "Clear skies" ? Sun : Cloud;
-  return <span tabIndex={0} title={detail} aria-label={detail} className="relative z-20 inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/70 bg-white/95 px-2.5 py-1.5 text-xs font-semibold text-[#304f45] shadow-sm"><Icon className="size-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{label}</span></span>;
+  return <span tabIndex={0} title={detail} aria-label={detail} className="relative z-20 inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/70 bg-white/95 px-2.5 py-1.5 text-sm font-semibold text-[#304f45] shadow-sm"><Icon className="size-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{label}</span></span>;
 }

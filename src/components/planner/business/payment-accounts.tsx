@@ -80,7 +80,7 @@ export function PaymentAccounts() {
       {rows.map(account => {
         const isDefault = defaultPaymentAccount(profile.accounts, account.currency)?.id === account.id;
         return <li key={account.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(11rem,.65fr)_auto] sm:p-5">
-          <div className="flex min-w-0 items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-secondary text-brand-primary"><CreditCard className="size-5" aria-hidden="true" /></span><div className="min-w-0"><p className="break-words text-sm font-semibold">{account.bank} <span className="text-xs font-medium text-text-secondary">· {account.currency}</span></p><p className="mt-1 break-words text-xs text-text-secondary">{account.name} · {maskedAccountNumber(account.number)}</p></div></div>
+          <div className="flex min-w-0 items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-secondary text-brand-primary"><CreditCard className="size-5" aria-hidden="true" /></span><div className="min-w-0"><p className="break-words text-sm font-semibold">{account.bank} <span className="text-sm font-medium text-text-secondary">· {account.currency}</span></p><p className="mt-1 break-words text-sm text-text-secondary">{account.name} · {maskedAccountNumber(account.number)}</p></div></div>
           <div className="col-span-2 row-start-2 flex flex-wrap gap-1.5 sm:col-span-1 sm:row-start-1">
             <BusinessBadge tone={account.verification === "verified" ? "green" : "gold"}>{account.verification === "verified" ? "Verified" : "Pending verification"}</BusinessBadge>
             {isDefault && <BusinessBadge><Check className="mr-1 size-3" aria-hidden="true" />Default</BusinessBadge>}
@@ -102,7 +102,7 @@ export function PaymentAccounts() {
         <Input label="Bank" required maxLength={100} value={draft.bank} onChange={event => setDraft({ ...draft, bank: event.target.value })} />
         <Input label="Account name" required maxLength={150} value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} />
         <Input label={draft.currency === "NGN" ? "Account number" : "Account number / IBAN"} required autoComplete="off" inputMode={draft.currency === "NGN" ? "numeric" : "text"} value={draft.number} maxLength={draft.currency === "NGN" ? 10 : 34} onChange={event => setDraft({ ...draft, number: event.target.value.replace(draft.currency === "NGN" ? /\D/g : /[^A-Z0-9]/gi, "").toUpperCase() })} />
-        <p className="text-xs leading-5 text-text-secondary">{draft.id ? "Changing bank details requires verification again." : "New accounts are saved as pending verification."}</p>
+        <p className="text-sm leading-5 text-text-secondary">{draft.id ? "Changing bank details requires verification again." : "New accounts are saved as pending verification."}</p>
         {error && <p role="alert" className="text-sm text-error">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" onClick={() => { setDraft(null); setError(""); }}>Cancel</Button><Button type="submit">Save account</Button></div>
       </form>

@@ -42,11 +42,11 @@ export function QuoteBudgetItemPicker({ items, groups, value, onSelect }: {
         }
         if (!byGroup.size) return null;
         return <div key={section.title} className="space-y-2 p-2">
-          <p className="px-1 text-xs font-semibold text-text-secondary">{section.title}</p>
+          <p className="px-1 text-sm font-semibold text-text-secondary">{section.title}</p>
           {[...byGroup].map(([groupId, groupItems]) => {
             const name = names.get(groupId) ?? "Other budget items";
             return <div key={groupId} className="rounded-lg border border-border-subtle">
-              <h4 className="flex items-center gap-2 rounded-t-lg bg-background-subtle px-2.5 py-2 text-xs font-semibold">
+              <h4 className="flex items-center gap-2 rounded-t-lg bg-background-subtle px-2.5 py-2 text-sm font-semibold">
                 <BudgetGroupBadge name={name} className="size-6 rounded-md [&>svg]:size-3.5" />{name}
               </h4>
               {groupItems.toSorted((a, b) => a.name.localeCompare(b.name)).map(item => <label key={item.id} className="relative block cursor-pointer">
@@ -54,7 +54,7 @@ export function QuoteBudgetItemPicker({ items, groups, value, onSelect }: {
                 <span className={cn("flex min-h-12 items-center gap-2 border-t border-border-subtle px-3 py-2 peer-focus-visible:outline-2 peer-focus-visible:outline-inset peer-focus-visible:outline-brand-primary", value === item.id ? "bg-[#eef5ec]" : "hover:bg-background-subtle")}>
                   <span className="min-w-0 flex-1">
                     <span className="block break-words text-sm font-medium">{item.name}</span>
-                    <span className="mt-0.5 block text-xs text-text-secondary">{item.budgeted > 0 ? `Budget ${formatBudgetMoney(item.budgeted, item.currency)}` : "No budget set"}</span>
+                    <span className="mt-0.5 block text-sm text-text-secondary">{item.budgeted > 0 ? `Budget ${formatBudgetMoney(item.budgeted, item.currency)}` : "No budget set"}</span>
                   </span>
                   {value === item.id && <Check className="size-4 shrink-0 text-brand-primary" aria-hidden="true" />}
                 </span>
@@ -63,8 +63,8 @@ export function QuoteBudgetItemPicker({ items, groups, value, onSelect }: {
           })}
         </div>;
       })}
-      {!matches.length && <p className="px-3 py-5 text-center text-xs text-text-secondary">No matching budget items.</p>}
+      {!matches.length && <p className="px-3 py-5 text-center text-sm text-text-secondary">No matching budget items.</p>}
     </div>
-    {selected && !matches.includes(selected) && <p className="border-t border-border-subtle px-3 py-2 text-xs text-text-secondary">Selected item · {selected.name}</p>}
+    {selected && !matches.includes(selected) && <p className="border-t border-border-subtle px-3 py-2 text-sm text-text-secondary">Selected item · {selected.name}</p>}
   </fieldset>;
 }

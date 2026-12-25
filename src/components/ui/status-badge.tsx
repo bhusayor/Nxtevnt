@@ -83,7 +83,7 @@ type StatusBadgeProps = HTMLAttributes<HTMLSpanElement> & {
 
 export function StatusBadge({ status, showDot = true, children, className, ...props }: StatusBadgeProps) {
   return (
-    <span className={cn("inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] px-2 py-1 text-[0.6875rem] font-semibold leading-none", statusStyle[status], className)} {...props}>
+    <span className={cn("inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] px-2 py-1 text-sm font-semibold leading-none", statusStyle[status], className)} {...props}>
       {showDot ? <span aria-hidden="true" className="size-1.5 rounded-full bg-current opacity-75" /> : null}
       {children ?? statusLabel[status]}
     </span>

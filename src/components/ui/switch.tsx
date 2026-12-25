@@ -51,9 +51,9 @@ export function Switch({
         disabled={disabled}
         required={required}
         aria-describedby={descriptionId}
-        className="relative h-6 w-11 shrink-0 rounded-full bg-border-strong transition-colors duration-[var(--duration-normal)] data-[state=checked]:bg-brand-primary disabled:cursor-not-allowed disabled:opacity-45"
+        className="relative inline-flex h-9 w-14 shrink-0 items-center rounded-full bg-border-strong transition-colors duration-[var(--duration-normal)] data-[state=checked]:bg-brand-primary disabled:cursor-not-allowed disabled:opacity-45"
       >
-        <SwitchPrimitive.Thumb className="block size-5 translate-x-0.5 rounded-full bg-surface shadow-[var(--shadow-sm)] transition-transform duration-[var(--duration-normal)] data-[state=checked]:translate-x-[1.375rem]" />
+        <SwitchPrimitive.Thumb className="block size-7 translate-x-1 rounded-full bg-surface shadow-[var(--shadow-sm)] transition-transform duration-[var(--duration-normal)] data-[state=checked]:translate-x-6" />
       </SwitchPrimitive.Root>
     </div>
   );

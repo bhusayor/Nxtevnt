@@ -6,9 +6,9 @@
   .type-heading-4 { font-size: 1.125rem; font-weight: 650; line-height: 1.4; letter-spacing: -0.012em; }
   .type-body-large { font-size: 1.0625rem; font-weight: 400; line-height: 1.65; }
   .type-body { font-size: 0.9375rem; font-weight: 400; line-height: 1.6; }
-  .type-body-small { font-size: 0.8125rem; font-weight: 400; line-height: 1.55; }
+  .type-body-small { font-size: 14px; font-weight: 400; line-height: 1.55; }
   .type-label-large { font-size: 0.9375rem; font-weight: 600; line-height: 1.4; }
-  .type-label { font-size: 0.8125rem; font-weight: 600; line-height: 1.4; }
-  .type-label-small { font-size: 0.75rem; font-weight: 650; line-height: 1.35; letter-spacing: 0.01em; }
-  .type-caption { font-size: 0.6875rem; font-weight: 600; line-height: 1.4; letter-spacing: 0.06em; text-transform: uppercase; }
+  .type-label { font-size: 14px; font-weight: 600; line-height: 1.4; }
+  .type-label-small { font-size: 12px; font-weight: 650; line-height: 1.35; letter-spacing: 0.01em; }
+  .type-caption { font-size: 12px; font-weight: 600; line-height: 1.4; letter-spacing: 0.06em; text-transform: uppercase; }
 }

@@ -14,7 +14,7 @@ import type { PlannerEvent } from "@/lib/planner-events";
 import { cn } from "@/lib/utils/cn";
 
 export function LeadStatusToggle({ value, onChange, disabled }: { value: LeadStatus; onChange: (value: LeadStatus) => void; disabled?: boolean }) {
-  return <div role="group" aria-label="Lead status" className="grid grid-cols-3 gap-1 rounded-xl border border-border-subtle bg-[#f4f6f4] p-1">{leadStatuses.map(status => <button key={status.value} type="button" disabled={disabled} aria-pressed={value === status.value} onClick={() => onChange(status.value)} className={cn("min-h-9 rounded-lg px-2 text-xs font-semibold transition-colors disabled:opacity-50", value === status.value ? "bg-brand-primary text-white shadow-sm" : "text-text-secondary hover:bg-white")}>{status.label}</button>)}</div>;
+  return <div role="group" aria-label="Lead status" className="grid grid-cols-3 gap-1 rounded-xl border border-border-subtle bg-[#f4f6f4] p-1">{leadStatuses.map(status => <button key={status.value} type="button" disabled={disabled} aria-pressed={value === status.value} onClick={() => onChange(status.value)} className={cn("min-h-9 rounded-lg px-2 text-sm font-semibold transition-colors disabled:opacity-50", value === status.value ? "bg-brand-primary text-white shadow-sm" : "text-text-secondary hover:bg-white")}>{status.label}</button>)}</div>;
 }
 export function ProspectActionDialog({ event, action, onClose, onConverted, resumeConversion = false }: {
   event: PlannerEvent;

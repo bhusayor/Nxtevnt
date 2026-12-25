@@ -10,6 +10,8 @@ import { attachQuoteItem, type QuoteItemChoice } from "./quote-budget-item";
 import { vendorQuoteBudgetChange, type VendorQuoteDestination } from "./vendor-quote-budget";
 import { assembleEventQuotes, isArchivedQuote, quoteValue, replyQuoteId, type EventQuote, type QuoteEntry, type QuotePrice, type SavedQuote } from "./event-quotes";
 
+import { eventQuoteSamples, sampleQuotePrefix, visibleQuoteExamples, workingExampleItemId } from "./event-quote-samples";
+
 const key = "nxtevnt.planner.event-quotes.v1";
 const changed = "nxtevnt:event-quotes-changed";
 const empty: readonly SavedQuote[] = [];
@@ -225,4 +227,55 @@ function commitQuoteBooking(event: PlannerEvent, quote: EventQuote, quotes: Even
     undoQuote?.();
     undoBudget();
   };
+}
+
+/** Record only requests the planner confirms sending herself; never delivers a message. */
+export function recordBudgetQuoteRequests(event:PlannerEvent,item:BudgetItem,recipients:readonly {id:string;name:string;phone:string;message:string}[],replyBy:string,batchId:string) {
+ const live=getPlannerEventById(event.id);
+ if(!live||live.cancelledAt||live.stage==="prospect"||(live.currency||"NGN")!==item.currency)throw Error("This event changed. Reopen the request and try again.");
+ if(item.status==="cancelled")throw Error("This budget item is cancelled.");
+ if(item.vendorStatus==="booked")throw Error("This item is already booked. Create a separate item to request another quote.");
+ if(!recipients.length||recipients.length>30||new Set(recipients.map(row=>row.id)).size!==recipients.length||new Set(recipients.map(row=>row.name.trim().toLowerCase())).size!==recipients.length)throw Error("Choose up to 30 different vendors.");
+ if(!batchId||recipients.some(row=>!row.id||!row.name.trim()||row.name.length>100||!row.message.trim()||row.message.length>80000))throw Error("Check the vendor names and request message.");
+ if(replyBy&&(!/^\d{4}-\d{2}-\d{2}$/.test(replyBy)||!Number.isFinite(Date.parse(replyBy))||replyBy<budgetToday()))throw Error("Choose today or a future reply date.");
+ const stored=window.localStorage.getItem(key);
+ if(stored){let parsed:unknown;try{parsed=JSON.parse(stored);}catch{throw Error("Existing quotes could not be read. Nothing was changed.");}if(!Array.isArray(parsed)||parsed.length!==readQuotes().length)throw Error("Existing quotes could not be read. Nothing was changed.");}
+ const at=new Date().toISOString(), records=readQuotes();
+ const ids=recipients.map(row=>`manual-request:${batchId}:${row.id}`);
+ if(records.some(row=>ids.includes(row.id)))throw Error("These requests have already been recorded.");
+ const undoBudget=saveQuoteBudgetItem(live,item,{...item,vendorStatus:"sourcing"});
+ let undoQuotes:ReturnType<typeof saveQuoteRecords>;
+ try { undoQuotes=saveQuoteRecords(event.id,new Map(recipients.map((recipient,index)=>[ids[index],()=>({id:ids[index],eventId:event.id,itemId:item.id,vendor:recipient.name.trim(),phone:recipient.phone.trim(),email:"",replyBy,updatedAt:at,entries:[{id:crypto.randomUUID(),kind:"asked" as const,at,body:recipient.message,channel:"WhatsApp" as const}]} )]))); }
+ catch(error){undoBudget();throw error;}
+ return ()=>{undoBudget(true);undoQuotes(true);undoQuotes();undoBudget();};
+}
+
+/** Turn an example into working event quotes only when an action is confirmed. */
+export function applyQuoteExampleAction(event:PlannerEvent,expected:EventQuote,perform:(quote:EventQuote)=>()=>void) {
+ if(!expected.id.startsWith(sampleQuotePrefix))return perform(expected);
+ const {event:live}=quoteContext(event.id),data=eventQuoteSamples(event.id,budgetToday());
+ const source=data.quotes.find(quote=>quote.id===expected.id);
+ if(!source?.item||JSON.stringify(source.entries)!==JSON.stringify(expected.entries))throw Error("Reopen this example to review its latest details.");
+ const itemId=workingExampleItemId(event.id,source.item.id),groupId=`example-group:${event.id}:${source.item.groupId}`;
+ const existing=quoteContext(event.id).quotes.find(quote=>quote.id===`example-quote:${event.id}:${expected.id.slice(sampleQuotePrefix.length)}`);
+ if(existing)throw Error("This quote has changed. Reopen it to review the latest details.");
+ const context=getEventBudgetContext(live);
+ if(!visibleQuoteExamples(data,context.items,context.groups).items.some(item=>item.id===source.item!.id))throw Error("Use the existing budget item for this service instead of adding another example.");
+ const group=data.groups.find(group=>group.id===source.item!.groupId)!;
+ const related=data.quotes.filter(quote=>quote.item?.id===source.item!.id);
+ const quoteId=(id:string)=>`example-quote:${event.id}:${id.slice(sampleQuotePrefix.length)}`;
+ const currency=live.currency||"NGN",budgeted=currency===source.item.currency?source.item.budgeted:0;
+ const item:BudgetItem={...source.item,id:itemId,groupId,eventId:event.id,currency,budgeted,pricedAs:"flat-fee",quantity:1,unitPrice:budgeted,sourceVendorReplyId:source.item.sourceVendorReplyId?quoteId(source.item.sourceVendorReplyId):undefined};
+ const undoBudget=saveQuoteBudgetItem(live,undefined,item,[{...group,id:groupId,eventId:event.id,currency}]);
+ let undoQuotes:ReturnType<typeof saveQuoteRecords>|undefined,undoAction:(()=>void)|undefined;
+ try {
+  undoQuotes=saveQuoteRecords(event.id,new Map(related.map(quote=>[quoteId(quote.id),()=>({id:quoteId(quote.id),eventId:event.id,itemId,vendor:quote.vendor,phone:quote.phone,email:quote.email,status:quote.status,entries:quote.entries,updatedAt:quote.updatedAt})])));
+  const working=quoteContext(event.id).quotes.find(quote=>quote.id===quoteId(expected.id));
+  if(!working)throw Error("The quote could not be opened. Please try again.");
+  undoAction=perform(working);
+ }catch(error){undoQuotes?.();undoBudget();throw error;}
+ const ids=new Set(related.map(quote=>quoteId(quote.id)));
+ const snapshot=()=>JSON.stringify({item:getEventBudgetContext(live).items.find(item=>item.id===itemId),quotes:readQuotes().filter(quote=>quote.eventId===event.id&&ids.has(quote.id))});
+ const after=snapshot();
+ return ()=>{if(snapshot()!==after)throw Error("These quotes changed after this action. Reopen them before undoing.");undoAction?.();undoQuotes?.();undoBudget();};
 }

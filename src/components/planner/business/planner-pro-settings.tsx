@@ -81,7 +81,7 @@ export function PlannerProSettings() {
 
     <div className={cn(businessPanel, "grid overflow-hidden lg:grid-cols-[minmax(16rem,1fr)_minmax(0,2.2fr)]")}>
       <div className="flex flex-col gap-5 bg-linear-to-br from-[#3c6b59] to-[#173e33] p-5 text-white sm:p-6 lg:p-8">
-        <div className="flex items-center justify-between gap-3"><span className="inline-flex items-center gap-2 text-lg font-semibold"><Crown className="size-5 text-[#f5d780]" aria-hidden="true" /> Pro</span><span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium text-white/90">Annual pack</span></div>
+        <div className="flex items-center justify-between gap-3"><span className="inline-flex items-center gap-2 text-lg font-semibold"><Crown className="size-5 text-[#f5d780]" aria-hidden="true" /> Pro</span><span className="rounded-full bg-white/10 px-2.5 py-1 text-sm font-medium text-white/90">Annual pack</span></div>
         <div><p className="text-3xl font-semibold tracking-tight text-[#f9df91] sm:text-4xl">{money(plannerProOffer.price)}</p><p className="mt-1 text-sm text-white/80">For one year · Paid once</p></div>
         <div className="flex items-center gap-3 border-y border-white/20 py-4"><Wallet className="size-5 shrink-0 text-[#f5d780]" aria-hidden="true" /><div><p className="text-lg font-semibold">{creditCount}</p><p className="text-sm text-white/80">Added to your wallet on activation</p></div></div>
         <div className="mt-auto space-y-3">

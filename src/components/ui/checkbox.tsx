@@ -50,7 +50,7 @@ export function Checkbox({
         aria-describedby={descriptionId}
         aria-invalid={error ? true : undefined}
         className={cn(
-          "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-[var(--radius-xs)] border border-border-strong bg-surface text-text-inverse shadow-[var(--shadow-xs)] transition-colors duration-[var(--duration-fast)] hover:border-brand-primary data-[state=checked]:border-brand-primary data-[state=checked]:bg-brand-primary disabled:cursor-not-allowed disabled:opacity-45",
+          "flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-xs)] border border-border-strong bg-surface text-text-inverse shadow-[var(--shadow-xs)] transition-colors duration-[var(--duration-fast)] hover:border-brand-primary data-[state=checked]:border-brand-primary data-[state=checked]:bg-brand-primary disabled:cursor-not-allowed disabled:opacity-45",
           error && "border-error",
         )}
       >

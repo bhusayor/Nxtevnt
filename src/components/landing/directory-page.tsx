@@ -1,4 +1,6 @@
 "use client";
+import { Input } from "@/components/ui/input";
+
 
 import Image from "next/image";
 import Link from "next/link";
@@ -257,7 +259,7 @@ export function DirectoryPage({ startingType = "all", startingLevel }: { startin
           <DirectoryFilterMenu label="Available on" active={Boolean(eventDay)} align="end">
             <label className={styles.dateFilter}>
               Event date
-              <input className={styles.filterInput} type="date" value={filters.date} onChange={event => updateFilter("date", event.target.value)} />
+              <Input className={styles.filterInput} type="date" value={filters.date} onChange={event => updateFilter("date", event.target.value)} />
             </label>
             <p className={styles.dateNote}>Confirm availability with the provider.</p>
           </DirectoryFilterMenu>

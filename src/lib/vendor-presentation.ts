@@ -1,13 +1,13 @@
 import type { SavedVendor } from "./planner-business-workspace";
 import type { VendorWithEvents } from "./planner-vendors";
-export type VendorFilters = { categories: string[]; cities: string[]; current: boolean; preferred: boolean };
+export type VendorFilters = { categories: string[]; cities: string[]; current: boolean; preferred: boolean; rated?: boolean };
 export const emptyVendorFilters: VendorFilters = { categories: [], cities: [], current: false, preferred: false };
 export function filterVendorRows(rows: VendorWithEvents[], query: string, filters: VendorFilters) {
   const search = query.trim().toLowerCase();
   return rows.filter(vendor => `${vendor.name} ${vendor.categories.join(" ")} ${vendor.city}`.toLowerCase().includes(search)
     && (!filters.categories.length || filters.categories.some(category => vendor.categories.includes(category)))
     && (!filters.cities.length || filters.cities.includes(vendor.city))
-    && (!filters.current || vendor.eventIds.length > 0) && (!filters.preferred || vendor.preferred));
+    && (!filters.rated || Boolean(vendor.plannerRating || vendor.clientRating)) && (!filters.current || vendor.eventIds.length > 0) && (!filters.preferred || vendor.preferred));
 }
 export function vendorFilterGroups(categories: string[]) {
   const definitions = [

@@ -1,4 +1,5 @@
 "use client";
+import { OverviewMetricCard } from "../overview-metric-card";
 import type { ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { BedDouble, Globe2, Shirt, X } from "@/components/ui/icons";
@@ -40,7 +41,8 @@ export function ServiceDialog({ title, description, children, onClose, wide = fa
     </Dialog.Portal>
   </Dialog.Root>;
 }
-export function ServiceMetric({label,value,detail,kind}: {label:string;value:ReactNode;detail?:string;kind?:GuestServiceKind}) { const Icon=serviceIcons[kind||"aso-ebi"];return <div className="min-w-0 rounded-2xl border border-border-subtle bg-white p-5"><div className="flex items-center justify-between gap-3"><p className="text-xs font-medium text-text-secondary">{label}</p><span className={cn("flex size-8 items-center justify-center rounded-lg",serviceTones[kind||"aso-ebi"])}><Icon className="size-4"/></span></div><div className="mt-4 text-2xl font-semibold tabular-nums tracking-tight">{value}</div>{detail&&<p className="mt-2 text-xs leading-5 text-text-tertiary">{detail}</p>}</div>; }
-export function ServiceStatus({status}: {status:string}) { return <span className={cn("inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold",status==="Cancelled"?"bg-[#f2f3f3] text-text-tertiary":["Confirmed","Collected","Completed","Fine"].includes(status)?"bg-[#e8f5ec] text-[#34704c]":"bg-[#fff4df] text-[#96702f]")}>{serviceStatusLabel(status)}</span>; }
+export function ServiceMetric({kind,label,value,detail="View requests",onClick,pressed}: {kind:GuestServiceKind;label:string;value:ReactNode;detail?:string;onClick?:()=>void;pressed?:boolean}) { return <OverviewMetricCard label={label} value={value} icon={serviceIcons[kind]} tone={kind==="accommodation"?"blue":kind==="visa-travel"?"lilac":"amber"} detail={detail} onClick={onClick} pressed={pressed} />; }
+
+export function ServiceStatus({status}: {status:string}) { return <span className={cn("inline-flex rounded-full px-2.5 py-1 text-sm font-semibold",status==="Cancelled"?"bg-[#f2f3f3] text-text-tertiary":["Confirmed","Collected","Completed","Fine"].includes(status)?"bg-[#e8f5ec] text-[#34704c]":"bg-[#fff4df] text-[#96702f]")}>{serviceStatusLabel(status)}</span>; }
 export function ServiceMoney({amounts}: {amounts:Record<string,number>}) { const entries=Object.entries(amounts);return entries.length?<span className="inline-flex flex-wrap gap-x-3 gap-y-1">{entries.map(([currency,amount])=><span key={currency}>{formatBudgetMoney(amount,currency)}</span>)}</span>:<span>—</span>; }
 export const serviceField="min-h-10 w-full rounded-xl border border-border-default bg-white px-3 text-sm text-text-primary outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/10";

@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils/cn";
 
 const badgeVariants = cva(
-  "inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-full)] px-2.5 py-1 text-xs font-semibold leading-none",
+  "inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-full)] px-2.5 py-1 text-sm font-semibold leading-none",
   {
     variants: {
       tone: {

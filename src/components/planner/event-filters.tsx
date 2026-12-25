@@ -19,7 +19,7 @@ export function EventFiltersControl({ events, value, onChange }: { events: reado
     catch { /* Ignore transient empty values from the select control. */ }
   };
   return <Dialog.Root open={open} onOpenChange={next => { if (next) setDraft(value); setOpen(next); }}>
-    <Dialog.Trigger asChild><Button type="button" variant="outline" className="min-h-11 gap-2" leadingIcon={<Filter className="size-4" aria-hidden="true" />}><span className="inline-flex items-center gap-2">Filters{count > 0 && <span className="flex size-5 items-center justify-center rounded-full bg-brand-primary text-[0.625rem] text-white">{count}</span>}</span></Button></Dialog.Trigger>
+    <Dialog.Trigger asChild><Button type="button" variant="outline" className="min-h-11 gap-2" leadingIcon={<Filter className="size-4" aria-hidden="true" />}><span className="inline-flex items-center gap-2">Filters{count > 0 && <span className="flex size-5 items-center justify-center rounded-full bg-brand-primary text-sm text-white">{count}</span>}</span></Button></Dialog.Trigger>
     <Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-50 bg-[#10231a]/45 backdrop-blur-[2px]" /><Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-6 shadow-[var(--shadow-lg)] focus:outline-none">
       <Dialog.Title className="text-lg font-semibold">Filter events</Dialog.Title><Dialog.Description className="mt-1 text-sm text-text-secondary">Narrow the events in your selected tab.</Dialog.Description>
       <div className="mt-6 space-y-5">

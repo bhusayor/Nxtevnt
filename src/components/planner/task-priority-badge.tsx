@@ -11,5 +11,5 @@ export const taskPriorityTones: Record<TaskPriority, string> = {
 
 export function TaskPriorityBadge({ priority = "medium", showSuffix = false }: { priority?: TaskPriority; showSuffix?: boolean }) {
   const label = priority[0].toUpperCase() + priority.slice(1);
-  return <span className={cn("inline-flex w-fit items-center rounded-full border px-2.5 py-1 text-[0.625rem] font-semibold leading-4", taskPriorityTones[priority])}>{label}{showSuffix ? " priority" : ""}</span>;
+  return <span className={cn("inline-flex w-fit items-center rounded-full border px-2.5 py-1 text-sm font-semibold leading-4", taskPriorityTones[priority])}>{label}{showSuffix ? " priority" : ""}</span>;
 }

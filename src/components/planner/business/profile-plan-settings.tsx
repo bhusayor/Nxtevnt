@@ -52,7 +52,7 @@ export function PlannerRegionalSettings() {
           <Select label="Default currency" value={selectedCurrency} onValueChange={value => { setCurrency(value as ProfileCurrency); setStatus(""); }} options={currencies.map(entry => ({ label: entry.label, value: entry.code }))} />
           <EventTimeZonePicker id="settings-time-zone" value={selectedZone} onChange={value => { setTimeZone(value); setStatus(""); }} />
         </div>
-        <p className="text-xs leading-5 text-text-secondary">Changes apply to new work. Existing events and invoices keep their settings.</p>
+        <p className="text-sm leading-5 text-text-secondary">Changes apply to new work. Existing events and invoices keep their settings.</p>
         <div className="flex flex-wrap items-center gap-3"><Button type="submit" size="sm">Save settings</Button>{status && <p role="status" className="text-sm text-brand-primary">{status}</p>}</div>
         {error && <p role="alert" className="text-sm text-error">{error}</p>}
       </form>
@@ -61,8 +61,8 @@ export function PlannerRegionalSettings() {
       <MapPin className="size-6 text-brand-primary" aria-hidden="true" />
       <h2 id="settings-coverage" className="mt-3 text-lg font-semibold">Location & availability</h2>
       <dl className="mt-4 space-y-4 text-sm">
-        <div><dt className="text-xs text-text-secondary">Primary city</dt><dd className="mt-1 break-words font-semibold">{profile.location || "Add a primary city"}</dd></div>
-        <div><dt className="text-xs text-text-secondary">Travel and service areas</dt><dd className="mt-1 break-words">{profileCoverage(profile) || "Add the cities you serve"}</dd></div>
+        <div><dt className="text-sm text-text-secondary">Primary city</dt><dd className="mt-1 break-words font-semibold">{profile.location || "Add a primary city"}</dd></div>
+        <div><dt className="text-sm text-text-secondary">Travel and service areas</dt><dd className="mt-1 break-words">{profileCoverage(profile) || "Add the cities you serve"}</dd></div>
       </dl>
       <div className="mt-5 flex flex-col items-start gap-3 text-sm font-semibold text-brand-primary">
         <Link href="/planner/profile?tab=business-info#profile-location" className="inline-flex items-center gap-2 hover:underline">Edit location & coverage <ArrowRight className="size-4 shrink-0" aria-hidden="true" /></Link>

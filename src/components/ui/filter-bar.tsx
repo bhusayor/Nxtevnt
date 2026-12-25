@@ -21,11 +21,11 @@ export function FilterBar({ children, mobileFilters, activeCount = 0, className 
 }
 
 export function FilterChip({ children, onRemove }: { children: ReactNode; onRemove?: () => void }) {
-  return <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] bg-surface-selected py-1 pr-1.5 pl-2 text-xs font-medium text-brand-primary">{children}{onRemove ? <button type="button" onClick={onRemove} aria-label={`Remove ${String(children)} filter`} className="flex size-4 items-center justify-center rounded-[var(--radius-xs)] hover:bg-brand-primary/10"><X aria-hidden="true" className="size-3" /></button> : null}</span>;
+  return <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] bg-surface-selected py-1 pr-1.5 pl-2 text-sm font-medium text-brand-primary">{children}{onRemove ? <button type="button" onClick={onRemove} aria-label={`Remove ${String(children)} filter`} className="flex size-4 items-center justify-center rounded-[var(--radius-xs)] hover:bg-brand-primary/10"><X aria-hidden="true" className="size-3" /></button> : null}</span>;
 }
 
 export function ActiveFilters({ children, count, onClear }: { children: ReactNode; count: number; onClear?: () => void }) {
-  return <div className="flex flex-wrap items-center gap-2"><span className="text-xs font-medium text-text-tertiary">Active</span>{children}<Button variant="ghost" size="sm" onClick={onClear} className="h-7 px-2 text-xs">Clear all ({count})</Button></div>;
+  return <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-medium text-text-tertiary">Active</span>{children}<Button variant="ghost" size="sm" onClick={onClear} className="h-7 px-2 text-sm">Clear all ({count})</Button></div>;
 }
 
 export function FilterMenuButton({ children, active = false, icon }: { children: ReactNode; active?: boolean; icon?: ReactNode }) {
@@ -56,11 +56,11 @@ export function FilterDropdown({ label, value, options, onValueChange, active = 
 
   return (
     <div ref={rootRef} className="relative shrink-0">
-      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((current) => !current)} className={cn("inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-md)] border border-border-default bg-surface px-3 text-[0.6875rem] font-medium text-text-secondary transition-colors hover:border-border-strong hover:bg-surface-subtle hover:text-text-primary focus-visible:outline-none", active && "border-brand-primary/30 bg-surface-selected text-brand-primary", open && "border-brand-primary ring-[3px] ring-brand-primary/10")}>
+      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((current) => !current)} className={cn("inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-md)] border border-border-default bg-surface px-3 text-sm font-medium text-text-secondary transition-colors hover:border-border-strong hover:bg-surface-subtle hover:text-text-primary focus-visible:outline-none", active && "border-brand-primary/30 bg-surface-selected text-brand-primary", open && "border-brand-primary ring-[3px] ring-brand-primary/10")}>
         {icon}<span>{label}</span><ChevronDown aria-hidden="true" className={cn("size-3.5 text-text-tertiary transition-transform", open && "rotate-180")} />
       </button>
       {open ? <div role="menu" aria-label={`${label} filter`} className={cn("absolute top-full z-30 mt-1 min-w-44 overflow-hidden rounded-[var(--radius-md)] border border-border-default bg-surface p-1 shadow-[var(--shadow-md)]", align === "end" ? "right-0" : "left-0")}>
-        {options.map((option) => <button key={option.value} type="button" role="menuitemradio" aria-checked={option.value === value} onClick={() => { onValueChange(option.value); setOpen(false); }} className={cn("flex h-8 w-full items-center justify-between gap-4 rounded-[var(--radius-sm)] px-2.5 text-left text-xs text-text-secondary transition-colors hover:bg-background-subtle hover:text-text-primary", option.value === value && "bg-surface-selected font-medium text-brand-primary")}><span className="whitespace-nowrap">{option.label}</span>{option.value === value ? <Check aria-hidden="true" className="size-3.5" /> : null}</button>)}
+        {options.map((option) => <button key={option.value} type="button" role="menuitemradio" aria-checked={option.value === value} onClick={() => { onValueChange(option.value); setOpen(false); }} className={cn("flex h-8 w-full items-center justify-between gap-4 rounded-[var(--radius-sm)] px-2.5 text-left text-sm text-text-secondary transition-colors hover:bg-background-subtle hover:text-text-primary", option.value === value && "bg-surface-selected font-medium text-brand-primary")}><span className="whitespace-nowrap">{option.label}</span>{option.value === value ? <Check aria-hidden="true" className="size-3.5" /> : null}</button>)}
       </div> : null}
     </div>
   );

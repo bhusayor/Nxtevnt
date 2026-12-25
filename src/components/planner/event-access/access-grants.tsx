@@ -9,7 +9,7 @@ export function AccessGrants({ event, actor, value, onChange }: {
 }) {
   return <div className="space-y-4">
     {[{ name: "Guest areas", areas: guestAreas }, { name: "Planning areas", areas: planningAreas }].map(group => <fieldset key={group.name}>
-      <legend className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-secondary">{group.name}</legend>
+      <legend className="mb-2 text-sm font-semibold uppercase tracking-wide text-text-secondary">{group.name}</legend>
       <div className="divide-y divide-border-subtle overflow-hidden rounded-xl border border-border-subtle bg-white">
         {group.areas.filter(([area]) => eventAreaAvailable(event, area)).map(([area, label]) => {
           const ceiling = getAreaAccess(event, actor, area);
@@ -21,7 +21,7 @@ export function AccessGrants({ event, actor, value, onChange }: {
         })}
       </div>
     </fieldset>)}
-    <p className="text-xs leading-5 text-text-secondary">A concierge with no Guests access sees only the people who contact them through their assigned room or travel area.</p>
+    <p className="text-sm leading-5 text-text-secondary">A concierge with no Guests access sees only the people who contact them through their assigned room or travel area.</p>
   </div>;
 }
 
@@ -31,7 +31,7 @@ export function QuickAccessPicks({ event, actor, onPick }: { event: PlannerEvent
     { label: "Guest management", areas: ["guests"] },
     { label: "Aso ebi", areas: ["aso-ebi"] },
   ];
-  return <div className="space-y-2"><p className="text-xs font-medium text-text-secondary">Quick picks</p><div className="flex flex-wrap gap-2">
-    {presets.filter(preset => preset.areas.some(area => getAreaAccess(event, actor, area) !== "none")).map(preset => <button type="button" key={preset.label} className="rounded-full border border-[#d9e5db] bg-[#f2f7f3] px-3 py-1.5 text-xs font-semibold text-brand-primary hover:bg-[#e6f0e8]" onClick={() => onPick(Object.fromEntries(preset.areas.map(area => [area, getAreaAccess(event, actor, area)])))}>{preset.label}</button>)}
+  return <div className="space-y-2"><p className="text-sm font-medium text-text-secondary">Quick picks</p><div className="flex flex-wrap gap-2">
+    {presets.filter(preset => preset.areas.some(area => getAreaAccess(event, actor, area) !== "none")).map(preset => <button type="button" key={preset.label} className="rounded-full border border-[#d9e5db] bg-[#f2f7f3] px-3 py-1.5 text-sm font-semibold text-brand-primary hover:bg-[#e6f0e8]" onClick={() => onPick(Object.fromEntries(preset.areas.map(area => [area, getAreaAccess(event, actor, area)])))}>{preset.label}</button>)}
   </div></div>;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { emptyVerificationCheckpoint, sanitizeVerificationCheckpoint, type VerificationCheckpoint, type VerificationDraft } from "./verification-model";
+import { emptyVerificationCheckpoint, hasContactProof, hasInstagramProof, pendingVerificationChecks, sanitizeVerificationCheckpoint, type VerificationCheckpoint, type VerificationDraft } from "./verification-model";
 
 export const verificationStorageKey = "nxtevnt.planner.verification-preview.v1";
 const change = "nxtevnt-verification-change";
@@ -14,6 +14,17 @@ export function readVerificationCheckpoint() {
 }
 export function useVerificationCheckpoint() { return useSyncExternalStore(subscribe, readVerificationCheckpoint, () => emptyVerificationCheckpoint); }
 export function readVerificationMemoryDraft() { return memoryDraft ? { ...memoryDraft, accurate: false } : undefined; }
+export function useVerificationProgress(verified = false) {
+  useVerificationCheckpoint();
+  const draft = readVerificationMemoryDraft();
+  const identityChecks = ["identityDocument", "identityProof", "registrationDocument", "authorityDocument"];
+  return [
+    { label: "Phone", done: verified || Boolean(draft && hasContactProof("phone", draft.phone, draft.phoneProof)) },
+    { label: "Business email", done: verified || Boolean(draft && hasContactProof("email", draft.email, draft.emailProof)) },
+    { label: "Instagram", done: verified || Boolean(draft && hasInstagramProof(draft.instagram, draft.instagramProof)) },
+    { label: "Business identity", done: verified || Boolean(draft?.kind && draft.brand.trim() && !pendingVerificationChecks(draft).some(check => identityChecks.includes(check.key))) },
+  ];
+}
 export function saveVerificationCheckpoint(checkpoint: VerificationCheckpoint, draft?: VerificationDraft, expected?: VerificationCheckpoint) {
   if (expected && JSON.stringify(readVerificationCheckpoint()) !== JSON.stringify(expected)) throw new Error("Your progress changed in another tab. Reload before continuing.");
   const safe = sanitizeVerificationCheckpoint(checkpoint);

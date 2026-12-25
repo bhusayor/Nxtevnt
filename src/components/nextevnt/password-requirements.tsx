@@ -18,7 +18,7 @@ export function PasswordRequirements({ password, className }: PasswordRequiremen
           const Icon = satisfied ? Check : X;
 
           return (
-            <li key={requirement.id} className={cn("flex items-center gap-2 text-xs", satisfied ? "text-success" : "text-text-tertiary")}>
+            <li key={requirement.id} className={cn("flex items-center gap-2 text-sm", satisfied ? "text-success" : "text-text-tertiary")}>
               <span className={cn("flex size-4 items-center justify-center rounded-full", satisfied ? "bg-success-soft text-success" : "bg-error-soft text-error")} aria-hidden="true">
                 <Icon className="size-2.5" weight="bold" />
               </span>

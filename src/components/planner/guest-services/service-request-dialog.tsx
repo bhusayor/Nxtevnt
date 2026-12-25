@@ -72,7 +72,7 @@ export function ServiceRequestDialog({ event, option: initial, options = [initia
         <Input label="Email" optional type="email" value={value.email} onChange={e => setValue({ ...value, email: e.target.value })} />
         <Input label="Phone / WhatsApp" optional type="tel" value={value.phone} onChange={e => setValue({ ...value, phone: e.target.value })} />
       </div>
-      <p className="text-xs text-text-secondary">Add an email address or phone number.</p>
+      <p className="text-sm text-text-secondary">Add an email address or phone number.</p>
       {option.kind !== "aso-ebi" && <div className="grid items-start gap-4 sm:grid-cols-2">
         <Input label={hotel ? "Check-in date" : "Arrival date"} type="date" required={roomBlock} min={option.stayStart} max={option.stayEnd} value={value.arrival} onChange={e => setValue({ ...value, arrival: e.target.value })} />
         {hotel && <Input label="Check-out date" type="date" required={roomBlock} min={value.arrival || option.stayStart} max={option.stayEnd} value={value.departure} onChange={e => setValue({ ...value, departure: e.target.value })} helperText={Number.isFinite(nights) && nights > 0 ? `${nights} ${nights === 1 ? "night" : "nights"}` : undefined} />}
@@ -85,19 +85,19 @@ export function ServiceRequestDialog({ event, option: initial, options = [initia
       {!guest && <div className="grid items-start gap-4 sm:grid-cols-2">
         <Select label="Starting status" value={value.status ?? serviceStatuses[option.kind][0]} onValueChange={status => setValue({ ...value, status })} options={serviceStatuses[option.kind].map(value => ({ value, label: serviceStatusLabel(value) }))} />
         {option.kind !== "visa-travel" && <label className="grid gap-2 text-sm font-medium">Proof of payment <span className="sr-only">Optional</span>
-          <input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" className="min-w-0 rounded-lg border border-border-default p-2 text-xs" disabled={busy} onChange={e => {
+          <input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" className="min-w-0 rounded-lg border border-border-default p-2 text-sm" disabled={busy} onChange={e => {
             const selected = e.target.files?.[0];
             const problem = selected ? validateBudgetReceipt(selected) : "";
             setError(problem);
             setFile(problem ? undefined : selected);
             if (problem) e.target.value = "";
           }} />
-          <span className="text-xs font-normal text-text-secondary">Optional receipt or transfer screenshot.</span>
+          <span className="text-sm font-normal text-text-secondary">Optional receipt or transfer screenshot.</span>
         </label>}
       </div>}
       <Textarea label={option.kind === "visa-travel" ? "What help do they need?" : "Guest’s message"} optional maxLength={1000} rows={3} value={value.note} onChange={e => setValue({ ...value, note: e.target.value })} />
-      {option.kind === "visa-travel" && <p className="rounded-xl border border-[#e0dced] bg-[#f7f5fc] p-3 text-xs leading-5 text-[#76678b]">Share only the travel help needed and contact details. Leave out passports and identity documents.</p>}
-      {hotel && <p className="rounded-xl bg-[#f5f8f5] p-4 text-xs leading-5 text-text-secondary">{room ? `${formatBudgetMoney(room.rate, option.currency)} per room, per night. ` : ""}Guests pay the hotel directly.</p>}
+      {option.kind === "visa-travel" && <p className="rounded-xl border border-[#e0dced] bg-[#f7f5fc] p-3 text-sm leading-5 text-[#76678b]">Share only the travel help needed and contact details. Leave out passports and identity documents.</p>}
+      {hotel && <p className="rounded-xl bg-[#f5f8f5] p-4 text-sm leading-5 text-text-secondary">{room ? `${formatBudgetMoney(room.rate, option.currency)} per room, per night. ` : ""}Guests pay the hotel directly.</p>}
       {error && <p role="alert" className="rounded-lg bg-error-soft px-3 py-2 text-sm text-error">{error}</p>}
       <div className="flex justify-end gap-2 border-t border-border-subtle pt-4"><Button type="button" variant="outline" disabled={busy} onClick={onClose}>Cancel</Button><Button type="submit" loading={busy}>{guest ? "Send request" : "Save request"}</Button></div>
     </form>

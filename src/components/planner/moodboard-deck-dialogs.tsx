@@ -62,31 +62,31 @@ export function PresentationSetup({ event, initialBoard, onCreate, onClose }: { 
         <Input label="Presentation name" value={title} onChange={e => setTitle(e.target.value)} maxLength={100} required placeholder="e.g. Reception design" />
         <div className="space-y-2">
           <Input label="Prepared for" value={recipient} onChange={e => setRecipient(e.target.value)} maxLength={90} placeholder="Enter a name or role" />
-          <div className="flex flex-wrap gap-2">{recipients.map(preset => <button key={preset.label} type="button" aria-pressed={recipient === preset.value} onClick={() => setRecipient(preset.value)} className="rounded-full border border-border-subtle px-3 py-1.5 text-xs text-text-secondary aria-pressed:border-brand-primary/40 aria-pressed:bg-[#eef4ee] aria-pressed:text-brand-primary">{preset.label}</button>)}</div>
+          <div className="flex flex-wrap gap-2">{recipients.map(preset => <button key={preset.label} type="button" aria-pressed={recipient === preset.value} onClick={() => setRecipient(preset.value)} className="rounded-full border border-border-subtle px-3 py-1.5 text-sm text-text-secondary aria-pressed:border-brand-primary/40 aria-pressed:bg-[#eef4ee] aria-pressed:text-brand-primary">{preset.label}</button>)}</div>
         </div>
         <fieldset>
           <legend className="mb-2 text-sm font-semibold">Which boards?</legend>
           {boards.length ? <div className="grid max-h-44 gap-2 overflow-y-auto sm:grid-cols-2">{boards.map(board => {
             const photos = presentationImages(event, [board.id]).length;
-            return <label key={board.id} className={choice}><input type="checkbox" className={checkbox} checked={boardIds.includes(board.id)} onChange={() => setBoards(list => list.includes(board.id) ? list.filter(id => id !== board.id) : [...list, board.id])} /><span><strong className="block break-words font-medium">{board.title}</strong><span className="text-xs text-text-secondary">{photos} {photos === 1 ? "image" : "images"}</span></span></label>;
+            return <label key={board.id} className={choice}><input type="checkbox" className={checkbox} checked={boardIds.includes(board.id)} onChange={() => setBoards(list => list.includes(board.id) ? list.filter(id => id !== board.id) : [...list, board.id])} /><span><strong className="block break-words font-medium">{board.title}</strong><span className="text-sm text-text-secondary">{photos} {photos === 1 ? "image" : "images"}</span></span></label>;
           })}</div> : <p className="text-sm text-text-secondary">Start blank and add a board from the editor once you have one.</p>}
         </fieldset>
         <fieldset>
           <legend className="mb-2 text-sm font-semibold">How to begin</legend>
           <div className="grid grid-cols-2 gap-2">
-            <label className={choice}><input type="radio" name="begin" className={checkbox} checked={auto} onChange={() => setAuto(true)} /><span><Star className="mb-1 size-4 text-brand-primary" /><strong className="block font-medium">Build it for me</strong><span className="mt-1 block text-xs leading-5 text-text-secondary">Group images by section and use their titles as captions.</span></span></label>
-            <label className={choice}><input type="radio" name="begin" className={checkbox} checked={!auto} onChange={() => setAuto(false)} /><span><LayoutGrid className="mb-1 size-4 text-brand-primary" /><strong className="block font-medium">Start blank</strong><span className="mt-1 block text-xs leading-5 text-text-secondary">Start with a cover and one empty page.</span></span></label>
+            <label className={choice}><input type="radio" name="begin" className={checkbox} checked={auto} onChange={() => setAuto(true)} /><span><Star className="mb-1 size-4 text-brand-primary" /><strong className="block font-medium">Build it for me</strong><span className="mt-1 block text-sm leading-5 text-text-secondary">Group images by section and use their titles as captions.</span></span></label>
+            <label className={choice}><input type="radio" name="begin" className={checkbox} checked={!auto} onChange={() => setAuto(false)} /><span><LayoutGrid className="mb-1 size-4 text-brand-primary" /><strong className="block font-medium">Start blank</strong><span className="mt-1 block text-sm leading-5 text-text-secondary">Start with a cover and one empty page.</span></span></label>
           </div>
         </fieldset>
         {auto && <fieldset>
           <legend className="mb-2 text-sm font-semibold">Which images?</legend>
-          <div className="flex flex-wrap gap-2">{imageSelections.map(({ label, value }) => <label key={value} className={cn(choice, "items-center gap-2 px-2.5 py-2 text-xs")}><input type="radio" name="images" className="size-3.5 accent-brand-primary" checked={selection === value} onChange={() => setSelection(value)} />{label}</label>)}</div>
-          <p className="mt-2 text-xs text-text-secondary">Archived images and images marked Not this are left out.</p>
+          <div className="flex flex-wrap gap-2">{imageSelections.map(({ label, value }) => <label key={value} className={cn(choice, "items-center gap-2 px-2.5 py-2 text-sm")}><input type="radio" name="images" className="size-3.5 accent-brand-primary" checked={selection === value} onChange={() => setSelection(value)} />{label}</label>)}</div>
+          <p className="mt-2 text-sm text-text-secondary">Archived images and images marked Not this are left out.</p>
         </fieldset>}
         {error && <p role="alert" className="rounded-lg bg-error-soft px-3 py-2 text-sm text-error">{error}</p>}
       </div>
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle bg-[#fafbf9] px-5 py-3 sm:px-6">
-        <span role="status" className="text-xs text-text-secondary">{auto ? count ? `${count} ${count === 1 ? "image" : "images"} selected` : "Choose a board with matching images." : "Cover + one blank page"}</span>
+        <span role="status" className="text-sm text-text-secondary">{auto ? count ? `${count} ${count === 1 ? "image" : "images"} selected` : "Choose a board with matching images." : "Cover + one blank page"}</span>
         <div className="ml-auto flex gap-2"><Button type="button" variant="ghost" size="sm" onClick={onClose}>Cancel</Button><Button type="submit" size="sm" disabled={invalid} trailingIcon={<ArrowRight className="size-4" />}>Build it</Button></div>
       </footer>
     </form>
@@ -97,11 +97,11 @@ export function BoardExportChoices({ premium, board, onClose, onQuick, onPresent
   return <DeckDialog title="Export board" description={board.title} onClose={onClose}>
     <div className="grid gap-2 p-5 sm:grid-cols-2 sm:px-6">
       <button type="button" onClick={onQuick} className="grid content-start gap-2 rounded-xl border border-border-subtle p-4 text-left hover:border-brand-primary/50 hover:bg-[#f4f7f2]">
-        <FileText className="size-5 text-brand-primary" /><strong className="text-sm font-semibold">Quick export</strong><span className="text-xs leading-5 text-text-secondary">Download the board in one PDF, in board order.</span>
+        <FileText className="size-5 text-brand-primary" /><strong className="text-sm font-semibold">Quick export</strong><span className="text-sm leading-5 text-text-secondary">Download the board in one PDF, in board order.</span>
       </button>
       <button type="button" onClick={onPresentation} className="grid content-start gap-2 rounded-xl border border-border-subtle p-4 text-left hover:border-brand-primary/50 hover:bg-[#f4f7f2]">
-        <Monitor className="size-5 text-brand-primary" /><strong className="text-sm font-semibold">Build a presentation</strong><span className="text-xs leading-5 text-text-secondary">Choose images and arrange pages for PDF or PowerPoint.</span>
-        {!premium && <span className="flex items-center gap-1 text-xs font-medium text-[#7c561b]"><Crown className="size-3.5" weight="fill" />Premium</span>}
+        <Monitor className="size-5 text-brand-primary" /><strong className="text-sm font-semibold">Build a presentation</strong><span className="text-sm leading-5 text-text-secondary">Choose images and arrange pages for PDF or PowerPoint.</span>
+        {!premium && <span className="flex items-center gap-1 text-sm font-medium text-[#7c561b]"><Crown className="size-3.5" weight="fill" />Premium</span>}
       </button>
     </div>
   </DeckDialog>;
@@ -143,7 +143,7 @@ export function PresentationExport({ eventId, brand, deck, board, order, onClose
   return <DeckDialog title={deck ? "Export presentation" : "Quick export"} description={deck ? "Prices and budget figures are excluded." : `${board?.title} · PDF`} onClose={onClose} busy={working}>
     <div className="space-y-4 overflow-y-auto p-5 sm:px-6">
       {deck && <fieldset className="grid grid-cols-2 gap-2"><legend className="sr-only">File format</legend>
-        {([{ id: "pdf", label: "PDF", detail: "Ready to send", icon: FileText }, { id: "pptx", label: "PowerPoint", detail: "Editable .pptx", icon: Monitor }] as const).map(type => <label key={type.id} className={choice}><input type="radio" name="format" className={checkbox} checked={format === type.id} disabled={working} onChange={() => { setFormat(type.id); setMessage(""); }} /><span><type.icon className="mb-1 size-5 text-brand-primary" /><strong className="block font-medium">{type.label}</strong><span className="block text-xs text-text-secondary">{type.detail}</span></span></label>)}
+        {([{ id: "pdf", label: "PDF", detail: "Ready to send", icon: FileText }, { id: "pptx", label: "PowerPoint", detail: "Editable .pptx", icon: Monitor }] as const).map(type => <label key={type.id} className={choice}><input type="radio" name="format" className={checkbox} checked={format === type.id} disabled={working} onChange={() => { setFormat(type.id); setMessage(""); }} /><span><type.icon className="mb-1 size-5 text-brand-primary" /><strong className="block font-medium">{type.label}</strong><span className="block text-sm text-text-secondary">{type.detail}</span></span></label>)}
       </fieldset>}
       <label className="flex items-center gap-2.5 text-sm"><input type="checkbox" className={checkbox} checked={copy} disabled={working} onChange={e => setCopy(e.target.checked)} />Also save to this event’s Files</label>
       {message && <p role={downloaded ? "status" : "alert"} className={cn("rounded-lg p-3 text-sm", downloaded ? "bg-[#eef4ee] text-brand-primary" : "bg-error-soft text-error")}>{message}</p>}

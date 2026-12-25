@@ -26,10 +26,10 @@ export function VendorQuoteInbox() {
       const outcome = thread.find(reply => reply.decision)?.decision;
       return <article key={request.id} className="rounded-2xl border border-border-subtle bg-white p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div><h3 className="text-sm font-semibold">{request.vendor}</h3><p className="mt-1 text-xs text-text-secondary">{request.eventName} · {request.eventDate ? formatEventDate(request.eventDate) : "Date to be confirmed"}</p></div>
-          <span className="rounded-full bg-[#edf4e7] px-2.5 py-1 text-xs text-brand-primary">{outcome === "accepted" ? "Booked" : outcome === "declined" ? "Declined" : latest ? "Quote submitted" : "New request"}</span>
+          <div><h3 className="text-sm font-semibold">{request.vendor}</h3><p className="mt-1 text-sm text-text-secondary">{request.eventName} · {request.eventDate ? formatEventDate(request.eventDate) : "Date to be confirmed"}</p></div>
+          <span className="rounded-full bg-[#edf4e7] px-2.5 py-1 text-sm text-brand-primary">{outcome === "accepted" ? "Booked" : outcome === "declined" ? "Declined" : latest ? "Quote submitted" : "New request"}</span>
         </div>
-        <p className="mt-3 text-xs font-medium">{request.services.join(" · ")}</p>
+        <p className="mt-3 text-sm font-medium">{request.services.join(" · ")}</p>
         {request.notes && <p className="mt-2 whitespace-pre-wrap text-sm text-text-secondary">{request.notes}</p>}
         {latest?.quotedAmount !== undefined && <p className="mt-2 text-sm font-semibold">Latest quote {formatBudgetMoney(latest.quotedAmount, latest.quotedCurrency ?? request.currency)}</p>}
         {!outcome && <Button type="button" size="sm" variant="outline" className="mt-3" onClick={() => {
@@ -47,8 +47,8 @@ export function VendorQuoteInbox() {
         }}>
           <BudgetAmountInput label={`Quoted amount (${request.currency})`} required value={amount} onChange={setAmount} />
           <Textarea label={latest ? "What changed?" : "Quote details"} required maxLength={3000} value={message} onChange={e => setMessage(e.target.value)} />
-          <p className="text-xs text-text-secondary">In this preview, the reply appears on the planner’s Vendors page and in the event’s Quotes view.</p>
-          {error && <p role="alert" className="text-xs text-error">{error}</p>}
+          <p className="text-sm text-text-secondary">In this preview, the reply appears on the planner’s Vendors page and in the event’s Quotes view.</p>
+          {error && <p role="alert" className="text-sm text-error">{error}</p>}
           <Button type="submit" size="sm">Save quote response</Button>
         </form>}
       </article>;

@@ -73,7 +73,7 @@ export function AnimatedInvitationCard({ invitation }: { invitation: AnimatedInv
     }
   }
 
-  const controls = "inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-semibold text-brand-primary hover:bg-surface-selected disabled:opacity-50";
+  const controls = "inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-semibold text-brand-primary hover:bg-surface-selected disabled:opacity-50";
   return <figure className="mx-auto max-w-[23rem]">
     <div data-appearance={appearance} data-motion={motion} className="relative overflow-hidden rounded-xl bg-[#182c23]">
       <canvas ref={canvas} aria-hidden="true" className="block aspect-[4/5] w-full" />
@@ -91,7 +91,7 @@ export function AnimatedInvitationCard({ invitation }: { invitation: AnimatedInv
       <button type="button" disabled={!ready || exporting} className={controls} onClick={() => { void download(); }}>
         <Download aria-hidden="true" className="size-3.5" /> {exporting ? "Preparing video…" : "Download video"}
       </button>
-      {ready && error && <p role="alert" className="w-full px-2 text-xs text-error">{error}</p>}
+      {ready && error && <p role="alert" className="w-full px-2 text-sm text-error">{error}</p>}
     </figcaption>
   </figure>;
 }

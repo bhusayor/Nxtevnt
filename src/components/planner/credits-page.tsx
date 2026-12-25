@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, CreditCard, Plus, ShieldCheck, Ticket, Wallet } from "@/components/ui/icons";
+import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, CreditCard, ShieldCheck, Ticket, Wallet } from "@/components/ui/icons";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { BusinessBadge, BusinessHeader, BusinessTabs, businessPanel } from "./business/business-ui";
 import { CreditPackPicker } from "./credit-pack-picker";
@@ -93,27 +93,20 @@ export function CreditsPage({ returnTo, embedded = false }: { returnTo?: string;
   return <section className="mx-auto w-full max-w-[1240px] space-y-5 pb-6" aria-label="Credit wallet">
     {heading}
     {embedded && <p className="text-sm text-text-secondary">Buy credits and see when they were added or used.</p>}
-    <BusinessTabs value={view} items={views} label="Credit sections" onChange={value => changeView(value as PageView)} />
+    <BusinessTabs level={embedded?2:1} value={view} items={views} label="Credit sections" onChange={value => changeView(value as PageView)} />
 
     {view === "overview" && <div role="tabpanel" aria-label="Credit overview" className="space-y-5">
-      <section className="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-[#244e3c] p-6 text-white sm:p-8">
-        <div><p className="flex items-center gap-2 text-sm font-medium text-white/85"><Wallet className="size-5" aria-hidden="true" /> Available to use</p><p className="mt-2 text-4xl font-semibold tracking-tight">{creditAmount(balance)}</p></div>
-        <Button type="button" variant="secondary" onClick={() => changeView("buy")} leadingIcon={<Plus className="size-4" aria-hidden="true" />}>Buy credits</Button>
-      </section>
-      <div className="grid gap-4 sm:grid-cols-3">
-        <OverviewMetricCard icon={CreditCard} label="Credits purchased" value={wallet.purchases.reduce((total, purchase) => total + purchase.count, 0)} detail="Across all credit packs" tone="amber" />
-        <OverviewMetricCard icon={Ticket} label="Credits used" value={Number(wallet.usages.reduce((total, usage) => total + (usage.count ?? 1), 0).toFixed(2))} detail="Events, upgrades and messages" tone="blue" />
-        <section className={cn(businessPanel, "p-5")}>
-          <div className="flex justify-between gap-2"><h3 className="text-xs font-medium text-text-secondary">Next credit expiry</h3><Clock3 className="size-5 text-brand-primary" aria-hidden="true" /></div>
-          <p className="mt-3 text-lg font-semibold">{nextExpiry ? creditDate(nextExpiry.expiresAt) : "—"}</p>
-          <p className="mt-1 text-xs text-text-secondary">{nextExpiry ? `${creditAmount(nextExpiry.remaining)} in ${nextExpiry.packName}` : "No unused purchased credits with an upcoming expiry."}</p>
-        </section>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <OverviewMetricCard icon={Wallet} label="Credits left" value={creditAmount(balance)} detail="Buy more credits" tone="sage" onClick={()=>changeView("buy")} />
+        <OverviewMetricCard icon={Clock3} label="Next to expire" value={nextExpiry ? creditDate(nextExpiry.expiresAt) : "None"} detail="View credit expiry" tone="amber" onClick={()=>changeView("history", "purchases")} />
+        <OverviewMetricCard icon={CreditCard} label="Credits bought" value={wallet.purchases.reduce((total, purchase) => total + purchase.count, 0)} detail="View purchases" tone="blue" onClick={()=>changeView("history", "purchases")} />
+        <OverviewMetricCard icon={Ticket} label="Used this month" value={Number(wallet.usages.filter(usage=>usage.usedAt.slice(0,7)===new Date().toISOString().slice(0,7)).reduce((total, usage) => total + (usage.count ?? 1), 0).toFixed(2))} detail="See what used them" tone="lilac" onClick={()=>changeView("history", "events")} />
       </div>
       <section className={cn(businessPanel, "p-5 sm:p-6")}>
         <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-base font-semibold">Recent activity</h3><button type="button" onClick={() => changeView("history")} className="inline-flex items-center gap-2 text-sm font-semibold text-brand-primary hover:underline">View history <ArrowRight className="size-4" aria-hidden="true" /></button></div>
         {recentActivity.length ? <ul className="mt-3 divide-y divide-border-subtle">{recentActivity.map(item => <li key={item.id} className="flex flex-wrap items-center gap-3 py-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-secondary text-brand-primary">{item.purchase ? <CreditCard className="size-4" aria-hidden="true" /> : <Ticket className="size-4" aria-hidden="true" />}</span>
-          <div className="min-w-0 flex-[1_1_9rem]"><p className="break-words text-sm font-semibold">{item.title}</p><p className="mt-1 text-xs text-text-secondary">{item.label} · {creditDate(item.date)}</p></div><span className="text-sm font-semibold tabular-nums">{item.amount}</span>
+          <div className="min-w-0 flex-[1_1_9rem]"><p className="break-words text-sm font-semibold">{item.title}</p><p className="mt-1 text-sm text-text-secondary">{item.label} · {creditDate(item.date)}</p></div><span className="text-sm font-semibold tabular-nums">{item.amount}</span>
         </li>)}</ul> : <p className="mt-4 rounded-xl bg-background-subtle p-4 text-sm text-text-secondary">Your purchases and usage will appear here.</p>}
       </section>
       <Link href={planOrigin} className="inline-flex items-center gap-2 text-sm font-semibold text-brand-primary hover:underline">See what credits cover <ArrowRight className="size-4" aria-hidden="true" /></Link>

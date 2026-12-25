@@ -65,7 +65,7 @@ export function ControlLiveBoard({ event, operator, save, status = "live", onSet
         </>} />
         {status === "paused" && <p className="rounded-xl border border-[#efd590] bg-[#fff9e9] px-4 py-3 text-sm text-text-primary">The crew board is paused. Resume it when you’re ready to let the crew back in.</p>}
         {status === "expired" && <p className="rounded-xl border border-border-subtle bg-white px-4 py-3 text-sm text-text-secondary">The crew link reached its stop time. Update the link settings to reopen it, or end the day to see the review.</p>}
-        {live && shareNotice && <p role="status" className="text-xs text-text-secondary">{shareNotice}</p>}
+        {live && shareNotice && <p role="status" className="text-sm text-text-secondary">{shareNotice}</p>}
         {showGate ? <ControlGate eventId={event.id} post={gate} gate={{ data: gateData, run: runGate }} onBack={() => setGateOpen(false)} /> : (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {live && gate && gateData && <ControlGateTile post={gate} data={gateData} onOpen={() => setGateOpen(true)} className="sm:col-span-2" />}
@@ -75,9 +75,9 @@ export function ControlLiveBoard({ event, operator, save, status = "live", onSet
                 <article key={post.id} className={cn("flex min-h-24 flex-col justify-center gap-2 rounded-xl border p-3.5 sm:p-4", controlTones[post.status || "waiting"])}>
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="min-w-0 break-words text-sm font-semibold">{post.title}</h3>
-                    {point.name && <span title={point.name} aria-label={point.name} className="grid size-7 shrink-0 place-items-center rounded-full bg-white/75 text-[10px] font-semibold text-text-primary">{controlInitials(point.name)}</span>}
+                    {point.name && <span title={point.name} aria-label={point.name} className="grid size-7 shrink-0 place-items-center rounded-full bg-white/75 text-sm font-semibold text-text-primary">{controlInitials(point.name)}</span>}
                   </div>
-                  <p className="text-xs">{post.status ? controlStatusNames[post.status] : "Awaiting check"}</p>
+                  <p className="text-sm">{post.status ? controlStatusNames[post.status] : "Awaiting check"}</p>
                 </article>
               );
             })}
@@ -89,7 +89,7 @@ export function ControlLiveBoard({ event, operator, save, status = "live", onSet
               <Flag className="mt-0.5 size-4 shrink-0 text-error" />
               <div>
                 <p className="break-words text-sm font-semibold text-error">{post.title} needs help</p>
-                <p className="mt-0.5 break-words text-xs text-text-secondary">{post.helpOwner ? `${post.helpOwner} is on it.` : "Waiting for someone to take it."}</p>
+                <p className="mt-0.5 break-words text-sm text-text-secondary">{post.helpOwner ? `${post.helpOwner} is on it.` : "Waiting for someone to take it."}</p>
               </div>
             </div>
             <Button type="button" size="sm" variant={post.helpOwner ? "outline" : "primary"} onClick={() => save(current => handleControlHelp(current, post.id, operator, post.helpOwner ? "resolve" : "claim"))}>{post.helpOwner ? "Mark resolved" : "Take it"}</Button>

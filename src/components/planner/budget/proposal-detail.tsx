@@ -45,8 +45,8 @@ export function ProposalDetail({ proposal, currency, target, actions, onAddGroup
       <div className="min-w-0">
         <h3 className="truncate text-xl font-semibold">{proposal.name}</h3>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", proposal.sharedAt ? "bg-[#eaf2fa] text-[#416a91]" : "bg-[#f2f3f2] text-text-secondary")}>{status}</span>
-          {proposal.chosenAt && <span className="rounded-full bg-[#fff3dc] px-2.5 py-1 text-xs font-semibold text-[#805c21]">Chosen</span>}
+          <span className={cn("rounded-full px-2.5 py-1 text-sm font-semibold", proposal.sharedAt ? "bg-[#eaf2fa] text-[#416a91]" : "bg-[#f2f3f2] text-text-secondary")}>{status}</span>
+          {proposal.chosenAt && <span className="rounded-full bg-[#fff3dc] px-2.5 py-1 text-sm font-semibold text-[#805c21]">Chosen</span>}
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -57,10 +57,10 @@ export function ProposalDetail({ proposal, currency, target, actions, onAddGroup
     </header>
 
     <div className="grid gap-2 sm:grid-cols-3">
-      <div className="rounded-xl border border-border-subtle bg-white px-4 py-3"><p className="text-xs font-medium text-text-secondary">Proposal total</p><p className="mt-1 text-lg font-semibold tabular-nums">{formatBudgetMoney(total, currency)}</p></div>
-      <div className="rounded-xl border border-border-subtle bg-white px-4 py-3"><p className="text-xs font-medium text-text-secondary">Client budget</p><p className="mt-1 text-lg font-semibold tabular-nums">{target === null ? "Not set" : formatBudgetMoney(target, currency)}</p></div>
+      <div className="rounded-xl border border-border-subtle bg-white px-4 py-3"><p className="text-sm font-medium text-text-secondary">Proposal total</p><p className="mt-1 text-lg font-semibold tabular-nums">{formatBudgetMoney(total, currency)}</p></div>
+      <div className="rounded-xl border border-border-subtle bg-white px-4 py-3"><p className="text-sm font-medium text-text-secondary">Client budget</p><p className="mt-1 text-lg font-semibold tabular-nums">{target === null ? "Not set" : formatBudgetMoney(target, currency)}</p></div>
       <div className={cn("rounded-xl border px-4 py-3", variance !== null && variance < 0 ? "border-[#e7d3aa] bg-[#fff8e9]" : "border-[#dce9df] bg-[#f5faf6]")}>
-        <p className="text-xs font-medium text-text-secondary">{variance === null ? "Budget position" : variance < 0 ? "Over budget" : variance > 0 ? "Under budget" : "On budget"}</p>
+        <p className="text-sm font-medium text-text-secondary">{variance === null ? "Budget position" : variance < 0 ? "Over budget" : variance > 0 ? "Under budget" : "On budget"}</p>
         <p className={cn("mt-1 text-lg font-semibold tabular-nums", variance !== null && variance < 0 ? "text-[#865b1e]" : "text-[#376849]")}>{variance === null ? "Set client budget" : formatBudgetMoney(Math.abs(variance), currency)}</p>
       </div>
     </div>
@@ -77,17 +77,17 @@ export function ProposalDetail({ proposal, currency, target, actions, onAddGroup
       const open = !collapsed.has(group.id);
       return <section key={group.id} className="overflow-hidden rounded-xl border border-border-subtle bg-white">
         <div className="flex items-center justify-between gap-3 bg-[#f6f9f7] px-4 py-3">
-          {editingGroup === group.id ? <form onSubmit={(event) => { event.preventDefault(); const error = onRenameGroup(group.id, groupName); if (error) setGroupError(error); else { setEditingGroup(null); setGroupError(""); } }} className="flex min-w-0 flex-1 flex-wrap items-center gap-2"><input autoFocus aria-label="Group name" maxLength={100} value={groupName} onChange={(event) => { setGroupName(event.target.value); setGroupError(""); }} className="h-9 min-w-0 flex-1 rounded-lg border border-border-default bg-white px-2 text-sm outline-none focus:border-brand-primary" /><Button type="submit" size="sm" disabled={!groupName.trim()}>Save</Button><button type="button" onClick={() => { setEditingGroup(null); setGroupError(""); }} className="text-sm text-text-secondary hover:underline">Cancel</button>{groupError && <p role="alert" className="w-full text-xs text-error">{groupError}</p>}</form> : <button type="button" aria-expanded={open} aria-controls={`proposal-group-${group.id}`} onClick={() => toggleGroup(group.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left font-semibold">
+          {editingGroup === group.id ? <form onSubmit={(event) => { event.preventDefault(); const error = onRenameGroup(group.id, groupName); if (error) setGroupError(error); else { setEditingGroup(null); setGroupError(""); } }} className="flex min-w-0 flex-1 flex-wrap items-center gap-2"><input autoFocus aria-label="Group name" maxLength={100} value={groupName} onChange={(event) => { setGroupName(event.target.value); setGroupError(""); }} className="h-9 min-w-0 flex-1 rounded-lg border border-border-default bg-white px-2 text-sm outline-none focus:border-brand-primary" /><Button type="submit" size="sm" disabled={!groupName.trim()}>Save</Button><button type="button" onClick={() => { setEditingGroup(null); setGroupError(""); }} className="text-sm text-text-secondary hover:underline">Cancel</button>{groupError && <p role="alert" className="w-full text-sm text-error">{groupError}</p>}</form> : <button type="button" aria-expanded={open} aria-controls={`proposal-group-${group.id}`} onClick={() => toggleGroup(group.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left font-semibold">
             <ChevronDown className={cn("size-4 shrink-0 transition-transform", !open && "-rotate-90")} aria-hidden="true" />
             <span className="truncate">{group.name}</span>
-            <span className="shrink-0 text-xs font-normal text-text-tertiary">{group.items.length} {group.items.length === 1 ? "item" : "items"}</span>
+            <span className="shrink-0 text-sm font-normal text-text-tertiary">{group.items.length} {group.items.length === 1 ? "item" : "items"}</span>
           </button>}
           <span className="shrink-0 font-semibold tabular-nums">{formatBudgetMoney(groupTotal(group), currency)}</span>
           {editingGroup !== group.id && <button type="button" aria-label={`Rename ${group.name}`} title="Rename group" onClick={() => { setEditingGroup(group.id); setGroupName(group.name); setGroupError(""); }} className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-white hover:text-brand-primary"><Pencil className="size-4" aria-hidden="true" /></button>}
         </div>
         {open && <div id={`proposal-group-${group.id}`} className="overflow-x-auto">
           <table className="w-full min-w-[780px] text-left text-sm">
-            <thead className="border-b border-border-subtle text-xs uppercase tracking-wide text-text-tertiary"><tr>
+            <thead className="border-b border-border-subtle text-sm uppercase tracking-wide text-text-tertiary"><tr>
               <th className="px-4 py-2">Item</th><th className="px-4 py-2">Vendor</th><th className="px-4 py-2">Priced as</th><th className="px-4 py-2 text-right">Unit price</th><th className="px-4 py-2 text-right">Quantity</th><th className="px-4 py-2 text-right">Total</th><th className="w-12 px-2 py-2"><span className="sr-only">Edit</span></th>
             </tr></thead>
             <tbody className="divide-y divide-border-subtle">

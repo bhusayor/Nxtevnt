@@ -166,12 +166,15 @@ closeWait();
 const { renderToStaticMarkup } = require("react-dom/server");
 const { EventQuotesWorkspace } = require("../src/components/planner/budget/event-quotes-workspace.tsx");
 const list = renderToStaticMarkup(React.createElement(EventQuotesWorkspace, { event, ...getEventBudgetContext(event) }));
-for (const label of ["Quotes in", "Items still to book", "Lens &amp; Light", "Frames by Tobe", "Side by side", "Archived", "Revised",
-  "Quotes by budget item", "Lens &amp; Light Studio", "Add quote"]) {
+for (const label of ["Quotes in", "Items still to book", "Lens &amp; Light", "Frames by Tobe", "Archived", "Revised",
+  "Quotes by budget item", "Add quote"]) {
   assert(list.includes(label), `Missing ${label} on the event’s Quotes view`);
 }
 assert(list.includes('aria-haspopup="dialog"') && !list.includes("The story so far"));
 assert(!list.includes("View sample quotes") && !list.includes("View event quotes"));
+assert(list.includes("Quote layout for") && list.includes(">List<") && list.includes(">Cards<"), "Each item offers list and card layouts");
+assert(!list.includes("Side by side"), "The old side-by-side comparison remains removed");
+assert(list.includes("Shortlist")&&list.includes(">Book<")&&list.includes("Reply pending"), "Priced actions and waiting status stay visible");
 assert(!list.includes("I asked for a quote"), "Both new quote states use Add quote");
 const { EventQuoteForm } = require("../src/components/planner/budget/event-quote-form.tsx");
 const addForm = renderToStaticMarkup(React.createElement(EventQuoteForm, { event, ...getEventBudgetContext(event), mode: "add", quotes: quotes(), vendorNames: [], onClose() {}, onSaved() {} }));
@@ -227,7 +230,7 @@ assert.equal(demo.quotes.find(quote => quote.id === sampleQuotePrefix + "table-t
 assert.equal(demo.quotes.find(quote => quote.id === sampleQuotePrefix + "lens-light").previous.amount, 520000);
 assert(demo.quotes.some(quote => nearExpiry(quote, "2026-12-03")));
 const sampleList = renderToStaticMarkup(React.createElement(EventQuotesWorkspace, { event: emptyEvent, items: [], groups: [] }));
-for (const label of ["Quotes by budget item", "Add quote", "Lens &amp; Light Studio", "Marigold Event Décor", "Table &amp; Thyme Catering", "Side by side", "Archived", "Today"]) {
+for (const label of ["Quotes by budget item", "Add quote", "Lens &amp; Light Studio", "Marigold Event Décor", "Table &amp; Thyme Catering", "Archived", "Waiting 5 days"]) {
   assert(sampleList.includes(label), `Missing ${label} in the sample list`);
 }
 assert(!sampleList.includes("Sample quotes") && !sampleList.includes("Read-only examples for review"));
@@ -249,3 +252,47 @@ assert.equal(formatBudgetAmountInput("520000.50"), "520,000.50");
 assert.equal(makeQuotePrice({ ...priceDraft("NGN"), amount: "520,000.50", deposit: "120,000", depositUnit: "amount" }, "NGN").amount, 520000.5);
 
 console.log("PASS: event quote links, requests, replies, revisions, undo, booking and rollback, archive status, currency conversion, and isolated quote samples.");
+
+// Confirmed example actions become real event quotes; opening a preview never writes.
+const {applyQuoteExampleAction}=require('../src/lib/event-quote-store.ts');
+const {visibleQuoteExamples}=require('../src/lib/event-quote-samples.ts');
+const workingExamples=eventQuoteSamples(event.id,budgetToday());
+const existingContext=getEventBudgetContext(event);
+assert(!visibleQuoteExamples(workingExamples,existingContext.items,existingContext.groups).items.some(item=>item.id==='sample-item:photo'),'Hide duplicate photography examples');
+const waitingExample=workingExamples.quotes.find(quote=>quote.vendor==='Marigold Event Décor');
+const followUp={id:'example-follow-up',kind:'asked',at:new Date().toISOString(),body:'Could you send the quote?',channel:'WhatsApp'};
+const undoExampleNudge=applyQuoteExampleAction(event,waitingExample,quote=>addEventQuoteEntry(event,quote,followUp));
+const workingWaiting=quotes().find(quote=>quote.vendor===waitingExample.vendor);
+assert(workingWaiting&&workingWaiting.id.startsWith('example-quote:'));
+assert(workingWaiting.entries.some(entry=>entry.id===followUp.id));
+assert(!visibleQuoteExamples(workingExamples,getEventBudgetContext(event).items,getEventBudgetContext(event).groups).items.some(item=>item.id===waitingExample.item.id),'An activated example does not render a duplicate group');
+undoExampleNudge();
+assert.deepEqual(getEventBudgetContext(event),existingContext,'Undo removes the example budget item without changing existing items');
+const pricedExample=workingExamples.quotes.find(quote=>quote.vendor==='Bloomhouse NG');
+const undoExampleBook=applyQuoteExampleAction(event,pricedExample,quote=>bookEventQuote(event.id,quote.id,quote.item,quote.price,false));
+const workingBooked=quotes().find(quote=>quote.vendor===pricedExample.vendor);
+assert.equal(workingBooked.status,'booked');
+assert.equal(workingBooked.item.vendor,pricedExample.vendor);
+assert.equal(workingBooked.item.paid,0);
+undoExampleBook();assert.deepEqual(getEventBudgetContext(event),existingContext);
+assert.throws(()=>applyQuoteExampleAction(event,waitingExample,()=>{throw Error('Fixture action failed');}),/Fixture action failed/);
+assert.deepEqual(getEventBudgetContext(event),existingContext,'Failed actions roll back example adoption');
+assert(!quotes().some(quote=>quote.id.startsWith('example-quote:')));
+console.log('PASS: duplicate photography suppression, enabled example booking and follow-up, safe action rollback and Undo without changing existing finances.');
+
+const legacyBookedItem={...item,vendor:'Historical Vendor',vendorStatus:'booked',budgeted:500000,sourceVendorReplyId:undefined};
+const legacyRecord={id:'historical-booking',eventId:event.id,itemId:item.id,vendor:'Historical Vendor',entries:[{id:'price',kind:'reply',at:new Date().toISOString(),body:'Historical quote',price:{amount:500000,currency:'NGN'}}]};
+assert.equal(assembleEventQuotes(event,[legacyBookedItem],[legacyRecord],[],[],budgetToday())[0].status,'booked');
+assert.equal(assembleEventQuotes(event,[legacyBookedItem],[{...legacyRecord,vendor:'Another vendor'}],[],[],budgetToday())[0].status,'received');
+const {QuotePricedCard,QuoteRow,QuoteWaitingLine}=require('../src/components/planner/budget/event-quote-display.tsx');
+const receivedWithFollowUp=workingExamples.quotes.find(quote=>quote.vendor==='Bloomhouse NG');
+for(const Component of [QuotePricedCard,QuoteRow]){
+ const html=renderToStaticMarkup(React.createElement(Component,{quote:receivedWithFollowUp,currency:'NGN',today:budgetToday(),onOpen(){},onAction(){}}));
+ assert(!html.includes('>Nudge<'),'A received quote never shows Nudge');
+ assert(!html.includes('Waiting 3 days'),'A received quote never looks like an unreceived request');
+}
+const waitingHtml=renderToStaticMarkup(React.createElement(QuoteWaitingLine,{quote:waitingExample,today:budgetToday(),onOpen(){},onAction(){}}));
+assert(waitingHtml.includes('>Nudge<')&&!waitingHtml.includes('disabled=""'),'Waiting quotes have an enabled Nudge');
+const bookedHtml=renderToStaticMarkup(React.createElement(QuotePricedCard,{quote:workingBooked,currency:'NGN',today:budgetToday(),onOpen(){},onAction(){}}));
+assert.equal((bookedHtml.match(/>Booked</g)||[]).length,1,'Exactly one Booked label');
+console.log('PASS: historical booking status, no Nudge on received quotes, enabled waiting Nudge and one Booked label.');

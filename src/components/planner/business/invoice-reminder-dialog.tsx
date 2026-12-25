@@ -44,18 +44,18 @@ export function InvoiceReminderDialog({ row, initial, close }: { row: EarningsBa
 
   return <ServiceDialog title="Send reminder" description={row.title} onClose={close}>
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-background-subtle p-3.5 text-sm"><p>Balance <strong className="ml-1">{formatBudgetMoney(row.balance, row.currency)}</strong></p>{next && <p className="text-xs text-text-secondary">Due {formatShortEventDate(next.dueOn)}</p>}</div>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-background-subtle p-3.5 text-sm"><p>Balance <strong className="ml-1">{formatBudgetMoney(row.balance, row.currency)}</strong></p>{next && <p className="text-sm text-text-secondary">Due {formatShortEventDate(next.dueOn)}</p>}</div>
       {!row.due.length && <Input type="date" label="Due date" optional value={dueOn} onChange={e => { setDueOn(e.target.value); setNotice(""); }} />}
       <Select label="Channel" value={channel} onValueChange={value => { setChannel(value as ReminderChannel); setNotice(""); }} options={[{ value: "Email", label: "Email" }, { value: "WhatsApp", label: "WhatsApp" }]} />
       {channel === "Email" ? <Input type="email" label="Email address" value={email} onChange={e => { setEmail(e.target.value); setNotice(""); }} /> : <Input type="tel" label="WhatsApp number" placeholder="+234…" value={phone} onChange={e => { setPhone(e.target.value); setNotice(""); }} />}
-      <section aria-label="Reminder message" className="rounded-xl border border-border-subtle p-3 text-xs leading-6 text-text-secondary">
+      <section aria-label="Reminder message" className="rounded-xl border border-border-subtle p-3 text-sm leading-6 text-text-secondary">
         <p className="font-semibold text-text-primary">Message preview</p><p>{body}</p>
       </section>
       <div className="rounded-xl border border-border-subtle p-3">
         <Switch label="Automatic reminders" description="Three days before each payment is due and again on the due date." checked={enabled} disabled={!enabled && !canEnable} onCheckedChange={value => { setEnabled(value); setNotice(""); }} />
-        {!canEnable && <p className="mt-2 text-xs text-text-secondary">{!validContact ? `Add a valid ${channel === "Email" ? "email address" : "WhatsApp number with country code"} to turn this on.` : "Add an upcoming due date to turn this on."}</p>}
-        <p className="mt-2 text-xs text-text-secondary">Scheduled reminders appear here. Open a draft to send it from your messaging app.</p>
-        {!!ready.length && <ul className="mt-2 divide-y divide-border-subtle rounded-lg bg-brand-secondary px-3 text-xs text-brand-primary">
+        {!canEnable && <p className="mt-2 text-sm text-text-secondary">{!validContact ? `Add a valid ${channel === "Email" ? "email address" : "WhatsApp number with country code"} to turn this on.` : "Add an upcoming due date to turn this on."}</p>}
+        <p className="mt-2 text-sm text-text-secondary">Scheduled reminders appear here. Open a draft to send it from your messaging app.</p>
+        {!!ready.length && <ul className="mt-2 divide-y divide-border-subtle rounded-lg bg-brand-secondary px-3 text-sm text-brand-primary">
           {ready.map(({ run, payment }) => {
             const name = payment.recipient?.name || recipient.name || "there";
             const message = `Hi ${name}, a friendly reminder about ${row.title}. ${formatBudgetMoney(payment.amount, row.currency)} is due ${formatShortEventDate(payment.dueOn)}. Please get in touch if you have any questions.`;
@@ -66,8 +66,8 @@ export function InvoiceReminderDialog({ row, initial, close }: { row: EarningsBa
           })}
         </ul>}
       </div>
-      {error && <p role="alert" className="text-xs text-error">{error}</p>}
-      {notice && <p role="status" className="text-xs text-brand-primary">{notice}</p>}
+      {error && <p role="alert" className="text-sm text-error">{error}</p>}
+      {notice && <p role="status" className="text-sm text-brand-primary">{notice}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" size="sm" variant="outline" onClick={save}>Save reminder settings</Button>
         {validContact ? <a className={buttonVariants({ size: "sm" })} href={reminderDraftUrl(channel, destination, subject, body)} target={channel === "WhatsApp" ? "_blank" : undefined} rel="noopener noreferrer">{channel === "Email" ? <Mail className="size-4" /> : <WhatsApp className="size-4" />}Open {channel === "Email" ? "email" : "WhatsApp"}</a> : <Button type="button" size="sm" disabled>Open {channel === "Email" ? "email" : "WhatsApp"}</Button>}

@@ -22,11 +22,11 @@ export function VendorRequestsList({ requests, replies, quotes, onReviewReply }:
       : reply?.decision === "accepted" ? "Booked" : reply?.decision === "declined" ? "Declined" : reply ? "Reply received" : "Awaiting quote";
     return <article key={request.id} className="rounded-xl border border-border-subtle bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h3 className="text-sm font-semibold">{request.vendor}</h3><Link href={eventQuotesHref(request.eventId, id)} className="mt-1 inline-block text-xs text-brand-primary hover:underline">{request.eventName} →</Link></div>
+        <div><h3 className="text-sm font-semibold">{request.vendor}</h3><Link href={eventQuotesHref(request.eventId, id)} className="mt-1 inline-block text-sm text-brand-primary hover:underline">{request.eventName} →</Link></div>
         <BusinessBadge tone={state === "Booked" ? "green" : state === "Declined" ? "neutral" : "gold"}>{state}</BusinessBadge>
       </div>
-      <div className="mt-3 flex flex-wrap gap-1.5">{request.services.map(service => <span key={service} className="rounded-full bg-[#f1f5ed] px-2.5 py-1 text-xs text-text-secondary">{service}</span>)}</div>
-      <details className="mt-3 text-xs text-text-tertiary">
+      <div className="mt-3 flex flex-wrap gap-1.5">{request.services.map(service => <span key={service} className="rounded-full bg-[#f1f5ed] px-2.5 py-1 text-sm text-text-secondary">{service}</span>)}</div>
+      <details className="mt-3 text-sm text-text-tertiary">
         <summary className="cursor-pointer">Request details · {formatEventDate(quoteDay(request.createdAt), { day: "numeric", month: "short", year: "numeric" })}</summary>
         <p className="mt-2 whitespace-pre-wrap leading-5">{request.notes || "No additional notes."}</p>
         <p className="mt-2">Event date: {request.eventDate ? formatEventDate(request.eventDate) : "To be confirmed"} · {request.currency}</p>

@@ -14,10 +14,10 @@ export function EventOverviewFact({ label, icon: Icon, children, action }: {
   action?: ReactNode;
 }) {
   return <div className="relative flex min-h-16 min-w-0 items-start gap-2 bg-white px-2.5 py-2.5 @md:px-3">
-    <span className="grid size-6 shrink-0 place-items-center rounded-md bg-[#ecf6ef] text-[#377151]"><Icon className="size-3.5" aria-hidden="true" /></span>
+    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#ecf6ef] text-[#377151]"><Icon className="size-5" aria-hidden="true" /></span>
     <dl className="min-w-0 flex-1">
       <dt className={action ? "pr-6 text-xs leading-4 text-text-secondary" : "text-xs leading-4 text-text-secondary"}>{label}</dt>
-      <dd className="mt-0.5 text-xs font-semibold leading-5 [overflow-wrap:anywhere] @md:text-sm">{children}</dd>
+      <dd className="mt-1 text-base font-semibold leading-6 [overflow-wrap:anywhere]">{children}</dd>
     </dl>
     {action}
   </div>;

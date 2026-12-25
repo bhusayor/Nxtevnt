@@ -40,7 +40,7 @@ export function ControlRoomTemplateLibrary() {
         </div>
         <div>
           <h2 className="break-words text-base font-semibold">{template.name}</h2>
-          <p className="mt-1 text-xs text-text-secondary">{template.posts.length} {template.posts.length === 1 ? "post" : "posts"}</p>
+          <p className="mt-1 text-sm text-text-secondary">{template.posts.length} {template.posts.length === 1 ? "post" : "posts"}</p>
         </div>
         <Button type="button" size="sm" variant="outline" className="mt-auto self-start" aria-label={`Open ${template.name}`} onClick={() => open("open", template)}>Open</Button>
       </article>)}
@@ -56,7 +56,7 @@ export function ControlRoomTemplateLibrary() {
       </div>}>
       <ul className="divide-y divide-border-subtle overflow-hidden rounded-xl border border-border-subtle">
         {dialog.template.posts.map((post, index) => <li key={index} className="space-y-2 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="break-words text-sm font-semibold">{post.title}</h3><span className="rounded-full bg-background-subtle px-2 py-1 text-xs text-text-secondary">{post.shown === false ? "Hidden" : "Shown"}</span></div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="break-words text-sm font-semibold">{post.title}</h3><span className="rounded-full bg-background-subtle px-2 py-1 text-sm text-text-secondary">{post.shown === false ? "Hidden" : "Shown"}</span></div>
           {(post.plan ?? post.detail) && <p className="whitespace-pre-wrap break-words text-sm leading-6 text-text-secondary">{post.plan ?? post.detail}</p>}
         </li>)}
       </ul>
@@ -104,11 +104,11 @@ function ControlTemplateForm({ template, editingPosts, onClose, onSaved }: {
       <Input label="Template name" required maxLength={80} value={name} onChange={event => setName(event.target.value)} />
       {editingPosts && <section aria-label="Template posts" className="space-y-3">
         {posts.map(({ id, post }, index) => <fieldset key={id} className="space-y-3 rounded-xl border border-border-subtle p-4">
-          <legend className="px-1 text-xs font-semibold text-text-secondary">Post {index + 1}</legend>
+          <legend className="px-1 text-sm font-semibold text-text-secondary">Post {index + 1}</legend>
           <Input label="Post name" aria-label={`Post ${index + 1} name`} required maxLength={100} value={post.title} onChange={event => updatePost(id, { title: event.target.value })} />
           <Textarea label="Backup plan" aria-label={`Post ${index + 1} backup plan`} maxLength={2_000} rows={3} value={post.plan ?? post.detail} onChange={event => updatePost(id, { plan: event.target.value })} />
           <Switch label="Show on crew board" checked={post.shown !== false} onCheckedChange={shown => updatePost(id, { shown })} />
-          <button type="button" disabled={posts.length < 2} className="min-h-8 text-xs font-semibold text-error hover:underline disabled:opacity-40" onClick={() => setPosts(current => current.filter(entry => entry.id !== id))}>Remove post</button>
+          <button type="button" disabled={posts.length < 2} className="min-h-8 text-sm font-semibold text-error hover:underline disabled:opacity-40" onClick={() => setPosts(current => current.filter(entry => entry.id !== id))}>Remove post</button>
         </fieldset>)}
         <Button type="button" size="sm" variant="outline" leadingIcon={<Plus className="size-4" />} onClick={() => setPosts(current => [...current, { id: crypto.randomUUID(), post: { title: "", detail: "", shown: true } }])}>Add post</Button>
       </section>}

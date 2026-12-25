@@ -18,7 +18,7 @@ export function Tooltip({ content, children, side = "top" }: TooltipProps) {
           <TooltipPrimitive.Content
             side={side}
             sideOffset={7}
-            className="z-50 max-w-64 rounded-[var(--radius-sm)] bg-text-primary px-2.5 py-1.5 text-xs leading-5 text-text-inverse shadow-[var(--shadow-sm)]"
+            className="z-50 max-w-64 rounded-[var(--radius-sm)] bg-text-primary px-2.5 py-1.5 text-sm leading-5 text-text-inverse shadow-[var(--shadow-sm)]"
           >
             {content}
             <TooltipPrimitive.Arrow className="fill-text-primary" />

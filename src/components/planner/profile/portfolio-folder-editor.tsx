@@ -64,7 +64,7 @@ export function PortfolioFolderEditor({ folder, limit, onChange, onBack }: { fol
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{photos.map(photo => <div key={photo.id} className="min-w-0 overflow-hidden rounded-xl border border-border-subtle">
       <div className="relative aspect-square"><Image fill unoptimized sizes="(min-width:640px) 30vw, 50vw" src={photo.src} alt={photo.title || folder.title} className="object-cover" /></div>
       <div className="flex flex-wrap items-center justify-between gap-1 p-2">
-        {folder.cover === photo.src ? <span className="text-xs font-medium text-brand-primary">Cover photo</span> : <Button type="button" variant="ghost" size="sm" onClick={() => onChange(current => ({ ...current, photos: portfolioPhotos(current), cover: photo.src }))}>Make cover</Button>}
+        {folder.cover === photo.src ? <span className="text-sm font-medium text-brand-primary">Cover photo</span> : <Button type="button" variant="ghost" size="sm" onClick={() => onChange(current => ({ ...current, photos: portfolioPhotos(current), cover: photo.src }))}>Make cover</Button>}
         <Button type="button" variant="ghost" size="sm" disabled={busy} aria-label={`Replace photo ${photos.indexOf(photo) + 1}`} onClick={() => { replacing.current = photo.id; replacement.current?.click(); }}>Replace</Button>
         <button type="button" disabled={busy} aria-label={`Remove photo ${photos.indexOf(photo) + 1}`} className="rounded-md p-2 text-error hover:bg-error-soft" onClick={() => remove(photo.id)}><Trash2 className="size-4" /></button>
       </div>

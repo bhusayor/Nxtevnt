@@ -4,7 +4,7 @@ const ts = require('typescript'), React = require('react'), root = path.resolve(
 const stub = () => null;
 Module._load = function(id, parent, main) {
   if (id === '@/components/ui/icons') return new Proxy({}, { get: () => stub });
-  if (id === '@/lib/planner-team') return { usePlannerTeam: () => [] };
+  if (id === '@/lib/planner-team') return { usePlannerTeam: () => [], plannerTeamMemberName: (_, name) => name };
   if (id === './use-task-plan-drag') return { useTaskPlanDrag: () => ({ drop: () => ({}), highlight: () => '', drag: null }) };
   if (id.startsWith('@/')) id = path.join(root, 'src', id.slice(2));
   return originalLoad.call(this, id, parent, main);

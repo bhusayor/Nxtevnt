@@ -18,7 +18,7 @@ export function AuthShell({ children, mode = "default", mediaVariant }: { childr
             <BrandMark size={mode === "signup" ? "md" : "sm"} />
             <span className={mode === "signup" ? "text-xl font-bold tracking-[-0.035em]" : "text-base font-bold tracking-[-0.025em]"}>NXTEVNT</span>
           </Link>
-          {mode === "signup" && <p className="text-xs text-text-secondary">Have an account? <Link href="/login" className="ml-1 font-semibold text-brand-primary hover:underline hover:underline-offset-4">Sign in</Link></p>}
+          {mode === "signup" && <p className="text-sm text-text-secondary">Have an account? <Link href="/login" className="ml-1 font-semibold text-brand-primary hover:underline hover:underline-offset-4">Sign in</Link></p>}
           </div>
           <div className={`flex flex-1 items-center justify-center py-9 ${mode === "signup" ? "md:py-4" : "md:py-7"}`}>
             <div className={mode === "role" ? "w-full max-w-[28rem]" : "w-full max-w-[25rem]"}>{children}</div>

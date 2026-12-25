@@ -62,7 +62,7 @@ export function PlannerClientWebsite({ event, actor = "planner", onInvite }: { e
           <select value={design} onChange={e => setDesign(e.target.value as GuestWebsiteDesign)} className="block min-h-10 w-full rounded-lg border border-border-default bg-white px-3">
             {Object.entries(guestWebsiteDesigns).map(([value, option]) => <option key={value} value={value}>{option.label}</option>)}
           </select>
-          <span className="block text-xs font-normal text-text-secondary">New animated invitations use this design by default.</span>
+          <span className="block text-sm font-normal text-text-secondary">New animated invitations use this design by default.</span>
         </label>
         {error && <p role="alert" className="text-sm text-error">{error}</p>}
         <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setEditing(false)}>Cancel</Button><Button type="submit">Save settings</Button></div>

@@ -32,7 +32,7 @@
 .tagline {
   margin-bottom: 13px;
   color: var(--section-accent);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 680;
   letter-spacing: .045em;
 }
@@ -45,7 +45,7 @@
   line-height: 1.58;
 }
 
-.coverage { margin-top: 20px; color: var(--section-accent); font-size: 13px; line-height: 1.8; max-width: 34ch; }
+.coverage { margin-top: 20px; color: var(--section-accent); font-size: 14px; line-height: 1.8; max-width: 34ch; }
 
 .preview {
   position: relative;
@@ -93,7 +93,7 @@
   padding: 5px 9px;
   background: #33291dcc;
   color: #fffaf2;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -110,7 +110,7 @@
   line-height: 1;
 }
 
-.eventDetails p { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 9px; font-size: 13px; }
+.eventDetails p { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 9px; font-size: 14px; }
 .eventDetails p > span { display: flex; align-items: center; gap: 5px; }
 .eventDetails svg { width: 14px; height: 14px; }
 
@@ -129,10 +129,10 @@
 
 .metrics > div + div { border-left: 1px solid var(--preview-line); }
 .metrics > div[data-active=true] { background: var(--activity-paper); }
-.metrics dt { min-height: 1.35em; color: var(--section-muted); font-size: 13px; line-height: 1.35; }
+.metrics dt { min-height: 1.35em; color: var(--section-muted); font-size: 14px; line-height: 1.35; }
 .metrics dd { margin: 6px 0 0; white-space: nowrap; }
 .metrics dd strong { font-size: clamp(23px, 2.6vw, 30px); font-weight: 650; line-height: 1; letter-spacing: -.06em; font-variant-numeric: tabular-nums; }
-.metrics dd span { color: var(--section-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.metrics dd span { color: var(--section-muted); font-size: 14px; font-variant-numeric: tabular-nums; }
 
 .activity {
   display: flex;
@@ -149,7 +149,7 @@
   min-width: 44px;
   min-height: 44px;
   color: var(--section-muted);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 620;
   cursor: pointer;
 }
@@ -189,7 +189,7 @@
   border-radius: 3px 7px 7px;
   background: var(--role-color);
   box-shadow: 0 4px 10px #21170f38;
-  font-size: 10px;
+  font-size: 14px;
   font-weight: 690;
 }
 
@@ -226,12 +226,12 @@
   .description { margin-top: 15px; max-width: 34ch; }
   .preview { border-radius: 14px; }
   .eventDetails { bottom: 16px; }
-  .eventDetails p { font-size: 12px; gap: 11px; }
-  .metrics dt { font-size: 12px; }
-  .metrics dd span { font-size: 11px; }
+  .eventDetails p { font-size: 14px; gap: 11px; }
+  .metrics dt { font-size: 14px; }
+  .metrics dd span { font-size: 14px; }
   .cursor:not([data-current=true]) > span { display: none; }
-  .cursor > span { font-size: 9px; }
-  .activityText { font-size: 13px; }
+  .cursor > span { font-size: 14px; }
+  .activityText { font-size: 14px; }
 }
 
 @media (max-width: 440px) {

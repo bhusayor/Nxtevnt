@@ -106,10 +106,10 @@ try {
   const planningNodes = walk(planning);
   assert.equal(planningNodes.filter(n => n.type === stubs.OverviewMetricCard).length, 4);
   assert.deepEqual(planningNodes.filter(n => n.type === stubs.OverviewMetricCard).map(n => [n.props.label, n.props.href]), [
-    ['Tasks complete', '/planner/events/fixture?section=tasks'],
-    ['Estimated budget', '/planner/events/fixture?section=budget'],
-    ['Vendor bookings', '/planner/events/fixture?section=budget&tab=bookings'],
-    ['Open decisions', '/planner/events/fixture?section=decisions'],
+    ['Tasks', '/planner/events/fixture?section=tasks'],
+    ['Budget', '/planner/events/fixture?section=budget'],
+    ['Vendors', '/planner/events/fixture?section=budget&tab=bookings'],
+    ['Decisions', '/planner/events/fixture?section=decisions'],
   ]);
   assert(planningNodes.findIndex(n => n.type === 'h2') < planningNodes.findIndex(n => n.type === stubs.OverviewMetricCard));
   assert(text(planning).includes('Your planning at a glance'));
@@ -120,12 +120,12 @@ try {
   assert(text(render(EventOverviewPanel, { ...props, event: { ...event, cancelledAt: '2026-10-22' } }).find(n => n.props?.['aria-label'] === 'Event countdown')).includes('Plans paused'));
   const taskProps = { ...props, event: { ...event, sections: { tasks: [{ id: 'fixture-task', title: 'Confirm venue', dueDate: '2026-01-01' }] } } };
   failEventSave = false;
-  render(EventOverviewPanel, taskProps).find(n => n.props?.['aria-label'] === 'Mark complete: Confirm venue').props.onChange();
+  render(EventOverviewPanel, taskProps).find(n => n.props?.['aria-label'] === 'Complete task: Confirm venue').props.onClick();
   assert.deepEqual(completedTasks, [['fixture', 'fixture-task']]);
   failEventSave = true;
-  render(EventOverviewPanel, taskProps).find(n => n.props?.['aria-label'] === 'Mark complete: Confirm venue').props.onChange();
+  render(EventOverviewPanel, taskProps).find(n => n.props?.['aria-label'] === 'Complete task: Confirm venue').props.onClick();
   assert(render(EventOverviewPanel, taskProps).some(n => n.props?.role === 'alert'));
-  assert(render(EventOverviewPanel, { ...taskProps, event: { ...taskProps.event, cancelledAt: '2026-10-22' } }).find(n => n.props?.['aria-label'] === 'Mark complete: Confirm venue').props.disabled);
+  assert(render(EventOverviewPanel, { ...taskProps, event: { ...taskProps.event, cancelledAt: '2026-10-22' } }).find(n => n.props?.['aria-label'] === 'Complete task: Confirm venue').props.disabled);
   const openedTasks = [];
   const assignees = [event.assignedTeamMember, 'Legacy name', 'business-demo:staff-missing'];
   const manyTasks = Array.from({ length: 5 }, (_, index) => ({ id: `next-${index}`, title: `Next task ${index}`, dueDate: `2099-01-0${index + 1}`, status: 'todo', assignee: assignees[index] }));

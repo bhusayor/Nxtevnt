@@ -17,7 +17,7 @@ export function AuthFlowProgress({ currentStep }: { currentStep: 2 | 3 }) {
             <div className="flex items-center">
               <span
                 className={cn(
-                  "relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full border text-[0.6875rem] font-bold transition-colors",
+                  "relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full border text-sm font-bold transition-colors",
                   complete && "border-brand-primary bg-brand-primary text-white",
                   active && "border-brand-primary bg-surface text-brand-primary ring-4 ring-brand-primary/10",
                   !complete && !active && "border-border-default bg-surface text-text-tertiary",

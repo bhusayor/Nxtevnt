@@ -44,11 +44,11 @@ export function PlannerDesktopSidebar({ pinned, onTogglePin, home, role, pathnam
     </div>
     <nav className="min-h-0 flex-1 space-y-3 overflow-y-auto px-2 py-3" aria-label={`${roleLabel} navigation`}>
       {navGroups.map((group, index) => <div key={group.label} className={cn(index > 0 && "border-t border-border-subtle pt-3")}>
-        <p className={cn("mb-2 px-2.5 text-[0.625rem] font-bold uppercase tracking-[0.12em] text-text-tertiary", !expanded && "sr-only")}>{group.label}</p>
+        <p className={cn("mb-2 px-2.5 text-sm font-bold uppercase tracking-[0.12em] text-text-tertiary", !expanded && "sr-only")}>{group.label}</p>
         <div className="space-y-1">{group.items.map(({ href, label, icon: Icon }) => {
           const active = pathname === href || (href !== home && pathname.startsWith(`${href}/`));
           return <Link key={href} href={href} aria-label={label} title={expanded ? undefined : label} aria-current={active ? "page" : undefined}
-            className={cn("flex min-h-10 items-center gap-2.5 rounded-lg text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-brand-primary", expanded ? "px-3.5" : "justify-center", active ? "bg-surface-selected font-semibold text-brand-primary" : "text-text-secondary hover:bg-background-subtle hover:text-text-primary")}>
+            className={cn("flex min-h-10 items-center gap-2.5 rounded-lg text-sm transition-colors focus-visible:outline-2 focus-visible:outline-brand-primary", expanded ? "px-3.5" : "justify-center", active ? "bg-surface-selected font-semibold text-brand-primary" : "text-text-secondary hover:bg-background-subtle hover:text-text-primary")}>
             <Icon className="size-5 shrink-0" weight={active ? "bold" : "regular"} aria-hidden="true" />
             <span className={expanded ? "truncate" : "sr-only"}>{label}</span>
           </Link>;

@@ -28,7 +28,7 @@ export function ClientEventAccess() {
       const invites = access.partners.filter(person => person.status === "waiting").length;
       return <article key={item.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border-subtle bg-white p-4">
         <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#eaf2ed] text-brand-primary"><ShieldCheck className="size-5" /></span>
-        <div className="min-w-0 flex-1"><h3 className="text-sm font-semibold">{item.name}</h3>{Boolean(requests || invites) && <p className="mt-0.5 text-xs text-[#805a21]">{[requests ? `${requests} access ${requests === 1 ? "request" : "requests"}` : "", invites ? `${invites} waiting ${invites === 1 ? "invite" : "invites"}` : ""].filter(Boolean).join(" · ")}</p>}</div>
+        <div className="min-w-0 flex-1"><h3 className="text-sm font-semibold">{item.name}</h3>{Boolean(requests || invites) && <p className="mt-0.5 text-sm text-[#805a21]">{[requests ? `${requests} access ${requests === 1 ? "request" : "requests"}` : "", invites ? `${invites} waiting ${invites === 1 ? "invite" : "invites"}` : ""].filter(Boolean).join(" · ")}</p>}</div>
         {item.tier === "premium" && <Button size="sm" variant="ghost" onClick={() => setWebsiteId(item.id)}>Guest website</Button>}
         <Button size="sm" variant="outline" onClick={() => setSelection({ id: item.id })}>Manage access</Button>
       </article>;

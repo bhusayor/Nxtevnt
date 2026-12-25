@@ -33,14 +33,14 @@ export function QuoteServicePicker({ service, onSelect }: { service: string; onS
       onChange={e => setSearch(e.target.value)} onClear={() => setSearch("")} />
     <div className="space-y-3">
       {groups.map(group => <div key={group.label}>
-        <p className="mb-1.5 text-xs font-medium text-text-secondary">{group.label}</p>
+        <p className="mb-1.5 text-sm font-medium text-text-secondary">{group.label}</p>
         <div className="flex flex-wrap gap-1.5">
           {group.services.map(option => <button key={option} type="button" aria-pressed={service === option} onClick={() => {
             onSelect(option);
             setEditing(false);
             setSearch("");
             setAll(false);
-          }} className="inline-flex min-h-9 max-w-full items-center gap-2 rounded-lg border border-border-subtle bg-white px-2.5 text-left text-xs font-medium hover:border-brand-primary/50 hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-brand-primary aria-pressed:border-brand-primary/40 aria-pressed:bg-[#eaf3ed]">
+          }} className="inline-flex min-h-9 max-w-full items-center gap-2 rounded-lg border border-border-subtle bg-white px-2.5 text-left text-sm font-medium hover:border-brand-primary/50 hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-brand-primary aria-pressed:border-brand-primary/40 aria-pressed:bg-[#eaf3ed]">
             <BudgetGroupIcon name={quoteGroupForService(option)} className="size-3.5 shrink-0 text-brand-primary" />
             <span>{option}</span>{option === service && <Check className="size-3.5 shrink-0 text-brand-primary" aria-hidden="true" />}
           </button>)}
@@ -48,6 +48,6 @@ export function QuoteServicePicker({ service, onSelect }: { service: string; onS
       </div>)}
       {!groups.length && <p className="text-sm text-text-secondary" role="status">No services match your search.</p>}
     </div>
-    {!query && <button type="button" className="text-xs font-semibold text-brand-primary underline-offset-4 hover:underline" onClick={() => setAll(!all)}>{all ? "Show common services" : "Browse all services"}</button>}
+    {!query && <button type="button" className="text-sm font-semibold text-brand-primary underline-offset-4 hover:underline" onClick={() => setAll(!all)}>{all ? "Show common services" : "Browse all services"}</button>}
   </fieldset>;
 }

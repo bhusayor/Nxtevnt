@@ -3,13 +3,12 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { ArrowRight, Building2, CalendarPlus, Crown, FolderOpen, ShieldCheck, UserRound, Users, Wallet } from "@/components/ui/icons";
+import { ArrowRight, Building2, CalendarPlus, Check, Circle, Crown, FolderOpen, ShieldCheck, UserRound, Users, Wallet } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { usePlannerProfile, usePlannerVerified } from "@/lib/planner-business";
 import { creditAmount, useCreditBalance } from "@/lib/planner-credits";
 import { setPlannerOwnerName, usePlannerOwnerName } from "@/lib/planner-team";
-import { useVerificationCheckpoint } from "@/lib/planner-verification";
-import { verificationSteps } from "@/lib/verification-model";
+import { useVerificationCheckpoint, useVerificationProgress } from "@/lib/planner-verification";
 import { cn } from "@/lib/utils/cn";
 import { BusinessBadge, businessPanel } from "./business-ui";
 
@@ -50,8 +49,8 @@ export function AccountSettings() {
       <h2 id="business-profile-settings" className="mt-3 text-lg font-semibold">Business profile</h2>
       <p className="mt-1 text-sm leading-6 text-text-secondary">Edit the business name and contact details clients see.</p>
       <dl className="mt-5 space-y-3 text-sm">
-        <div><dt className="text-xs text-text-secondary">Business name</dt><dd className="mt-1 font-semibold">{profile.brand}</dd></div>
-        <div><dt className="text-xs text-text-secondary">Business email</dt><dd className="mt-1 break-words">{profile.email || "Add a business email"}</dd></div>
+        <div><dt className="text-sm text-text-secondary">Business name</dt><dd className="mt-1 font-semibold">{profile.brand}</dd></div>
+        <div><dt className="text-sm text-text-secondary">Business email</dt><dd className="mt-1 break-words">{profile.email || "Add a business email"}</dd></div>
       </dl>
       <Link href="/planner/profile?tab=business-info" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-4")}>Open business info <ArrowRight className="size-4" aria-hidden="true" /></Link>
     </section>
@@ -76,7 +75,7 @@ export function PayAsYouPlan() {
       </div>
       <div className="rounded-xl bg-[#eef5ef] p-4 sm:p-5">
         <Wallet className="size-5 text-brand-primary" aria-hidden="true" />
-        <p className="mt-3 text-xs font-medium text-text-secondary">Available in your wallet</p>
+        <p className="mt-3 text-sm font-medium text-text-secondary">Available in your wallet</p>
         <p className="mt-1 text-2xl font-semibold tabular-nums text-brand-primary">{creditAmount(balance)}</p>
         <Link href="/planner/settings?tab=wallet&view=buy" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-primary hover:underline">Buy credits <ArrowRight className="size-4" aria-hidden="true" /></Link>
       </div>
@@ -96,6 +95,7 @@ export function PayAsYouPlan() {
 
 export function VerificationSettings() {
   const verified = usePlannerVerified();
+  const steps = useVerificationProgress(verified);
   const checkpoint = useVerificationCheckpoint();
   const saved = Boolean(checkpoint.updatedAt);
   return <section className={cn(businessPanel, "p-5 sm:p-7")} aria-labelledby="verification-settings">
@@ -107,7 +107,8 @@ export function VerificationSettings() {
         <p className="mt-1.5 text-sm leading-6 text-text-secondary">{verified ? "Your verification badge can appear on your planner profile." : "Confirm your contact details, identity and business information to apply for verification."}</p>
       </div>
     </div>
-    {!verified && <ol className="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{verificationSteps.map((step, index) => <li key={step.title} aria-current={saved && checkpoint.step === index ? "step" : undefined} className="rounded-xl border border-border-subtle bg-[#f9faf8] p-3 text-sm"><span className="mr-2 text-xs font-semibold text-brand-primary">{index + 1}</span>{step.title}</li>)}</ol>}
+    <p className="mt-5 text-sm text-text-secondary">{steps.filter(step => step.done).length} of 4 steps complete</p>
+    <ol aria-label="Verification steps" className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{steps.map(step => <li key={step.label} className="flex items-center gap-2 rounded-xl border border-border-subtle bg-[#f9faf8] p-3 text-sm">{step.done ? <Check aria-hidden="true" className="size-5 shrink-0 rounded-full bg-[#2c9062] p-0.5 text-white" /> : <Circle aria-hidden="true" className="size-5 shrink-0 text-text-tertiary" />}{step.label}<span className="sr-only">{step.done ? "complete" : "incomplete"}</span></li>)}</ol>
     <Link href="/planner/verification?from=settings" className={cn(buttonVariants({ size: "sm" }), "mt-5")}>{verified ? "View verification" : saved ? "Continue verification" : "Start verification"}<ArrowRight className="size-4" aria-hidden="true" /></Link>
   </section>;
 }

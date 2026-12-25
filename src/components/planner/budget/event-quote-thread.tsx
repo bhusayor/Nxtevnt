@@ -29,14 +29,14 @@ function QuoteContact({ quote, message }: { quote: EventQuote; message?: string 
         try { await navigator.clipboard.writeText(message); setCopy("Copied"); }
         catch { setCopy("Select and copy the draft."); }
       }}>Copy</Button>}
-    {copy && <span role="status" className="text-xs text-text-secondary">{copy}</span>}
+    {copy && <span role="status" className="text-sm text-text-secondary">{copy}</span>}
   </div>;
 }
 
-export function QuoteNudge({ event, quote, onClose, onSaved, onCloseRequest, covered }: {
-  event: PlannerEvent; quote: EventQuote; onClose: () => void; onSaved: SaveNotice; onCloseRequest: () => void; covered?: boolean;
+export function QuoteNudge({ event, quote, onClose, onSaved, onCloseRequest, covered, recordEntry }: {
+  event: PlannerEvent; quote: EventQuote; onClose: () => void; onSaved: SaveNotice; onCloseRequest: () => void; covered?: boolean; recordEntry?:(entry:QuoteEntry)=>()=>void;
 }) {
-  const [draft, setDraft] = useState(() => draftQuoteFollowUp(quote.vendor, event.name, quote.item?.name || quote.request?.services.join(", ") || "your services"));
+  const [draft, setDraft] = useState(() => draftQuoteFollowUp(quote.vendor, quote.id.startsWith("manual-request:")?"the event":event.name, quote.item?.name || quote.request?.services.join(", ") || "your services"));
   const [channel, setChannel] = useState<QuoteChannel>("WhatsApp");
   const [error, setError] = useState("");
   function logFollowUp(e: FormEvent) {
@@ -44,7 +44,8 @@ export function QuoteNudge({ event, quote, onClose, onSaved, onCloseRequest, cov
     if (!draft.trim()) return;
     try {
       const now = new Date().toISOString();
-      const undo = addEventQuoteEntry(event, quote, { id: crypto.randomUUID(), kind: "asked", at: now, body: draft.trim(), channel, nimi: true });
+      const entry:QuoteEntry={ id: crypto.randomUUID(), kind: "asked", at: now, body: draft.trim(), channel, nimi: true };
+      const undo = recordEntry ? recordEntry(entry) : addEventQuoteEntry(event, quote, entry);
       onSaved("Follow-up recorded.", undo); onClose();
     } catch (problem) { setError(problem instanceof Error ? problem.message : "Couldn’t save the follow-up."); }
   }
@@ -109,7 +110,7 @@ function QuoteComposer({ event, quote, kind, onClose, onSaved }: { event: Planne
     </div>
   </form>;
   return <form className={cn(panel, "space-y-4 p-4 sm:p-5")} onSubmit={submit}>
-    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{title}</h3>{kind === "asked" && <Button size="sm" variant="outline" type="button" disabled={!body.trim()} onClick={() => setMessage(draftQuoteFollowUp(quote.vendor, event.name, quote.item?.name || "your quote", body))} leadingIcon={<Star className="size-4" />}>Draft it for me</Button>}</div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{title}</h3>{kind === "asked" && <Button size="sm" variant="outline" type="button" disabled={!body.trim()} onClick={() => setMessage(draftQuoteFollowUp(quote.vendor, quote.id.startsWith("manual-request:")?"the event":event.name, quote.item?.name || "your quote", body))} leadingIcon={<Star className="size-4" />}>Draft it for me</Button>}</div>
     <Textarea className="text-base sm:text-sm" label={kind === "asked" ? "What you asked" : kind === "reply" ? (hasPrice && quote.price ? "What changed" : "What they said") : "Note for your team"} rows={3} maxLength={3000} value={body} onChange={e => { setBody(e.target.value); setMessage(undefined); }} />
     {kind !== "note" && <QuoteChannelPicker label={kind === "asked" ? "How you asked" : "How they replied"} value={channel} onChange={setChannel} />}
     {kind === "asked" && message !== undefined && <div className="space-y-3 rounded-xl border border-border-subtle bg-background-subtle p-3 sm:p-4">
@@ -150,7 +151,7 @@ export function EventQuoteThread({ event, quote, onAction, onSaved, sample = fal
       <div className="min-w-0 space-y-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <QuoteStatusBadge quote={quote} /><QuoteValidity quote={quote} today={today} />
-          {quote.waitingSince && quote.status !== "booked" && !archived && <span className="rounded-full bg-[#fbf1da] px-2.5 py-1 text-xs font-semibold text-[#8a5b19]">{quote.status === "waiting" ? "Asked " : "Waiting for a reply · "}{waitingAge(quote.waitingSince, today).toLowerCase()}</span>}
+          {!quote.price && quote.waitingSince && quote.status !== "booked" && !archived && <span className="rounded-full bg-[#fbf1da] px-2.5 py-1 text-sm font-semibold text-[#8a5b19]">{quote.status === "waiting" ? "Asked " : "Waiting for a reply · "}{waitingAge(quote.waitingSince, today).toLowerCase()}</span>}
         </div>
         {quote.email && <p className="text-sm text-text-secondary [overflow-wrap:anywhere]">{quote.email}</p>}
         {quote.phone && <p className="text-sm text-text-secondary">{quote.phone}</p>}
@@ -158,14 +159,14 @@ export function EventQuoteThread({ event, quote, onAction, onSaved, sample = fal
       </div>
       <div className="space-y-3 rounded-xl bg-[#f7f9f5] p-4">
         <QuoteMoney quote={quote} currency={currency} />
-        {quote.item && <><p className="text-xs text-text-secondary">Item budget {quote.item.budgeted ? formatBudgetMoney(quote.item.budgeted, currency) : "not set"}</p><QuoteBudgetBar quote={quote} item={quote.item} currency={currency} /></>}
+        {quote.item && <><p className="text-sm text-text-secondary">Item budget {quote.item.budgeted ? formatBudgetMoney(quote.item.budgeted, currency) : "not set"}</p><QuoteBudgetBar quote={quote} item={quote.item} currency={currency} /></>}
         {!sample && <div className="flex flex-wrap gap-2">
           {archived ? <Button type="button" size="sm" variant="outline" onClick={() => onAction("restore")}>Bring back</Button> : <>
             <Button type="button" size="sm" variant="outline" onClick={() => onAction("edit")}>Edit details</Button>
             {!quote.item && <Button type="button" size="sm" variant="outline" onClick={() => onAction("assign")}>Link item</Button>}
             {quote.item && quote.price && quote.status !== "booked" && <Button type="button" size="sm" onClick={() => onAction("book")}>Book it</Button>}
             {quote.price && quoteValue(quote.price, currency) === undefined && <Button type="button" size="sm" variant="outline" onClick={() => onAction("edit")}>Add conversion rate</Button>}
-            {quote.waitingSince && quote.status !== "booked" && <Button type="button" size="sm" variant="outline" onClick={() => onAction("nudge")}>Nudge</Button>}
+            {!quote.price && quote.waitingSince && quote.status !== "booked" && <Button type="button" size="sm" variant="outline" onClick={() => onAction("nudge")}>Nudge</Button>}
           </>}
         </div>}
       </div>
@@ -173,17 +174,17 @@ export function EventQuoteThread({ event, quote, onAction, onSaved, sample = fal
     <section className={cn(panel, "space-y-5 p-4 sm:p-6")} aria-labelledby="quote-story">
       <h3 id="quote-story" className="text-lg font-semibold">The story so far</h3>
       {[...entriesByDay].map(([day, entries]) => <div key={day} className="space-y-3">
-        <div className="flex items-center gap-3 text-xs text-text-tertiary before:h-px before:flex-1 before:bg-border-subtle after:h-px after:flex-1 after:bg-border-subtle">{quoteDate(day)}</div>
+        <div className="flex items-center gap-3 text-sm text-text-tertiary before:h-px before:flex-1 before:bg-border-subtle after:h-px after:flex-1 after:bg-border-subtle">{quoteDate(day)}</div>
         {entries.map(entry => {
           const previous = previousByEntry.get(entry.id);
           const changedPrice = previous && (previous.amount !== entry.price?.amount || previous.currency !== entry.price?.currency);
           return <article key={entry.id} className={cn("w-fit max-w-[93%] space-y-2 rounded-xl border border-border-subtle px-3 py-3 sm:max-w-[78%] sm:px-4", entry.kind === "reply" ? "bg-[#f7f8f3]" : "ml-auto bg-[#eef5ed]", entry.kind === "note" && "bg-[#fff8e9]", entry.price && "w-[93%] border-[#d8e3d8] bg-white sm:w-[72%] sm:px-5")}>
-            <p className="flex flex-wrap items-center gap-x-2 text-xs text-text-secondary"><strong className="text-text-primary">{entry.kind === "reply" ? quote.vendor : entry.kind === "note" ? "Private note" : entry.kind === "closed" ? "You closed the wait" : entry.nimi ? "You, drafted by Nimi" : "You"}</strong>{entry.channel && <QuoteChannelTag channel={entry.channel} />}{entry.receivedBy && <span>Received by {entry.receivedBy}</span>}{entry.kind === "reply" && entry.nimi && <span>Logged with Nimi</span>}<time dateTime={entry.at}>{time.format(new Date(entry.at))}</time></p>
+            <p className="flex flex-wrap items-center gap-x-2 text-sm text-text-secondary"><strong className="text-text-primary">{entry.kind === "reply" ? quote.vendor : entry.kind === "note" ? "Private note" : entry.kind === "closed" ? "You closed the wait" : entry.nimi ? "You, drafted by Nimi" : "You"}</strong>{entry.channel && <QuoteChannelTag channel={entry.channel} />}{entry.receivedBy && <span>Received by {entry.receivedBy}</span>}{entry.kind === "reply" && entry.nimi && <span>Logged with Nimi</span>}<time dateTime={entry.at}>{time.format(new Date(entry.at))}</time></p>
             {entry.price && <div className="space-y-1">
-              <p className="text-xs font-semibold text-brand-primary">{changedPrice ? "New price" : previous ? "Quote details updated" : "Quote"}</p>
-              <p className="flex flex-wrap items-baseline gap-2 break-words text-xl font-semibold">{formatBudgetMoney(entry.price.amount, entry.price.currency)}{previous && changedPrice && <s className="text-xs font-normal text-text-secondary">{formatBudgetMoney(previous.amount, previous.currency)}</s>}</p>
-              {entry.price.validUntil && <p className="text-xs text-text-secondary">Valid until {quoteDate(entry.price.validUntil)}</p>}
-              {entry.price.deposit !== undefined && <p className="text-xs text-text-secondary">Deposit {formatQuoteDeposit(entry.price)}</p>}
+              <p className="text-sm font-semibold text-brand-primary">{changedPrice ? "New price" : previous ? "Quote details updated" : "Quote"}</p>
+              <p className="flex flex-wrap items-baseline gap-2 break-words text-xl font-semibold">{formatBudgetMoney(entry.price.amount, entry.price.currency)}{previous && changedPrice && <s className="text-sm font-normal text-text-secondary">{formatBudgetMoney(previous.amount, previous.currency)}</s>}</p>
+              {entry.price.validUntil && <p className="text-sm text-text-secondary">Valid until {quoteDate(entry.price.validUntil)}</p>}
+              {entry.price.deposit !== undefined && <p className="text-sm text-text-secondary">Deposit {formatQuoteDeposit(entry.price)}</p>}
               {entry.price.includes && <p className="whitespace-pre-wrap break-words text-sm">Includes {entry.price.includes}</p>}
             </div>}
             {(entry.price?.attachments ?? entry.attachments)?.map(file => <QuoteFile key={file.id} file={file} preview />)}
@@ -195,7 +196,7 @@ export function EventQuoteThread({ event, quote, onAction, onSaved, sample = fal
     </section>
     {!sample && (composer && !archived ? <QuoteComposer key={composer} kind={composer} event={event} quote={quote} onClose={() => setComposer(null)} onSaved={onSaved} /> : !archived && <div className={cn(panel, "space-y-2 p-4")}>
       <div className="flex flex-wrap gap-2">{([{ kind: "reply", label: "They replied" }, { kind: "asked", label: "I asked" }, { kind: "note", label: "Note" }] as const).map(option => <Button key={option.kind} size="sm" type="button" variant="outline" disabled={quote.status === "booked" && option.kind !== "note"} onClick={() => setComposer(option.kind)}>{option.label}</Button>)}</div>
-      <p className="text-xs text-text-secondary">Talk to the vendor on WhatsApp, by email or on a call. Use this history to record what was said.</p>
+      <p className="text-sm text-text-secondary">Talk to the vendor on WhatsApp, by email or on a call. Use this history to record what was said.</p>
     </div>)}
   </div>;
 }

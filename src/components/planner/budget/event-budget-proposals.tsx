@@ -28,7 +28,7 @@ export function EventBudgetProposals({ event, initialTab = "budget", initialQuot
       <entry.icon className="size-4 shrink-0" aria-hidden="true" />{entry.label}
     </button>)}
   </div>;
-  if (tab === "budget") return <BudgetWorkspace fixedEventId={event.id} embedded navigation={navigation} initialTab={initialTab} />;
+  if (tab === "budget") return <BudgetWorkspace fixedEventId={event.id} embedded navigation={navigation} view="overview" initialTab={initialTab} />;
   return <div className="space-y-5">{navigation}
     <div role="tabpanel" id={`budget-${tab}-panel`} aria-labelledby={`budget-${tab}-tab`}>
       {tab === "quotes" ? <EventQuotesWorkspace event={event} {...budgetContext([event], store, event.id, event.currency || "NGN")} initialQuoteId={linkedQuote} /> :

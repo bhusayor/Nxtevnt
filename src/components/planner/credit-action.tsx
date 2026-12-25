@@ -18,7 +18,7 @@ export function CreditCost({ required, balance, detail, className }: {
     <div>
       {short && <p className="font-semibold">Not enough credits</p>}
       <p className="tabular-nums">Uses {creditAmount(required)} <span aria-hidden="true">·</span> {creditAmount(balance)} available</p>
-      {detail && <p className="mt-0.5 text-xs opacity-85">{detail}</p>}
+      {detail && <p className="mt-0.5 text-sm opacity-85">{detail}</p>}
     </div>
   </div>;
 }

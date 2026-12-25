@@ -24,7 +24,7 @@ export function WorkspaceSwitcher({ role = "planner" }: { role?: WorkspaceRole }
 
   return (
     <Select.Root value={role} onValueChange={switchWorkspace}>
-      <Select.Trigger aria-label={`Switch workspace, ${current.title}`} className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-white/90 bg-white/85 px-2 text-xs font-semibold text-text-primary shadow-sm transition-colors hover:bg-white data-[state=open]:bg-surface-selected sm:h-10 sm:gap-2 sm:px-3">
+      <Select.Trigger aria-label={`Switch workspace, ${current.title}`} className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-white/90 bg-white/85 px-2 text-sm font-semibold text-text-primary shadow-sm transition-colors hover:bg-white data-[state=open]:bg-surface-selected sm:h-10 sm:gap-2 sm:px-3">
         <span className={`flex size-6 shrink-0 items-center justify-center rounded-full ${current.tone}`}><Icon className="size-4" weight="bold" aria-hidden="true" /></span>
         <Select.Value><span className="sr-only sm:not-sr-only">{current.title}</span></Select.Value>
         <Select.Icon className="max-[359px]:hidden"><ChevronDown className="size-4 text-text-secondary" weight="bold" aria-hidden="true" /></Select.Icon>
@@ -32,13 +32,13 @@ export function WorkspaceSwitcher({ role = "planner" }: { role?: WorkspaceRole }
       <Select.Portal>
         <Select.Content position="popper" align="end" sideOffset={8} className="z-50 w-72 overflow-hidden rounded-[var(--radius-lg)] border border-border-subtle bg-white p-1.5 shadow-[var(--shadow-md)]">
           <Select.Viewport>
-            <p className="px-3 pt-2 pb-2.5 text-[0.625rem] font-semibold uppercase tracking-[0.12em] text-text-tertiary">Switch workspace</p>
+            <p className="px-3 pt-2 pb-2.5 text-sm font-semibold uppercase tracking-[0.12em] text-text-tertiary">Switch workspace</p>
             {roles.map((item) => {
               const RoleIcon = item.icon;
               return (
                 <Select.Item key={item.value} value={item.value} className="relative flex cursor-pointer items-center gap-3 rounded-[var(--radius-md)] p-3 pr-8 outline-none data-[highlighted]:bg-background data-[state=checked]:bg-surface-selected">
                   <span className={`flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-md)] ${item.tone}`}><RoleIcon className="size-5" weight="bold" aria-hidden="true" /></span>
-                  <div><Select.ItemText><span className="text-sm font-semibold text-text-primary">{item.title}</span></Select.ItemText><p className="mt-0.5 text-[0.6875rem] text-text-secondary">{item.description}</p></div>
+                  <div><Select.ItemText><span className="text-sm font-semibold text-text-primary">{item.title}</span></Select.ItemText><p className="mt-0.5 text-sm text-text-secondary">{item.description}</p></div>
                   <Select.ItemIndicator className="absolute right-3 text-brand-primary"><Check className="size-4" weight="bold" aria-hidden="true" /></Select.ItemIndicator>
                 </Select.Item>
               );

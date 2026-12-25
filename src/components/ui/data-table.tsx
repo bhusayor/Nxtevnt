@@ -42,7 +42,7 @@ type TableHeadProps = ThHTMLAttributes<HTMLTableCellElement> & {
 export function TableHead({ children, sortable, sortDirection, onSort, className, ...props }: TableHeadProps) {
   const Icon = sortDirection === "asc" ? ArrowUp : sortDirection === "desc" ? ArrowDown : ArrowUpDown;
   return (
-    <th scope="col" aria-sort={sortDirection === "asc" ? "ascending" : sortDirection === "desc" ? "descending" : undefined} className={cn("h-10 whitespace-nowrap px-4 text-[0.6875rem] font-semibold tracking-[0.025em] text-text-tertiary uppercase", className)} {...props}>
+    <th scope="col" aria-sort={sortDirection === "asc" ? "ascending" : sortDirection === "desc" ? "descending" : undefined} className={cn("h-10 whitespace-nowrap px-4 text-sm font-semibold tracking-[0.025em] text-text-tertiary uppercase", className)} {...props}>
       {sortable ? <button type="button" onClick={onSort} className="inline-flex items-center gap-1.5 rounded-[var(--radius-xs)] hover:text-text-primary"><span>{children}</span><Icon aria-hidden="true" className="size-3.5 text-text-tertiary" /></button> : children}
     </th>
   );
@@ -53,7 +53,7 @@ export function TableRow({ className, ...props }: HTMLAttributes<HTMLTableRowEle
 }
 
 export function TableCell({ className, ...props }: TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn("h-12 px-4 py-2 align-middle text-[0.8125rem] text-text-secondary", className)} {...props} />;
+  return <td className={cn("h-12 px-4 py-2 align-middle text-sm text-text-secondary", className)} {...props} />;
 }
 
 export function TableActions({ children, label = "Row actions" }: { children: ReactNode; label?: string }) {

@@ -35,7 +35,7 @@ export function EventTypePicker({ value, onChange, error }: { value: string; onC
           </label>
         ))}
       </div>
-      {error && <p id="event-type-error" role="alert" className="mt-2 text-xs text-error">{error}</p>}
+      {error && <p id="event-type-error" role="alert" className="mt-2 text-sm text-error">{error}</p>}
     </fieldset>
   );
 }

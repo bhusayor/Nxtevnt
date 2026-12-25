@@ -32,8 +32,8 @@ export function ResetPasswordForm() {
     <AuthFormHeader title="Choose a new password" description="Create a strong password you haven’t used before." />
     <form onSubmit={submit} noValidate className="space-y-5">
       <PasswordField id="reset-password" value={password} onValueChange={(value) => { setPassword(value); setError(""); }} autoComplete="new-password" />
-      <div><label htmlFor="reset-confirm" className="mb-2 block text-xs font-semibold text-text-primary">Confirm new password</label><input id="reset-confirm" type="password" autoComplete="new-password" required value={confirm} onChange={(event) => { setConfirm(event.target.value); setError(""); }} className="h-10 w-full rounded-lg border border-border-default bg-white px-3 text-sm outline-none focus:border-brand-primary" /></div>
-      {error && <p role="alert" className="rounded-lg bg-error-soft p-3 text-xs text-error">{error}</p>}
+      <div><label htmlFor="reset-confirm" className="mb-2 block text-sm font-semibold text-text-primary">Confirm new password</label><input id="reset-confirm" type="password" autoComplete="new-password" required value={confirm} onChange={(event) => { setConfirm(event.target.value); setError(""); }} className="h-10 w-full rounded-lg border border-border-default bg-white px-3 text-sm outline-none focus:border-brand-primary" /></div>
+      {error && <p role="alert" className="rounded-lg bg-error-soft p-3 text-sm text-error">{error}</p>}
       <Button type="submit" fullWidth className="h-11" trailingIcon={<ArrowRight className="size-4" aria-hidden="true" />}>Continue</Button>
     </form>
   </div>;

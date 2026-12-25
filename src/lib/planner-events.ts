@@ -67,7 +67,7 @@ export type EventItem = {
 
 export type TaskStatus = "todo" | "in-progress" | "completed" | "blocked";
 type LegacyTaskStatus = "ongoing" | "review" | "canceled" | "archived";
-export type TaskComment = { id: string; body: string; author: string; createdAt: string };
+export type TaskComment = { id: string; body: string; author: string; createdAt: string; authorRole?: "client" | "team" };
 
 export function taskStatus(task: EventItem): TaskStatus {
   if (task.status === "ongoing" || task.status === "review") return "in-progress";
@@ -76,7 +76,7 @@ export function taskStatus(task: EventItem): TaskStatus {
 }
 
 export function isTaskComplete(task: EventItem) { return taskStatus(task) === "completed"; }
-export function isTaskActive(task: EventItem) { return ["todo", "in-progress", "completed", "blocked"].includes(taskStatus(task)); }
+export function isTaskActive(task: EventItem) { return task.status !== "archived" && task.status !== "canceled"; }
 
 export type EventTaskGroup = {
   id: string;

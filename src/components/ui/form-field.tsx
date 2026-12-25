@@ -50,7 +50,7 @@ export function FormField({
         <p
           id={messageId}
           className={cn(
-            "flex items-start gap-1.5 text-xs leading-5",
+            "flex items-start gap-1.5 text-sm leading-5",
             error && "text-error",
             success && "text-success",
             !error && !success && "text-text-tertiary",

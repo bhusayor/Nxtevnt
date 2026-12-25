@@ -21,8 +21,8 @@ export function Toast({ tone = "info", title, children, action, meta, dismissibl
       <span aria-hidden="true" className={cn("absolute inset-y-0 left-0 w-[3px]", config.accent)} />
       <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-md)]", config.iconStyles)}><Icon aria-hidden="true" className="size-4" /></span>
       <div className="min-w-0 flex-1">
-        <div className="flex items-start justify-between gap-3"><p className="text-[0.8125rem] font-semibold leading-5 text-text-primary">{title}</p>{meta ? <span className="shrink-0 text-[0.6875rem] text-text-tertiary">{meta}</span> : null}</div>
-        {children ? <div className="mt-0.5 text-xs leading-5 text-text-secondary">{children}</div> : null}
+        <div className="flex items-start justify-between gap-3"><p className="text-sm font-semibold leading-5 text-text-primary">{title}</p>{meta ? <span className="shrink-0 text-sm text-text-tertiary">{meta}</span> : null}</div>
+        {children ? <div className="mt-0.5 text-sm leading-5 text-text-secondary">{children}</div> : null}
         {action ? <div className="mt-2 -ml-2">{action}</div> : null}
       </div>
       {dismissible ? <button type="button" aria-label="Dismiss notification" className="-mt-1 -mr-1 flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-text-tertiary transition-colors hover:bg-background-subtle hover:text-text-primary"><X aria-hidden="true" className="size-3.5" /></button> : null}
@@ -33,7 +33,7 @@ export function Toast({ tone = "info", title, children, action, meta, dismissibl
 export function InlineFeedback({ tone = "info", children }: { tone?: FeedbackTone; children: ReactNode }) {
   const config = toneConfig[tone];
   const Icon = config.icon;
-  return <p role={tone === "error" ? "alert" : "status"} className={cn("flex items-center gap-2 text-xs font-medium", tone === "success" && "text-success", tone === "warning" && "text-warning", tone === "error" && "text-error", tone === "info" && "text-info")}><Icon aria-hidden="true" className="size-3.5 shrink-0" />{children}</p>;
+  return <p role={tone === "error" ? "alert" : "status"} className={cn("flex items-center gap-2 text-sm font-medium", tone === "success" && "text-success", tone === "warning" && "text-warning", tone === "error" && "text-error", tone === "info" && "text-info")}><Icon aria-hidden="true" className="size-3.5 shrink-0" />{children}</p>;
 }
 
 type StatePanelProps = {

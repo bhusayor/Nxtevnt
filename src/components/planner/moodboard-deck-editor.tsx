@@ -30,11 +30,11 @@ const toolbarButton = "grid size-8 shrink-0 place-items-center rounded-lg text-t
 
 function PageLayouts({ value, onChange }: { value: PresentationLayout; onChange: (layout: PresentationLayout) => void }) {
   return <fieldset className="min-w-0">
-    <legend className="mb-2 text-xs font-semibold text-text-secondary">Page layout</legend>
+    <legend className="mb-2 text-sm font-semibold text-text-secondary">Page layout</legend>
     <div className="grid grid-cols-3 gap-1.5 min-[450px]:grid-cols-5 sm:gap-2">
       {presentationLayouts.map(layout => {
         const label = layout === "notes" ? "Image + notes" : layout === 1 ? "1 image" : `${layout} images`;
-        return <button key={layout} type="button" aria-pressed={value === layout} onClick={() => onChange(layout)} className="group flex min-w-0 flex-col items-center gap-1.5 rounded-xl border border-border-default bg-surface px-1 py-2 text-center text-xs font-medium leading-4 text-text-secondary hover:border-brand-primary/35 hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-brand-primary aria-pressed:border-brand-primary/55 aria-pressed:bg-surface-selected aria-pressed:text-brand-primary">
+        return <button key={layout} type="button" aria-pressed={value === layout} onClick={() => onChange(layout)} className="group flex min-w-0 flex-col items-center gap-1.5 rounded-xl border border-border-default bg-surface px-1 py-2 text-center text-sm font-medium leading-4 text-text-secondary hover:border-brand-primary/35 hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-brand-primary aria-pressed:border-brand-primary/55 aria-pressed:bg-surface-selected aria-pressed:text-brand-primary">
           <span aria-hidden="true" className="flex h-8 w-14 flex-col gap-0.5 rounded-md border border-current/35 p-1">
             <span className="h-0.5 w-3 rounded bg-current opacity-40" />
             <span className="flex min-h-0 flex-1 gap-0.5">
@@ -249,10 +249,10 @@ export function MoodboardDeckEditor({ deck, event, brand, onSave, onClose }: Pro
           <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-white px-3 py-2.5 sm:px-5">
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <button type="button" onClick={close} aria-label="Back to Mood Boards" className={toolbarButton}><ArrowLeft className="size-5" /></button>
-              <div className="min-w-0"><h2 className="truncate text-sm font-semibold">{draft.title || "Untitled presentation"}</h2><p className="mt-0.5 truncate text-xs text-text-secondary">{event.name}</p></div>
+              <div className="min-w-0"><h2 className="truncate text-sm font-semibold">{draft.title || "Untitled presentation"}</h2><p className="mt-0.5 truncate text-sm text-text-secondary">{event.name}</p></div>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
-              {dirty ? <Button type="button" size="sm" variant="ghost" onClick={saveDraft}>Save changes</Button> : <span className="hidden items-center gap-1 px-2 text-xs text-text-secondary sm:inline-flex"><Check className="size-3.5 text-brand-primary" />Saved</span>}
+              {dirty ? <Button type="button" size="sm" variant="ghost" onClick={saveDraft}>Save changes</Button> : <span className="hidden items-center gap-1 px-2 text-sm text-text-secondary sm:inline-flex"><Check className="size-3.5 text-brand-primary" />Saved</span>}
               <Button ref={previewButton} type="button" size="sm" variant="outline" leadingIcon={<Eye className="size-4" />} onClick={showPreview}>Preview</Button>
               <Button type="button" size="sm" leadingIcon={<Download className="size-4" />} onClick={() => { if (saveDraft()) setShowExport(true); }}>Export</Button>
             </div>
@@ -262,7 +262,7 @@ export function MoodboardDeckEditor({ deck, event, brand, onSave, onClose }: Pro
           </div>}
           <div className="min-h-0 flex-1 overflow-y-auto xl:grid xl:grid-cols-[10rem_minmax(0,1fr)_17rem] xl:overflow-hidden 2xl:grid-cols-[12rem_minmax(0,1fr)_20rem]">
             <aside aria-label="Presentation pages" className="min-w-0 border-b border-border-subtle bg-[#fbfcf9] p-3 xl:flex xl:min-h-0 xl:flex-col xl:border-r xl:border-b-0">
-              <h3 className="mb-2 text-xs font-semibold text-text-secondary">Pages <span className="ml-1 font-normal">{draft.pages.length + 1}</span></h3>
+              <h3 className="mb-2 text-sm font-semibold text-text-secondary">Pages <span className="ml-1 font-normal">{draft.pages.length + 1}</span></h3>
               <ol ref={pageRail} className="flex gap-2 overflow-x-auto p-1 xl:min-h-0 xl:flex-col xl:overflow-x-hidden xl:overflow-y-auto">
                 {[null, ...draft.pages].map((entry, position) => {
                   const selected = pageId === (entry?.id ?? null);
@@ -273,7 +273,7 @@ export function MoodboardDeckEditor({ deck, event, brand, onSave, onClose }: Pro
                     <button type="button" aria-current={selected ? "page" : undefined} onClick={() => selectPage(entry?.id ?? null)}
                       className={cn("block w-full rounded-lg border px-2 py-1.5 text-left focus-visible:outline-2 focus-visible:outline-brand-primary", selected ? "border-brand-primary/50 bg-[#e9f1e8]" : "border-transparent hover:border-border-subtle hover:bg-white", entry && pageDrop?.pageId === entry.id && "opacity-55")}>
                       <span className="pointer-events-none block"><DeckCanvas scene={presentationScene(draft, context, position)} /></span>
-                      <span className={cn("mt-1.5 flex min-w-0 items-center gap-1.5 text-xs", canDrag && "pr-6")}>
+                      <span className={cn("mt-1.5 flex min-w-0 items-center gap-1.5 text-sm", canDrag && "pr-6")}>
                         <span className="shrink-0 text-text-tertiary">{position + 1}</span><span className="truncate font-medium">{entry ? pageLabel(entry) : "Cover"}</span>
                       </span>
                     </button>
@@ -306,15 +306,15 @@ export function MoodboardDeckEditor({ deck, event, brand, onSave, onClose }: Pro
                       <div className="flex min-w-36 flex-1 items-center gap-2.5">
                         {selectedPhoto && <span className="relative size-10 shrink-0 overflow-hidden rounded-lg"><MoodboardImage source={selectedPhoto.image} alt="" sizes="40px" /></span>}
                         <div className="min-w-0">
-                          <h4 className="text-xs font-semibold text-text-primary">Image {selectedSlot + 1} of {page.slots.length}</h4>
-                          <p className="truncate text-xs leading-5 text-text-secondary">{selectedPhoto?.title ?? (placement ? "Image unavailable" : "Empty slot")}</p>
+                          <h4 className="text-sm font-semibold text-text-primary">Image {selectedSlot + 1} of {page.slots.length}</h4>
+                          <p className="truncate text-sm leading-5 text-text-secondary">{selectedPhoto?.title ?? (placement ? "Image unavailable" : "Empty slot")}</p>
                         </div>
                       </div>
                       <div role="group" aria-label={`Actions for image ${selectedSlot + 1}`} className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
                         {selectedPhoto && placement ? <>
                           <Button type="button" variant="outline" size="sm" leadingIcon={<RotateCcw className="size-3.5" />} onClick={() => chooseImage(selectedSlot)}>Replace</Button>
                           <Button type="button" variant="ghost" size="sm" className="text-error hover:bg-error-soft hover:text-error" leadingIcon={<Trash2 className="size-3.5" />} onClick={removeImage}>Remove</Button>
-                          {destinations.length > 0 && <Select key={page.id + selectedSlot} ariaLabel={`Move image ${selectedSlot + 1} to page`} value="" placeholder="Move to page" options={destinations} onValueChange={id => movePlacement(selectedSlot, id)} className="h-8 min-w-32 rounded-xl px-2.5 text-xs data-[placeholder]:text-text-secondary" contentClassName="max-w-[min(22rem,calc(100vw-1rem))] [&_[role=option]]:[overflow-wrap:anywhere]" />}
+                          {destinations.length > 0 && <Select key={page.id + selectedSlot} ariaLabel={`Move image ${selectedSlot + 1} to page`} value="" placeholder="Move to page" options={destinations} onValueChange={id => movePlacement(selectedSlot, id)} className="h-8 min-w-32 rounded-xl px-2.5 text-sm data-[placeholder]:text-text-secondary" contentClassName="max-w-[min(22rem,calc(100vw-1rem))] [&_[role=option]]:[overflow-wrap:anywhere]" />}
                           <Button type="button" variant="outline" size="sm" leadingIcon={<Plus className="size-3.5" />} onClick={() => movePlacement(selectedSlot, emptyPresentationPage(crypto.randomUUID()))}>Move to a new page</Button>
                         </> : <Button type="button" variant="outline" size="sm" leadingIcon={<ImageIcon className="size-3.5" />} onClick={() => chooseImage(selectedSlot)}>Choose image</Button>}
                       </div>
@@ -322,15 +322,15 @@ export function MoodboardDeckEditor({ deck, event, brand, onSave, onClose }: Pro
                     {selectedPhoto && placement && <Input label="Caption" aria-label={`Caption for image ${selectedSlot + 1}`} value={placement.caption ?? selectedPhoto.title} maxLength={95} disabled={draft.options.comments && Boolean(selectedPhoto.comments?.length)} onChange={e => {
                       const caption = e.target.value;
                       changePage(entry => ({ ...entry, slots: entry.slots.map((item, at) => at === selectedSlot ? { ...placement, caption } : item) }));
-                    }} className="h-8 text-xs" />}
+                    }} className="h-8 text-sm" />}
                   </section>
                   {unplaced.length > 0 && <section className="rounded-xl border border-dashed border-border-default bg-surface p-3 sm:p-4" aria-label="Unplaced images">
-                    <h4 className="mb-2.5 text-xs font-semibold">Not placed on this page <span className="ml-1 font-normal text-text-secondary">{unplaced.length}</span></h4>
+                    <h4 className="mb-2.5 text-sm font-semibold">Not placed on this page <span className="ml-1 font-normal text-text-secondary">{unplaced.length}</span></h4>
                     <div className="flex flex-wrap gap-2">{unplaced.map(item => {
                       const photo = images.get(item.photoId);
                       return photo && <button type="button" key={item.photoId} onClick={() => place(photo, selectedSlot)} onDragStart={e => dragPhoto(e, photo.id)} draggable className="relative aspect-video w-20 overflow-hidden rounded-lg border border-border-default focus-visible:outline-2 focus-visible:outline-brand-primary" aria-label={`Place ${photo.title} in image slot ${selectedSlot + 1}`} title={photo.title}><MoodboardImage source={photo.image} alt="" sizes="80px" /></button>;
                     })}</div>
-                    <p className="mt-2 text-xs text-text-secondary">Use a layout with more slots, or select or drag an image to place it.</p>
+                    <p className="mt-2 text-sm text-text-secondary">Use a layout with more slots, or select or drag an image to place it.</p>
                   </section>}
                   <section className="grid gap-3 rounded-xl border border-border-subtle bg-white p-3 sm:grid-cols-2 sm:p-4" aria-label="Page details">
                     <Input label="Page title" value={page.title} onChange={e => { const title = e.target.value; changePage(current => ({ ...current, title })); }} maxLength={90} placeholder="e.g. Reception tables" />
@@ -356,15 +356,15 @@ export function MoodboardDeckEditor({ deck, event, brand, onSave, onClose }: Pro
             <aside aria-label="Images and presentation options" className="min-w-0 space-y-4 border-t border-border-subtle bg-white p-3.5 sm:p-4 xl:overflow-y-auto xl:border-t-0 xl:border-l">
               <div>
                 <h3 ref={libraryHeading} tabIndex={-1} className="mb-1 text-sm font-semibold outline-none focus-visible:underline">Image library</h3>
-                <p role="status" className="mb-3 min-h-4 text-xs leading-4 text-text-secondary">{feedback || (page && targetSlot !== null ? `Choose an image for slot ${targetSlot + 1}.` : page ? "Select or drag a photo onto the page." : "Select an image to use it on the cover.")}</p>
+                <p role="status" className="mb-3 min-h-4 text-sm leading-4 text-text-secondary">{feedback || (page && targetSlot !== null ? `Choose an image for slot ${targetSlot + 1}.` : page ? "Select or drag a photo onto the page." : "Select an image to use it on the cover.")}</p>
                 <label className="sr-only" htmlFor="presentation-board-filter">Source board</label>
-                <select id="presentation-board-filter" value={boardFilter} onChange={e => handleBoard(e.target.value)} className="h-9 w-full min-w-0 rounded-lg border border-border-default bg-white px-2 text-xs">
+                <select id="presentation-board-filter" value={boardFilter} onChange={e => handleBoard(e.target.value)} className="h-9 w-full min-w-0 rounded-lg border border-border-default bg-white px-2 text-sm">
                   <option value="all">All selected boards</option>
                   {availableBoards.filter(board => draft.boardIds.includes(board.id)).map(board => <option key={board.id} value={board.id}>{board.title}</option>)}
                   {availableBoards.some(board => !draft.boardIds.includes(board.id)) && <optgroup label="Add another board">{availableBoards.filter(board => !draft.boardIds.includes(board.id)).map(board => <option key={board.id} value={`add:${board.id}`}>+ {board.title}</option>)}</optgroup>}
                 </select>
                 <Select label="Section" value={sections.includes(sectionFilter) ? sectionFilter : "all"} options={[{ value: "all", label: "All sections" }, ...sections.map(section => ({ value: section, label: section }))]} onValueChange={setSectionFilter} className="mt-2" />
-                <div role="group" aria-label="Filter images" className="my-3 flex flex-wrap gap-1">{["All", "Approved", "Liked", "Pinned"].map(filter => <button key={filter} type="button" aria-pressed={statusFilter === filter.toLowerCase()} onClick={() => setStatusFilter(filter.toLowerCase())} className="rounded-lg border border-border-subtle px-2 py-1 text-xs text-text-secondary aria-pressed:border-brand-primary/50 aria-pressed:bg-[#eef4ee] aria-pressed:text-brand-primary">{filter}</button>)}</div>
+                <div role="group" aria-label="Filter images" className="my-3 flex flex-wrap gap-1">{["All", "Approved", "Liked", "Pinned"].map(filter => <button key={filter} type="button" aria-pressed={statusFilter === filter.toLowerCase()} onClick={() => setStatusFilter(filter.toLowerCase())} className="rounded-lg border border-border-subtle px-2 py-1 text-sm text-text-secondary aria-pressed:border-brand-primary/50 aria-pressed:bg-[#eef4ee] aria-pressed:text-brand-primary">{filter}</button>)}</div>
                 <div className="grid grid-cols-2 gap-2">
                   {visibleImages.map(photo => {
                     const used = [
@@ -373,16 +373,16 @@ export function MoodboardDeckEditor({ deck, event, brand, onSave, onClose }: Pro
                     ];
                     return <button type="button" key={photo.id} onDragStart={e => dragPhoto(e, photo.id)} draggable onClick={() => place(photo)} aria-label={`Use ${photo.title}`} title={photo.title} className="min-w-0 rounded-lg border border-border-subtle bg-[#fafbf8] text-left hover:border-brand-primary/50 focus-visible:outline-2 focus-visible:outline-brand-primary">
                       <span className="relative block aspect-[4/3] overflow-hidden rounded-t-lg"><MoodboardImage source={photo.image} alt="" />{isPresentationImageApproved(photo) && <span className="absolute left-1 top-1 grid size-5 place-items-center rounded-full bg-[#e8f3e5] text-brand-primary" title="Approved"><Check className="size-3" /></span>}</span>
-                      <span className="block p-1.5"><span className="block truncate text-xs font-medium">{photo.title}</span>{used.length > 0 && <span className="mt-1 inline-flex rounded-full bg-[#e9f0e7] px-1.5 py-0.5 text-[0.625rem] text-brand-primary">{used.length === 1 ? "Page" : "Pages"} {used.join(", ")}</span>}</span>
+                      <span className="block p-1.5"><span className="block truncate text-sm font-medium">{photo.title}</span>{used.length > 0 && <span className="mt-1 inline-flex rounded-full bg-[#e9f0e7] px-1.5 py-0.5 text-sm text-brand-primary">{used.length === 1 ? "Page" : "Pages"} {used.join(", ")}</span>}</span>
                     </button>;
                   })}
                 </div>
-                {!visibleImages.length && <p className="rounded-lg border border-dashed border-border-default px-3 py-4 text-xs leading-5 text-text-secondary"><ImageIcon className="mb-1.5 size-4" />{allImages.length ? "No images match these filters." : "Choose a board with images to fill your pages."}</p>}
+                {!visibleImages.length && <p className="rounded-lg border border-dashed border-border-default px-3 py-4 text-sm leading-5 text-text-secondary"><ImageIcon className="mb-1.5 size-4" />{allImages.length ? "No images match these filters." : "Choose a board with images to fill your pages."}</p>}
               </div>
               <fieldset className="space-y-2 border-t border-border-subtle pt-4">
                 <legend className="float-left mb-3 w-full text-sm font-semibold">Options</legend>
-                {(Object.entries(optionLabels) as [keyof MoodboardPresentation["options"], string][]).map(([key, label]) => <label key={key} className="flex clear-both min-h-7 items-center justify-between gap-2 text-xs text-text-secondary"><span>{label}</span><input type="checkbox" className="size-4 shrink-0 accent-brand-primary" checked={draft.options[key]} onChange={e => { const checked = e.target.checked; change(current => ({ ...current, options: { ...current.options, [key]: checked } })); }} /></label>)}
-                {draft.options.comments && <p className="text-xs leading-5 text-text-secondary">The first comment on each image will appear in the presentation.</p>}
+                {(Object.entries(optionLabels) as [keyof MoodboardPresentation["options"], string][]).map(([key, label]) => <label key={key} className="flex clear-both min-h-7 items-center justify-between gap-2 text-sm text-text-secondary"><span>{label}</span><input type="checkbox" className="size-4 shrink-0 accent-brand-primary" checked={draft.options[key]} onChange={e => { const checked = e.target.checked; change(current => ({ ...current, options: { ...current.options, [key]: checked } })); }} /></label>)}
+                {draft.options.comments && <p className="text-sm leading-5 text-text-secondary">The first comment on each image will appear in the presentation.</p>}
               </fieldset>
             </aside>
           </div>

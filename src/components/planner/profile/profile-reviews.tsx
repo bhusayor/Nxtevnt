@@ -12,6 +12,7 @@ import { formatEventDate } from "@/lib/planner-events";
 import { updateClientReview } from "@/lib/planner-client-reviews";
 import { profileEventTypes, reviewCriteria, reviewStatuses, type ProfileReview } from "@/lib/planner-profile-types";
 import { cn } from "@/lib/utils/cn";
+import { TableIdentity } from "../business/business-ui";
 import { ProfileSection } from "./profile-fields";
 
 const statusStyles = { Pending: "bg-[#fff3da] text-[#795416]", "Verified by planner": "bg-[#e4f2e7] text-[#306445]", Disputed: "bg-error-soft text-error" };
@@ -26,34 +27,34 @@ const eventStyles = { Wedding: "bg-[#e4f2e7] text-[#306445]", Corporate: "bg-[#e
 
 function EventTypeBadge({ review }: { review: ProfileReview }) {
   const type = reviewType(review);
-  return <span className={cn("inline-block rounded-full px-2.5 py-1 text-[0.6875rem] font-medium", eventStyles[type])}>{type}</span>;
+  return <span className={cn("inline-block rounded-full px-2.5 py-1 text-sm font-medium", eventStyles[type])}>{type}</span>;
 }
 
 function ReviewStatusBadge({ review }: { review: ProfileReview }) {
   const status = reviewStatus(review);
-  return <span className={cn("inline-block rounded-full px-2.5 py-1 text-[0.6875rem] font-medium", statusStyles[status])}>{status}</span>;
+  return <span className={cn("inline-block rounded-full px-2.5 py-1 text-sm font-medium", statusStyles[status])}>{status}</span>;
 }
 
-function ReviewServices({ review }: { review: ProfileReview }) {
-  return review.services?.length ? <div className="flex min-w-0 flex-wrap gap-1">{review.services.map(service => <span key={service} className="max-w-full break-words rounded-full bg-[#eef2f7] px-2 py-1 text-[0.6875rem] text-text-secondary">{service}</span>)}</div> : <span className="text-xs text-text-tertiary">Not recorded</span>;
+function ReviewServices({ review, compact=false }: { review: ProfileReview; compact?:boolean }) {
+  return review.services?.length ? <div className={cn("flex min-w-0 gap-1",compact?"max-w-56 flex-nowrap":"flex-wrap")}>{(compact?review.services.slice(0,2):review.services).map(service => <span key={service} className={cn("max-w-full rounded-full bg-[#eef2f7] px-2 py-1 text-sm text-text-secondary",compact?"truncate":"break-words")} title={service}>{service}</span>)}{compact&&review.services.length>2&&<span className="shrink-0 text-sm text-text-secondary" title={review.services.slice(2).join(", ")}>+{review.services.length-2}</span>}</div> : <span className="text-sm text-text-tertiary">Not recorded</span>;
 }
 
 function ReviewDetails({ review, close, reply, dispute }: { review: ProfileReview; close: () => void; reply: () => void; dispute: () => void }) {
   return <ServiceDialog title="Review details" description={review.author} onClose={close} contentClassName="max-w-xl" footer={<div className="flex flex-wrap justify-end gap-2"><Button type="button" size="sm" variant="outline" className="border-error/30 text-error hover:border-error/50 hover:bg-error-soft" onClick={dispute}>Dispute review</Button><Button type="button" size="sm" onClick={reply}>{review.reply ? "Edit reply" : "Reply to review"}</Button></div>}>
     <dl className="grid gap-4 sm:grid-cols-2">
-      <div><dt className="mb-1.5 text-xs text-text-secondary">Event</dt><dd className="flex flex-wrap items-center gap-2 text-sm font-semibold">{review.eventName || "Event not recorded"}<EventTypeBadge review={review} /></dd>{review.eventDate && <dd className="mt-1 text-xs text-text-secondary">{formatEventDate(review.eventDate)}</dd>}</div>
-      <div><dt className="mb-1.5 text-xs text-text-secondary">Services</dt><dd><ReviewServices review={review} /></dd></div>
+      <div><dt className="mb-1.5 text-sm text-text-secondary">Event</dt><dd className="flex flex-wrap items-center gap-2 text-sm font-semibold">{review.eventName || "Event not recorded"}<EventTypeBadge review={review} /></dd>{review.eventDate && <dd className="mt-1 text-sm text-text-secondary">{formatEventDate(review.eventDate)}</dd>}</div>
+      <div><dt className="mb-1.5 text-sm text-text-secondary">Services</dt><dd><ReviewServices review={review} /></dd></div>
     </dl>
     <section aria-label="Review ratings" className="mt-4 rounded-xl border border-border-subtle bg-background-subtle px-4 py-3">
       <p className="flex flex-wrap items-center justify-center gap-2 pb-2 text-sm"><Star className="size-5 text-[#ad7926]" weight="fill" aria-hidden="true" /><strong className="text-lg tabular-nums">{review.rating.toFixed(2)}</strong><span className="text-text-secondary">Overall rating</span></p>
       <dl className="divide-y divide-border-subtle">{reviewCriteria.map(label => {
         const score = review.ratings?.[label];
-        return <div key={label} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-2 text-sm"><dt>{label}</dt><dd className="flex items-center gap-2 text-xs text-text-secondary">{score === undefined ? "Not provided" : <><span aria-hidden="true" className="flex gap-0.5 text-[#ad7926]">{scores.map(star => <Star key={star} className="size-3.5" weight={star <= score ? "fill" : "regular"} />)}</span><span className="whitespace-nowrap font-semibold tabular-nums">{score} / 5</span></>}</dd></div>;
+        return <div key={label} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-2 text-sm"><dt>{label}</dt><dd className="flex items-center gap-2 text-sm text-text-secondary">{score === undefined ? "Not provided" : <><span aria-hidden="true" className="flex gap-0.5 text-[#ad7926]">{scores.map(star => <Star key={star} className="size-3.5" weight={star <= score ? "fill" : "regular"} />)}</span><span className="whitespace-nowrap font-semibold tabular-nums">{score} / 5</span></>}</dd></div>;
       })}</dl>
     </section>
     <div className="mt-4"><ReviewStatusBadge review={review} /><p className="mt-2 whitespace-pre-wrap break-words text-sm text-text-secondary">{review.body}</p></div>
     {review.reply && <p className="mt-3 whitespace-pre-wrap break-words rounded-lg bg-background-subtle p-3 text-sm"><strong>Your reply</strong><br />{review.reply}</p>}
-    {review.disputeReason && <p className="mt-2 break-words text-xs text-error">{review.disputeReason}</p>}
+    {review.disputeReason && <p className="mt-2 break-words text-sm text-error">{review.disputeReason}</p>}
   </ServiceDialog>;
 }
 
@@ -69,7 +70,7 @@ function RatingDistribution({ title, reviews, score, large = false }: { title: s
   return <section className="rounded-xl border border-border-subtle p-3">
     <h3 className="text-sm font-semibold">{title}</h3>
     <div className="mt-3 grid grid-cols-4 gap-2">{buckets.map(({ start, counts, total }) =>
-      <div className="text-center text-xs text-text-secondary" key={start} aria-label={`${start} to ${start + 1} stars, ${total} ratings`}>
+      <div className="text-center text-sm text-text-secondary" key={start} aria-label={`${start} to ${start + 1} stars, ${total} ratings`}>
         <div aria-hidden="true" className={cn("mx-auto flex w-full max-w-11 flex-col-reverse overflow-hidden rounded-md bg-background-subtle", large ? "h-32" : "h-16")}>{profileEventTypes.map((type, index) => counts[index] > 0 && <span key={type} title={`${type}: ${counts[index]}`} style={{ height: `${100 * counts[index] / max}%`, backgroundColor: eventColors[type] }} />)}</div>
         <p className="mt-1.5">{start}–{start + 1}</p><p className="font-medium tabular-nums">{total}</p>
       </div>)}</div>
@@ -92,7 +93,7 @@ function ReviewAnalytics({ reviews, close }: { reviews: ProfileReview[]; close: 
         <dl className="space-y-2.5">{reviewCriteria.map(label => {
           const values = rows.flatMap(review => review.ratings?.[label] ?? []);
           const average = values.length ? values.reduce((total, value) => total + value, 0) / values.length : 0;
-          return <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_3rem] items-center gap-2 text-xs" key={label}><dt>{label}</dt><span className="h-2 rounded-full bg-background-subtle" aria-hidden="true"><span className="block h-full rounded-full bg-[#bd8c49]" style={{ width: `${20 * average}%` }} /></span><dd className="text-right font-semibold">{values.length ? `${formatScore(average)} / 5` : "—"}</dd></div>;
+          return <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_3rem] items-center gap-2 text-sm" key={label}><dt>{label}</dt><span className="h-2 rounded-full bg-background-subtle" aria-hidden="true"><span className="block h-full rounded-full bg-[#bd8c49]" style={{ width: `${20 * average}%` }} /></span><dd className="text-right font-semibold">{values.length ? `${formatScore(average)} / 5` : "—"}</dd></div>;
         })}</dl>
       </section>
       <RatingDistribution title="Ratings distribution" reviews={rows} score={review => review.rating} large />
@@ -102,7 +103,6 @@ function ReviewAnalytics({ reviews, close }: { reviews: ProfileReview[]; close: 
   </ServiceDialog>;
 }
 
-const reviewColumns = "lg:grid lg:grid-cols-[1fr_1.45fr_.65fr_1.4fr_.45fr_1fr_auto] lg:items-center lg:gap-x-3";
 const reviewHeadings = ["Client name", "Event name & date", "Event type", "Services", "Score", "Status", "Actions"];
 
 export function ProfileReviews({ reviews }: { reviews: ProfileReview[] }) {
@@ -160,37 +160,37 @@ export function ProfileReviews({ reviews }: { reviews: ProfileReview[] }) {
       </div>
       {filterCount > 0 && <Button className="mt-2" size="xs" variant="ghost" type="button" onClick={() => { setType("all"); setStatus("all"); setRating("all"); }}>Clear filters</Button>}
     </div>
-    {message && <p role="status" className="mb-3 text-xs text-text-secondary">{message}</p>}
-    {error && !reply && !dispute && <p role="alert" className="mb-3 text-xs text-error">{error}</p>}
+    {message && <p role="status" className="mb-3 text-sm text-text-secondary">{message}</p>}
+    {error && !reply && !dispute && <p role="alert" className="mb-3 text-sm text-error">{error}</p>}
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <p className="text-xs text-text-secondary" aria-live="polite">{rows.length} {rows.length === 1 ? "review" : "reviews"}</p>
+      <p className="text-sm text-text-secondary" aria-live="polite">{rows.length} {rows.length === 1 ? "review" : "reviews"}</p>
       <Button size="sm" type="button" variant="outline" leadingIcon={<ChartBar className="size-4" aria-hidden="true" />} onClick={() => setAnalytics(true)}>Review analytics</Button>
     </div>
-    {rows.length ? <div role="table" aria-label="Client reviews" className="overflow-hidden rounded-xl border border-border-subtle">
-      <div role="row" className={cn(reviewColumns, "sr-only bg-background-subtle px-4 py-2.5 text-xs font-semibold text-text-secondary lg:not-sr-only")}>{reviewHeadings.map(heading => <div key={heading} role="columnheader">{heading}</div>)}</div>
-      <div role="rowgroup" className="divide-y divide-border-subtle">{rows.map(review => <div role="row" key={review.id} className={cn(reviewColumns, "grid grid-cols-[1fr_auto] gap-2 px-4 py-3 text-sm")}>
-        <div role="cell" className="min-w-0 break-words font-semibold">{review.author}</div>
-        <div role="cell" className="col-span-2 min-w-0 break-words lg:col-auto"><span className="font-medium">{review.eventName || "Event not recorded"}</span>{review.eventDate && <span className="mt-0.5 block text-xs text-text-secondary">{formatEventDate(review.eventDate)}</span>}</div>
-        <div role="cell"><EventTypeBadge review={review} /></div>
-        <div role="cell" className="col-span-2 min-w-0 lg:col-auto"><ReviewServices review={review} /></div>
-        <div role="cell" className="inline-flex items-center gap-1 font-semibold"><Star className="size-4 shrink-0 text-[#ad7926]" weight="fill" />{formatScore(review.rating)}</div>
-        <div role="cell"><ReviewStatusBadge review={review} /></div>
-        <div role="cell" className="col-start-2 row-start-1 justify-self-end lg:col-start-auto lg:row-start-auto"><ActionMenu label={`Actions for ${review.author}’s review`} items={[
+    {rows.length ? <div className="overflow-x-auto rounded-xl border border-border-subtle"><table aria-label="Client reviews" className="planner-data-table w-full min-w-[1050px] text-left text-sm">
+      <thead className="bg-[#f5f8f4] text-sm uppercase text-text-tertiary"><tr>{reviewHeadings.map(heading => <th scope="col" key={heading} className="p-4 font-medium">{heading}</th>)}</tr></thead>
+      <tbody className="divide-y divide-border-subtle">{rows.map(review => <tr key={review.id}>
+        <td className="p-4 align-top"><TableIdentity name={review.author} /></td>
+        <td className="p-4 align-top"><span className="block max-w-52 truncate font-medium" title={review.eventName}>{review.eventName || "Event not recorded"}</span>{review.eventDate && <span className="mt-0.5 block text-sm text-text-secondary">{formatEventDate(review.eventDate)}</span>}</td>
+        <td className="p-4 align-top"><EventTypeBadge review={review} /></td>
+        <td className="p-4 align-top"><ReviewServices review={review} compact /></td>
+        <td className="whitespace-nowrap p-4 align-top"><Star className="mr-1 inline-block size-4 shrink-0 text-[#ad7926]" weight="fill" />{formatScore(review.rating)}</td>
+        <td className="p-4 align-top"><ReviewStatusBadge review={review} /></td>
+        <td className="p-4 align-top"><ActionMenu label={`Actions for ${review.author}’s review`} items={[
           { label: "View details", icon: <Eye />, onSelect: () => setDetails(review.id) },
           { label: review.reply ? "Edit reply" : "Reply to review", icon: <MessageSquareText />, onSelect: () => startReply(review) },
           { label: "Dispute review", icon: <AlertTriangle />, onSelect: () => startDispute(review), destructive: true },
           ...(reviewStatus(review) !== "Verified by planner" ? [{ label: "Verify review", icon: <Check />, onSelect: () => save(review.id, { status: "Verified by planner", disputeReason: undefined }) }] : []),
-        ]} /></div>
-      </div>)}</div>
-    </div> : <p className="rounded-xl bg-background-subtle p-5 text-sm text-text-secondary">{reviews.length ? "No reviews match these filters." : "No client reviews yet."}</p>}
+        ]} /></td>
+      </tr>)}</tbody>
+    </table></div> : <p className="rounded-xl bg-background-subtle p-5 text-sm text-text-secondary">{reviews.length ? "No reviews match these filters." : "No client reviews yet."}</p>}
     {reply && <ServiceDialog title="Reply to review" description={reviews.find(review => review.id === reply)?.author} onClose={() => { setReply(""); setError(""); }}>
       <form className="space-y-3" onSubmit={e => { e.preventDefault(); if (draft.trim() && save(reply, { reply: draft.trim() })) setReply(""); }}>
         <Textarea label="Your reply" value={draft} maxLength={2000} onChange={e => setDraft(e.target.value)} />
-        {error && <p role="alert" className="text-xs text-error">{error}</p>}
+        {error && <p role="alert" className="text-sm text-error">{error}</p>}
         <Button size="sm" type="submit" disabled={!draft.trim()}>Save reply</Button>
       </form>
     </ServiceDialog>}
     {analytics && <ReviewAnalytics reviews={reviews} close={() => setAnalytics(false)} />}
-    {selected && (dispute ? <ServiceDialog title="Dispute review" description={selected.author} onClose={() => { setDispute(""); setError(""); }}><form className="space-y-3" onSubmit={e => { e.preventDefault(); if (draft.trim() && save(selected.id, { status: "Disputed", disputeReason: draft.trim() })) setDispute(""); }}><Textarea label="Reason for dispute" required value={draft} onChange={e => setDraft(e.target.value)} maxLength={2000} />{error && <p role="alert" className="text-xs text-error">{error}</p>}<Button type="submit" disabled={!draft.trim()}>Save dispute</Button></form></ServiceDialog> : <ReviewDetails review={selected} close={() => setDetails("")} reply={() => startReply(selected)} dispute={() => startDispute(selected)} />)}
+    {selected && (dispute ? <ServiceDialog title="Dispute review" description={selected.author} onClose={() => { setDispute(""); setError(""); }}><form className="space-y-3" onSubmit={e => { e.preventDefault(); if (draft.trim() && save(selected.id, { status: "Disputed", disputeReason: draft.trim() })) setDispute(""); }}><Textarea label="Reason for dispute" required value={draft} onChange={e => setDraft(e.target.value)} maxLength={2000} />{error && <p role="alert" className="text-sm text-error">{error}</p>}<Button type="submit" disabled={!draft.trim()}>Save dispute</Button></form></ServiceDialog> : <ReviewDetails review={selected} close={() => setDetails("")} reply={() => startReply(selected)} dispute={() => startDispute(selected)} />)}
   </ProfileSection>;
 }

@@ -9,6 +9,7 @@ export type AttentionTab = "tasks" | "payments" | "inquiries" | "vendors";
 export type AttentionItem = {
   id: string; title: string; context: string; detail: string; href?: string;
   filterDate?: string;
+  event?: PlannerEvent;
   inquiry?: PlannerInquiry; overdue?: boolean; eventId?: string; task?: EventItem;
   vendorReply?: PlannerVendorReply;
   budgetItem?: BudgetItem;

@@ -7,15 +7,16 @@ Module._load = function(id, parent, main) {
   if (id === '@/components/ui/icons') return new Proxy({}, { get: (_, name) => stub(`Icon.${name}`) });
   if (id === '@radix-ui/react-dialog') return new Proxy({}, { get: (_, name) => stub(`Dialog.${name}`) });
   if (id.startsWith('@/components/ui/')) return new Proxy({}, { get: (_, name) => name === '__esModule' ? true : stub(name) });
-  if (id === '@/lib/planner-team') return { usePlannerTeam: () => [] };
+  if (id === '@/lib/planner-team') return { usePlannerTeam: () => [], plannerTeamMemberName: (_, name) => name };
   if (id === './use-task-plan-drag') return { useTaskPlanDrag: () => ({ drop: () => ({}), highlight: () => '', drag: null }) };
   if (id.startsWith('@/')) id = path.join(root, 'src', id.slice(2));
   return originalLoad.call(this, id, parent, main);
 };
 for (const ext of ['.ts', '.tsx']) Module._extensions[ext] = (mod, file) => mod._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: 1, target: 9, jsx: 4, esModuleInterop: true } }).outputText, file);
 global.window = { localStorage: { getItem: key => storage.get(key) || null, setItem: (key, value) => { if (fail) throw Error('Storage full'); storage.set(key, value); } }, dispatchEvent() {} };
-const hooks = Object.fromEntries(['useState', 'useRef', 'useEffect', 'useMemo', 'useCallback', 'useId'].map(key => [key, React[key]]));
+const hooks = Object.fromEntries(['useState', 'useRef', 'useEffect', 'useMemo', 'useCallback', 'useId', 'useSyncExternalStore'].map(key => [key, React[key]]));
 React.useState = initial => { const owner = active, index = cursor++; if (!(index in owner)) owner[index] = typeof initial === 'function' ? initial() : initial; return [owner[index], value => { owner[index] = typeof value === 'function' ? value(owner[index]) : value; }]; };
+React.useSyncExternalStore = (_, snapshot) => snapshot();
 React.useRef = initial => ({ current: initial }); React.useEffect = () => {}; React.useMemo = fn => fn(); React.useCallback = fn => fn; React.useId = () => 'destination-fixture';
 const walk = node => !node || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(walk) : [node, ...walk(node.props?.children)];
 const text = node => node == null || typeof node === 'boolean' ? '' : typeof node === 'string' || typeof node === 'number' ? String(node) : Array.isArray(node) ? node.map(text).join(' ') : text(node.props?.children);

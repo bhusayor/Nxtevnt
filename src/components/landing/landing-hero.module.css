@@ -151,7 +151,7 @@
   .headline { font-size: clamp(40px, 11.2vw, 68px); letter-spacing: -.065em; text-shadow: none; }
   .copy > p { margin-top: 5px; }
   .actions { margin-top: 19px; }
-  .actions .primary, .secondary { min-height: 46px; font-size: 13px; }
+  .actions .primary, .secondary { min-height: 46px; font-size: 14px; }
   .secondary { padding-inline: 14px; }
   .media {
     grid-area: film;

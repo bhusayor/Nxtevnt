@@ -37,7 +37,7 @@ function ArchivedPartnerWork({ event, person }: { event: PlannerEvent; person: E
       <h2 className="font-semibold">{serviceNames[count.kind]}</h2>
       <dl className="grid auto-cols-fr grid-flow-col gap-3 rounded-xl border border-border-subtle bg-white p-4 text-sm"><div><dt className="text-text-secondary">Requests</dt><dd className="text-lg font-semibold">{count.total}</dd></div><div><dt className="text-text-secondary">Confirmed</dt><dd className="text-lg font-semibold">{count.confirmed}</dd></div>{count.pending !== undefined && <div><dt className="text-text-secondary">Pending</dt><dd className="text-lg font-semibold">{count.pending}</dd></div>}</dl>
       <div className="grid gap-3 sm:grid-cols-2">{archive.options.filter(option => option.kind === count.kind).map(option => <article key={option.id} className="rounded-xl border border-border-subtle bg-white p-4">
-        <p className="flex flex-wrap items-center justify-between gap-2 font-semibold">{option.title}{option.paused && <span className="rounded-full bg-background-subtle px-2 py-1 text-xs font-medium text-text-secondary">Paused</span>}</p>
+        <p className="flex flex-wrap items-center justify-between gap-2 font-semibold">{option.title}{option.paused && <span className="rounded-full bg-background-subtle px-2 py-1 text-sm font-medium text-text-secondary">Paused</span>}</p>
         {option.hotelName && <p className="mt-1 text-sm text-text-secondary">{option.hotelName}</p>}
         {option.price > 0 && <p className="mt-1 text-sm text-text-secondary">{formatBudgetMoney(option.price, option.currency)}{option.kind === "accommodation" ? " / night" : ""}</p>}
       </article>)}</div>
@@ -65,7 +65,7 @@ export function PartnerEventWorkspace({ token }: { token: string }) {
 
   return <main className="min-h-dvh bg-[#f4f7f3] px-4 py-8 sm:px-8">
     <div className="mx-auto max-w-6xl space-y-4">
-      <p className="text-xs font-semibold uppercase tracking-[.16em] text-brand-primary">NXTEVNT</p>
+      <p className="text-sm font-semibold uppercase tracking-[.16em] text-brand-primary">NXTEVNT</p>
       {!ready ? <div className="h-44 animate-pulse rounded-xl bg-white" aria-label="Loading invitation" />
         : !event || !person || person.status === "cancelled" ? <section className="mx-auto max-w-lg rounded-2xl border border-border-subtle bg-white p-6 text-center">
           <LockSimple className="mx-auto size-7 text-brand-primary" /><h1 className="mt-3 text-xl font-semibold">Invite unavailable</h1>

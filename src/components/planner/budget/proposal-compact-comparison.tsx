@@ -1,4 +1,6 @@
 "use client";
+import { Input } from "@/components/ui/input";
+
 
 import { Fragment, useState, type FormEvent } from "react";
 import { ChevronDown, Pencil, Plus } from "@/components/ui/icons";
@@ -69,10 +71,10 @@ export function ProposalCompactComparison({ current, proposals, currency, target
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-subtle bg-white px-4 py-3">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="font-medium text-text-secondary">Client budget</span>
-        {editingTarget ? <form onSubmit={saveTarget} className="flex flex-wrap items-center gap-2"><input autoFocus aria-label="Client budget amount" inputMode="numeric" value={targetValue} onChange={(event) => { setTargetValue(event.target.value.replace(/[^\d]/g, "").slice(0, 15).replace(/\B(?=(\d{3})+(?!\d))/g, ",")); setTargetError(""); }} className="h-9 w-36 rounded-lg border border-border-default px-2 text-sm font-semibold tabular-nums outline-none focus:border-brand-primary" placeholder="Amount" /><Button type="submit" size="sm">Save</Button><button type="button" onClick={() => { setEditingTarget(false); setTargetError(""); }} className="text-sm text-text-secondary hover:underline">Cancel</button></form> : <><strong className="font-semibold tabular-nums">{target === null ? "Not set" : formatBudgetMoney(target, currency)}</strong><button type="button" aria-label={target === null ? "Set client budget" : "Edit client budget"} onClick={() => { setTargetValue(target === null ? "" : target.toLocaleString("en-NG")); setEditingTarget(true); }} className="inline-flex size-8 items-center justify-center rounded-lg text-brand-primary hover:bg-background-subtle"><Pencil className="size-4" aria-hidden="true" /></button></>}
+        {editingTarget ? <form onSubmit={saveTarget} className="flex flex-wrap items-center gap-2"><Input autoFocus aria-label="Client budget amount" inputMode="numeric" value={targetValue} onChange={(event) => { setTargetValue(event.target.value.replace(/[^\d]/g, "").slice(0, 15).replace(/\B(?=(\d{3})+(?!\d))/g, ",")); setTargetError(""); }} className="h-9 w-36 rounded-lg border border-border-default px-2 text-sm font-semibold tabular-nums outline-none focus:border-brand-primary" placeholder="Amount" /><Button type="submit" size="sm">Save</Button><button type="button" onClick={() => { setEditingTarget(false); setTargetError(""); }} className="text-sm text-text-secondary hover:underline">Cancel</button></form> : <><strong className="font-semibold tabular-nums">{target === null ? "Not set" : formatBudgetMoney(target, currency)}</strong><button type="button" aria-label={target === null ? "Set client budget" : "Edit client budget"} onClick={() => { setTargetValue(target === null ? "" : target.toLocaleString("en-NG")); setEditingTarget(true); }} className="inline-flex size-8 items-center justify-center rounded-lg text-brand-primary hover:bg-background-subtle"><Pencil className="size-4" aria-hidden="true" /></button></>}
       </div>
       <button type="button" disabled={!rows.length} onClick={() => setExpanded(allExpanded ? new Set() : new Set(rows.map((row) => row.key)))} className="min-h-9 text-sm font-semibold text-brand-primary hover:underline disabled:opacity-40">{allExpanded ? "Collapse all" : "Expand all"}</button>
-      {targetError && <p role="alert" className="w-full text-xs text-error">{targetError}</p>}
+      {targetError && <p role="alert" className="w-full text-sm text-error">{targetError}</p>}
     </div>
 
     <div className="overflow-x-auto rounded-xl border border-border-subtle bg-white">
@@ -80,20 +82,20 @@ export function ProposalCompactComparison({ current, proposals, currency, target
         <caption className="sr-only">Budget groups, current budget and three proposal slots in {currency}</caption>
         <colgroup><col style={{ width: "20%" }} />{[0, 1, 2, 3].map((index) => <col key={index} style={{ width: "20%" }} />)}</colgroup>
         <thead><tr>
-          <th scope="col" className="border-b border-border-subtle bg-[#fafbf9] p-3 align-top text-xs font-semibold uppercase tracking-wide text-text-secondary">Budget groups</th>
-          <th scope="col" className="border-b border-l border-r border-border-subtle bg-[#fafbf9] p-3 align-top"><div className="flex min-h-10 items-start"><p className="font-semibold">Current budget</p></div><p className="mt-1 text-lg font-semibold tabular-nums">{formatBudgetMoney(proposalTotal(current), currency)}</p><p className="mt-1 text-xs font-medium text-text-secondary">Invoiced so far {formatBudgetMoney(invoiced, currency)}</p><p className={cn("mt-1 text-xs font-semibold", differenceTone(proposalTotal(current), target))}>{difference(proposalTotal(current), target, currency)}</p><span className="mt-2 inline-flex rounded-full bg-[#eaf3ed] px-2 py-0.5 text-xs font-semibold text-brand-primary">Live with client</span></th>
+          <th scope="col" className="border-b border-border-subtle bg-[#fafbf9] p-3 align-top text-sm font-semibold uppercase tracking-wide text-text-secondary">Budget groups</th>
+          <th scope="col" className="border-b border-l border-r border-border-subtle bg-[#fafbf9] p-3 align-top"><div className="flex min-h-10 items-start"><p className="font-semibold">Current budget</p></div><p className="mt-1 text-lg font-semibold tabular-nums">{formatBudgetMoney(proposalTotal(current), currency)}</p><p className="mt-1 text-sm font-medium text-text-secondary">Invoiced so far {formatBudgetMoney(invoiced, currency)}</p><p className={cn("mt-1 text-sm font-semibold", differenceTone(proposalTotal(current), target))}>{difference(proposalTotal(current), target, currency)}</p><span className="mt-2 inline-flex rounded-full bg-[#eaf3ed] px-2 py-0.5 text-sm font-semibold text-brand-primary">Live with client</span></th>
           {[0, 1, 2].map((index) => {
             const proposal = proposals[index];
             const slot = index + 1;
             const locked = tier !== "premium" && slot > 1;
             if (!proposal) return <th key={slot} scope="col" className="p-2 align-top">
               {locked ? <div className="flex min-h-28 flex-col items-center justify-center rounded-lg border border-[#eadbb8] bg-[#fffaf0] px-2 py-2 text-center">
-                <p className="text-xs font-semibold uppercase tracking-wide text-[#8b672d]">Proposal {String(slot).padStart(2, "0")} · Premium</p>
-                <p className="mt-1 text-xs font-normal text-text-secondary">More options with Premium</p>
+                <p className="text-sm font-semibold uppercase tracking-wide text-[#8b672d]">Proposal {String(slot).padStart(2, "0")} · Premium</p>
+                <p className="mt-1 text-sm font-normal text-text-secondary">More options with Premium</p>
                 <div className="mt-1.5"><EventTierChip mode="comparison-slot" slotNumber={slot} eventId={eventId} eventName={eventName} tier={tier} /></div>
               </div> : <button type="button" onClick={onCreate} disabled={!actions.canCreate} className="flex min-h-28 w-full flex-col items-center justify-center rounded-lg border border-dashed border-border-default bg-white px-2 py-2 text-center transition-colors hover:border-brand-primary hover:bg-[#f8fbf8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary disabled:opacity-50">
                 <span className="flex size-7 items-center justify-center rounded-lg bg-[#edf4ef] text-brand-primary"><Plus className="size-3.5" aria-hidden="true" /></span>
-                <span className="mt-1.5 text-xs font-semibold uppercase tracking-wide text-text-tertiary">Proposal {String(slot).padStart(2, "0")}</span>
+                <span className="mt-1.5 text-sm font-semibold uppercase tracking-wide text-text-tertiary">Proposal {String(slot).padStart(2, "0")}</span>
                 <strong className="mt-0.5 text-sm font-semibold text-brand-primary">Create a proposal</strong>
               </button>}
             </th>;
@@ -103,7 +105,7 @@ export function ProposalCompactComparison({ current, proposals, currency, target
                 <button type="button" onClick={() => onOpenProposal(proposal.id)} className="min-w-0 truncate text-left font-semibold hover:underline" style={{ color: theme.ink }} title={proposal.name}>{proposal.name}</button>
                 <ProposalMenu proposal={proposal} actions={actions} />
               </div>
-              <p className="mt-1 text-lg font-semibold tabular-nums">{formatBudgetMoney(proposalTotal(proposal), currency)}</p><p className="mt-1 text-xs font-medium text-text-secondary">Estimate</p><p className={cn("mt-1 text-xs font-semibold", differenceTone(proposalTotal(proposal), target))}>{difference(proposalTotal(proposal), target, currency)}</p><span className={cn("mt-2 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold", proposal.sharedAt ? "bg-[#eaf2fa] text-[#416a91]" : "bg-[#f2f3f2] text-text-secondary")}>{proposal.sharedAt ? "Shared with client" : "Draft"}</span>{proposal.chosenAt && <span className="ml-1 text-xs font-semibold text-[#916c25]">Chosen</span>}
+              <p className="mt-1 text-lg font-semibold tabular-nums">{formatBudgetMoney(proposalTotal(proposal), currency)}</p><p className="mt-1 text-sm font-medium text-text-secondary">Estimate</p><p className={cn("mt-1 text-sm font-semibold", differenceTone(proposalTotal(proposal), target))}>{difference(proposalTotal(proposal), target, currency)}</p><span className={cn("mt-2 inline-flex rounded-full px-2 py-0.5 text-sm font-semibold", proposal.sharedAt ? "bg-[#eaf2fa] text-[#416a91]" : "bg-[#f2f3f2] text-text-secondary")}>{proposal.sharedAt ? "Shared with client" : "Draft"}</span>{proposal.chosenAt && <span className="ml-1 text-sm font-semibold text-[#916c25]">Chosen</span>}
             </th>;
           })}
         </tr></thead>
@@ -122,10 +124,10 @@ export function ProposalCompactComparison({ current, proposals, currency, target
                   const amount = cell?.total ?? 0;
                   const total = proposalTotal(column);
                   const delta = Math.round((amount - live) * 100) / 100;
-                  return <td key={index} className={cn("border-t border-l border-r border-border-subtle p-3 align-top", lastRow && !open && "border-b")}><span className="font-semibold tabular-nums">{cell ? formatBudgetMoney(amount, currency) : "—"}</span>{cell && <span className="ml-2 text-xs text-text-tertiary">{total > 0 ? Math.round(amount / total * 100) : 0}%</span>}{index > 0 && delta !== 0 && <span className={cn("mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums", delta > 0 ? "bg-[#fcecee] text-[#b43e49]" : "bg-[#e8f7ef] text-[#16865b]")} title={delta > 0 ? "Above current budget" : "Below current budget"}>{(delta > 0 ? "+" : "−") + formatBudgetMoney(Math.abs(delta), currency)}</span>}</td>;
+                  return <td key={index} className={cn("border-t border-l border-r border-border-subtle p-3 align-top", lastRow && !open && "border-b")}><span className="font-semibold tabular-nums">{cell ? formatBudgetMoney(amount, currency) : "—"}</span>{cell && <span className="ml-2 text-sm text-text-tertiary">{total > 0 ? Math.round(amount / total * 100) : 0}%</span>}{index > 0 && delta !== 0 && <span className={cn("mt-1 inline-flex rounded-full px-2 py-0.5 text-sm font-semibold tabular-nums", delta > 0 ? "bg-[#fcecee] text-[#b43e49]" : "bg-[#e8f7ef] text-[#16865b]")} title={delta > 0 ? "Above current budget" : "Below current budget"}>{(delta > 0 ? "+" : "−") + formatBudgetMoney(Math.abs(delta), currency)}</span>}</td>;
                 })}
               </tr>
-              {open && <tr className="text-xs">
+              {open && <tr className="text-sm">
                 <td aria-label={row.name + " items"} className={cn("border-t border-border-subtle bg-[#fcfdfc] px-3 py-2", lastRow && "border-b")} />
                 {[0, 1, 2, 3].map((index) => {
                   const column = columns[index];

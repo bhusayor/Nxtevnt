@@ -1,4 +1,6 @@
 "use client";
+import { Input } from "@/components/ui/input";
+
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
@@ -87,7 +89,7 @@ export function NimiPreview() {
               <label>Event name<input required maxLength={80} value={pending.name} onChange={event => setPending({ ...pending, name: event.target.value })} /></label>
               <label>Location<input required maxLength={60} value={pending.location} onChange={event => setPending({ ...pending, location: event.target.value })} /></label>
               <label>Date<input required maxLength={40} value={pending.date} onChange={event => setPending({ ...pending, date: event.target.value })} /></label>
-              <label>Guests<input required type="number" min={1} max={100000} value={pending.guests} onChange={event => setPending({ ...pending, guests: event.target.value })} /></label>
+              <label>Guests<Input required type="number" min={1} max={100000} value={pending.guests} onChange={event => setPending({ ...pending, guests: event.target.value })} /></label>
               <div className={styles.draftActions}><button type="submit" className={styles.approve} disabled={!pending.name.trim() || !pending.location.trim() || !pending.date.trim()}>Save preview changes</button><button type="button" className={styles.editButton} onClick={() => setEditing(false)}>Cancel</button></div>
             </form> : <><dl><div><dt>Event type</dt><dd>Traditional wedding</dd></div><div><dt>Location</dt><dd>{draft.location}</dd></div><div><dt>Date</dt><dd>{draft.date}</dd></div><div><dt>Guest count</dt><dd>{draft.guests}</dd></div></dl><div className={styles.draftActions}><button type="button" className={styles.approve} disabled={approved} onClick={() => setApproved(true)}><Check size={16} aria-hidden="true" />{approved ? "Approved" : "Approve draft"}</button><button type="button" className={styles.editButton} onClick={() => { setPending(draft); setEditing(true); }}>Edit details</button></div></>}
           </div>
@@ -105,7 +107,7 @@ export function NimiPreview() {
           <p className={styles.request}><strong>Your request</strong>Remind me to confirm the final guest count with the caterer tomorrow morning.</p>
           <p className={styles.reply}>Choose a time, then confirm your reminder.</p>
           <div className={styles.draft}><header><h3>Confirm the final guest count</h3><span className={styles.status} data-approved={approved} role="status">{approved ? "Set in preview" : "Draft"}</span></header><dl><div><dt>When</dt><dd>Tomorrow</dd></div><div><dt>Event</dt><dd>Chidinma &amp; Tobi</dd></div></dl>
-            <label className={styles.timeLabel}>Time · Africa/Lagos<input type="time" value={reminderTime} onChange={event => { setReminderTime(event.target.value); setApproved(false); }} /></label>
+            <label className={styles.timeLabel}>Time · Africa/Lagos<Input type="time" value={reminderTime} onChange={event => { setReminderTime(event.target.value); setApproved(false); }} /></label>
             <button type="button" className={styles.approve} disabled={approved || !reminderTime} onClick={() => setApproved(true)}><Check size={16} aria-hidden="true" />{approved ? `Preview reminder set for ${reminderTime}` : "Confirm reminder"}</button>
           </div>
         </div>}

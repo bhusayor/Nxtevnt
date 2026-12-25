@@ -16,7 +16,7 @@ export type QuoteEntry = {
 export type QuoteStatus = "received" | "waiting" | "shortlisted" | "booked" | "declined" | "not-chosen" | "closed" | "archived" | "expired" | "inactive";
 export type SavedQuote = {
   id: string; eventId: string; itemId?: string; vendor?: string; phone?: string; email?: string;
-  status?: QuoteStatus; updatedAt?: string; restoredAt?: string; entries: QuoteEntry[];
+  status?: QuoteStatus; updatedAt?: string; restoredAt?: string; replyBy?: string; entries: QuoteEntry[];
 };
 export type EventQuote = SavedQuote & {
   vendor: string; phone: string; email: string; status: QuoteStatus; entries: QuoteEntry[];
@@ -116,7 +116,9 @@ export function assembleEventQuotes(
     const acceptedReply = eventReplies.find(row => row.id === bookingSource);
     const acceptedQuote = bookingSource && savedById.get(acceptedReply ? replyQuoteId(acceptedReply) : bookingSource);
     const bookingAt = acceptedReply?.plannerMessages?.findLast(message => message.kind === "accepted")?.createdAt || (acceptedQuote ? acceptedQuote.updatedAt : undefined);
-    const currentBooking = linked?.vendorStatus === "booked" && linked.sourceVendorReplyId === (responses.find(row => row.id === linked.sourceVendorReplyId)?.id ?? id);
+    const vendor = saved?.vendor ?? reply?.vendor ?? request?.vendor ?? "Vendor";
+    const legacyBooking = item?.vendorStatus === "booked" && !item.sourceVendorReplyId && normalize(item.vendor) === normalize(vendor) && price && quoteValue(price,item.currency) === item.budgeted;
+    const currentBooking = legacyBooking || (linked?.vendorStatus === "booked" && linked.sourceVendorReplyId === (responses.find(row => row.id === linked.sourceVendorReplyId)?.id ?? id));
     if (saved?.status && saved.status !== "booked") status = saved.status;
     if (reply?.decision === "declined" && !saved?.restoredAt) status = "declined";
     if (currentBooking) status = "booked";
@@ -126,7 +128,6 @@ export function assembleEventQuotes(
       if (price?.validUntil && price.validUntil < today && (!saved?.restoredAt || saved.restoredAt < (priced?.at ?? ""))) status = "expired";
       else if (lastActivity && daysBetween(quoteDay(lastActivity), today) >= 90) status = "inactive";
     }
-    const vendor = saved?.vendor ?? reply?.vendor ?? request?.vendor ?? "Vendor";
     return {
       ...saved, id, eventId: event.id, itemId: explicit ?? item?.id, item, request, reply, vendor,
       phone: saved?.phone ?? (reply?.phone || request?.phone || phones.get(normalize(vendor)) || ""),

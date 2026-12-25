@@ -85,7 +85,7 @@ export function AccountTypeSelection() {
 
               <span className="min-w-0 flex-1 py-1">
                 <span className="block text-base font-semibold tracking-[-0.015em] text-text-primary">{role.title}</span>
-                <span className="mt-1 block text-[0.8125rem] leading-[1.35rem] text-text-secondary">{role.description}</span>
+                <span className="mt-1 block text-sm leading-[1.35rem] text-text-secondary">{role.description}</span>
               </span>
 
               <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border-default bg-white text-text-secondary transition-all group-hover:border-brand-primary group-hover:bg-brand-primary group-hover:text-white">
