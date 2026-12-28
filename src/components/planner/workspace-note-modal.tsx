@@ -6,6 +6,8 @@ import { ChevronDown, LockSimple, Microphone, Upload, X } from "@/components/ui/
 import { Button } from "@/components/ui/button";
 import type { EventNote, PlannerEvent } from "@/lib/planner-events";
 import { cn } from "@/lib/utils/cn";
+import { usePlannerProfile } from "@/lib/planner-business";
+import { recordingLanguage } from "@/lib/planner-preferences";
 import { NoteDestinationPicker } from "./note-destination-picker";
 import { noteCategoryTone } from "./note-category-tone";
 
@@ -63,6 +65,7 @@ export function WorkspaceNoteModal({ events, initialDestination, onClose, onSave
   const [kind, setKind] = useState<EventNote["kind"]>("typed");
   const [listening, setListening] = useState(false);
   const [error, setError] = useState("");
+  const profile = usePlannerProfile();
   const recognition = useRef<VoiceRecognition | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   useEffect(() => () => { recognition.current?.abort(); recognition.current = null; }, []);
@@ -76,7 +79,7 @@ export function WorkspaceNoteModal({ events, initialDestination, onClose, onSave
     if (!Recognition) { setError("Voice transcription is not available in this browser. You can still type your note."); return; }
     const active = new Recognition();
     const committed = new Set<number>();
-    active.lang = "en-NG";
+    active.lang = recordingLanguage(profile.recordingRegion);
     active.continuous = true;
     active.interimResults = false;
     active.onresult = (event) => {

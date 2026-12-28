@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Copy, Star } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { usePlannerProfile } from "@/lib/planner-business";
 import { budgetToday, formatBudgetMoney } from "@/lib/planner-budget";
 import { addEventQuoteEntry } from "@/lib/event-quote-store";
 import { sampleQuoteCurrency } from "@/lib/event-quote-samples";
@@ -36,7 +37,8 @@ function QuoteContact({ quote, message }: { quote: EventQuote; message?: string 
 export function QuoteNudge({ event, quote, onClose, onSaved, onCloseRequest, covered, recordEntry }: {
   event: PlannerEvent; quote: EventQuote; onClose: () => void; onSaved: SaveNotice; onCloseRequest: () => void; covered?: boolean; recordEntry?:(entry:QuoteEntry)=>()=>void;
 }) {
-  const [draft, setDraft] = useState(() => draftQuoteFollowUp(quote.vendor, quote.id.startsWith("manual-request:")?"the event":event.name, quote.item?.name || quote.request?.services.join(", ") || "your services"));
+  const profile = usePlannerProfile();
+  const [draft, setDraft] = useState(() => draftQuoteFollowUp(quote.vendor, quote.id.startsWith("manual-request:")?"the event":event.name, quote.item?.name || quote.request?.services.join(", ") || "your services", undefined, profile.nimiTone));
   const [channel, setChannel] = useState<QuoteChannel>("WhatsApp");
   const [error, setError] = useState("");
   function logFollowUp(e: FormEvent) {

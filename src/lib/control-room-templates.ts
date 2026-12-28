@@ -113,3 +113,12 @@ export function applyControlTemplate(event: PlannerEvent, template: ControlRoomT
   const areas = [...room.areas, ...posts];
   return { ...event, controlRoom: { ...room, areas: [...areas.filter(area => area.pinned), ...areas.filter(area => !area.pinned)] } };
 }
+
+export function createControlTemplate(name: string, input: ControlTemplatePost[]) {
+  const templates = parseTemplates(window.localStorage.getItem(key) ?? "[]");
+  const posts = input.map(post => templatePost({ ...post, title: post.title.trim(), plan: post.plan?.trim(), detail: post.detail.trim() }));
+  if (!posts.length || posts.some(post => !post.title || post.title.length > 100 || (post.plan?.length ?? 0) > 2000)) throw Error("Add a named post with a backup plan of up to 2,000 characters.");
+  if (new Set(posts.map(post=>post.title.toLowerCase())).size !== posts.length) throw Error("Give each post a different name.");
+  const template:ControlRoomTemplate = { id: crypto.randomUUID(), name: templateName(name,templates), createdAt: new Date().toISOString(), posts };
+  writeTemplates([...templates,template]); return template;
+}

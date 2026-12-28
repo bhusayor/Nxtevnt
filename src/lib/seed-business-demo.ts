@@ -86,6 +86,18 @@ function refreshReviewBudgetGroups(today: string) {
   if (changed) window.dispatchEvent(new Event("nxtevnt:planner-budget-changed"));
 }
 
+function refreshStaffPayroll(today: string) {
+  const marker="nxtevnt.planner.staff-payroll-review.v1";
+  if(window.localStorage.getItem(marker))return;
+  const business=read<BusinessWorkspace>(keys.business,{vendors:[],vendorReviews:[],staff:{},checkIns:[],reviewRequests:[],lessons:[]},object);
+  const demo=buildBusinessDemoContent(today),staff={...business.staff};
+  for(const [id,detail] of Object.entries(demo.business.staff)) {
+    if(staff[id]&&!staff[id].payroll)staff[id]={...staff[id],payroll:detail.payroll};
+  }
+  writeDemoContent({[keys.business]:{...business,staff}},marker);
+  window.dispatchEvent(new Event("nxtevnt:business-workspace-changed"));
+}
+
 function refreshReviewSamples(today: string) {
   if (window.localStorage.getItem(eventReviewMarker)) return;
   const events = read<PlannerEvent[]>(keys.events, [], Array.isArray);
@@ -148,6 +160,7 @@ export function seedBusinessDemoContent(today = new Date().toLocaleDateString("s
   if (typeof window === "undefined" || process.env.NEXT_PUBLIC_BUSINESS_DEMO_CONTENT === "off" || window.sessionStorage.getItem("nxtevnt.planner.staff-id")) return false;
   if (window.localStorage.getItem(businessDemoMarker) === "done") {
     refreshReviewSamples(today);
+    refreshStaffPayroll(today);
     refreshReviewBudgetGroups(today);
     const business = read<Partial<BusinessWorkspace>>(keys.business, {}, object);
     if (business.vendorReviews?.some(review => review.id.startsWith("business-demo:vendor-review-") && !review.eventId && !review.eventName)) {
@@ -161,7 +174,14 @@ export function seedBusinessDemoContent(today = new Date().toLocaleDateString("s
       window.localStorage.setItem(keys.business, JSON.stringify({ ...business, vendorReviews }));
       window.dispatchEvent(new Event("nxtevnt:business-workspace-changed"));
     }
-    const profile = getPlannerProfile();
+    let profile = getPlannerProfile();
+    // Refresh only the untouched, explicitly synthetic bank fixture.
+    const sample = profile.accounts.find(account => account.id === "business-demo:account-gtbank" && account.bank === "GTBank" && account.number === "0000004821" && account.verification === "pending");
+    if (sample) {
+      profile = { ...profile, accounts: profile.accounts.map(account => account.id === sample.id ? { ...account, verification: "verified" as const, isDefault: !profile.accounts.some(other => other.id !== sample.id && other.currency === "NGN" && other.verification === "verified" && other.isDefault) } : account) };
+      window.localStorage.setItem(keys.profile, JSON.stringify(profile));
+      window.dispatchEvent(new Event("nxtevnt:planner-business-changed"));
+    }
     if (profile.reviews.some(review => review.id.startsWith("business-demo:client-review-") && !review.eventName)) {
       const samples = new Map(buildBusinessDemoContent(today).profileReviews.map(review => [review.id, review]));
       const events = read<PlannerEvent[]>(keys.events, [], Array.isArray);
@@ -208,6 +228,7 @@ export function seedBusinessDemoContent(today = new Date().toLocaleDateString("s
     [keys.inquiries]: append(inquiries, demo.inquiries), [keys.replies]: append(replies, demo.replies), [keys.templates]: append(templates, [demo.questionnaire]),
     [eventReviewMarker]: true,
     [reviewBudgetGroupsMarker]: true,
+    ["nxtevnt.planner.staff-payroll-review.v1"]: true,
   };
   writeDemoContent(values, businessDemoMarker);
   for (const event of ["nxtevnt:planner-events-changed", "nxtevnt:planner-clients-changed", "nxtevnt:planner-team-changed", "nxtevnt:business-workspace-changed", "nxtevnt:planner-business-changed", "nxtevnt:planner-budget-changed", "nxtevnt:vendor-replies-changed", "nxtevnt:questionnaire-templates-changed"]) window.dispatchEvent(new Event(event));

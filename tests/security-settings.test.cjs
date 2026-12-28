@@ -1,0 +1,30 @@
+// Isolated prototype controls; never modifies an account or sends messages.
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), Module = require('node:module'), ts = require('typescript'), React = require('react');
+const root = path.resolve(__dirname, '..'), load = Module._load;
+for (const extension of ['.ts', '.tsx']) Module._extensions[extension] = (mod, file) => mod._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: 1, target: 9, jsx: 4, esModuleInterop: true } }).outputText, file);
+const Input = () => null, Switch = () => null;
+let profile = { email: 'business@example.test', accountPreferences: {} }, writes = [], failing = false;
+Module._load = function(id, parent, main) {
+  if (id === '@/components/ui/icons') return new Proxy({}, { get: () => () => null });
+  if (id === '@/components/ui/input') return { Input };
+  if (id === '@/components/ui/switch') return { Switch };
+  if (id === '@/lib/planner-business') return { usePlannerProfile: () => profile, updatePlannerProfile: update => { if (failing) throw Error('Storage unavailable'); profile = update(profile); writes.push(JSON.stringify(profile)); } };
+  return load.call(this, id.startsWith('@/') ? path.join(root, 'src', id.slice(2)) : id, parent, main);
+};
+let states = [], cursor = 0;
+React.useState = initial => { const i = cursor++; if (!(i in states)) states[i] = typeof initial === 'function' ? initial() : initial; return [states[i], value => states[i] = typeof value === 'function' ? value(states[i]) : value]; };
+const { SecuritySettings } = require('../src/components/planner/business/security-settings.tsx');
+const walk = node => !node || typeof node !== 'object' ? [] : [node, ...[node.props?.children].flat(Infinity).flatMap(walk)];
+const text = node => node == null || typeof node === 'boolean' ? '' : typeof node !== 'object' ? String(node) : [node.props?.children].flat(Infinity).map(text).join(' ');
+const draw = () => { cursor = 0; return walk(SecuritySettings()); };
+const click = label => { const node = draw().find(n => n.props.onClick && (n.props['aria-label'] === label || text(n).trim() === label)); assert(node, label); node.props.onClick(); };
+const fill = (label, value) => { const input = draw().find(n => n.type === Input && n.props.label === label); assert(input, label); input.props.onChange({ target: { value } }); };
+const submit = () => draw().find(n => n.type === 'form').props.onSubmit({ preventDefault() {} });
+assert(!draw().some(n => n.props['aria-label'] === 'Notifications'));
+click('Change login email'); fill('New login email', 'invalid'); submit(); assert.equal(writes.length, 0);
+fill('New login email', 'login@example.test'); failing = true; submit(); assert(draw().some(n => n.props.title === 'Change login email'), 'Failed save keeps the form open');
+failing = false; submit(); assert.equal(profile.accountPreferences.loginEmail, 'login@example.test'); assert.equal(profile.email, 'business@example.test');
+click('Change password'); fill('New password', 'Strong!123Password'); fill('Confirm new password', 'different'); submit(); assert(draw().some(n => n.props.role === 'alert' && /don’t match/.test(text(n))));
+fill('Confirm new password', 'Strong!123Password'); const count = writes.length; submit(); assert.equal(writes.length, count); assert(draw().some(n => n.props.role === 'alert' && /has not changed/.test(text(n)))); assert(!writes.join('').includes('Strong!123Password'));
+click('Cancel'); const before = JSON.stringify(profile); click('Delete account'); assert(draw().find(n => text(n).trim() === 'Confirm deletion preview' && n.props.onClick).props.disabled); fill('Type DELETE to confirm', 'DELETE'); click('Confirm deletion preview'); assert.equal(JSON.stringify(profile), before); assert(draw().some(n => n.props.role === 'alert' && /nothing has been deleted/.test(text(n))));
+console.log('PASS: Email preview separate from business email; invalid input and failed saves are recoverable; passwords never persisted; destructive confirmation does not delete real data; notifications absent from Security.');

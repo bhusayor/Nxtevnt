@@ -71,3 +71,22 @@ export function saveAgendaTemplate(event: PlannerEvent, track: AgendaTrack, name
   const template: AgendaTemplate = { id: crypto.randomUUID(), name: clean, custom: true, track, description: "Your saved activity structure and timings. Personal details aren’t included.", rows: items.map((item) => ({ title: item.title, time: item.time, fields: { track, duration: item.agenda.duration, dayOffset: agendaDateOffset(item.agenda.date, event.date), visibility: item.agenda.visibility, setupStatus: track === "vendor" ? "tentative" : undefined } })) };
   window.localStorage.setItem(key, JSON.stringify([...saved, template])); window.dispatchEvent(new Event(changeEvent)); return template;
 }
+
+export function createAgendaTemplate(input: Omit<AgendaTemplate, "id" | "custom">, previous?: AgendaTemplate) {
+  const name = input.name.trim().replace(/\s+/g, " ");
+  const saved = parse(raw());
+  if (previous && (starterAgendaTemplates.some(item => item.id === previous.id) || !saved.some(item => item.id === previous.id))) throw Error("System templates cannot be edited. Edit a copy instead.");
+  if (previous && JSON.stringify(saved.find(item => item.id === previous.id)) !== JSON.stringify(previous)) throw Error("This template changed. Close and reopen it before editing.");
+  if (name.length < 3 || name.length > 80) throw Error("Use a template name of 3–80 characters.");
+  if ([...starterAgendaTemplates, ...saved].some(item => item.id !== previous?.id && item.name.toLowerCase() === name.toLowerCase())) throw Error("A template with this name already exists.");
+  if (!["program", "vendor", "ready"].includes(input.track) || !input.rows.length || input.rows.some(item => !item.title.trim() || timeMinutes(item.time) < 0 || !Number.isInteger(item.fields.duration) || item.fields.duration < 1 || item.fields.duration > 1440 || (!Number.isSafeInteger(item.fields.dayOffset ?? 0) || Math.abs(item.fields.dayOffset ?? 0) > 3650))) throw Error("Give each activity a name, start time and duration of 1–1,440 minutes.");
+  const template: AgendaTemplate = { ...input, id: previous?.id ?? crypto.randomUUID(), name, description: input.description.trim(), custom: true, rows: input.rows.map(item => ({ ...item, title: item.title.trim(), fields: { ...item.fields, track: input.track } })) };
+  window.localStorage.setItem(key, JSON.stringify(previous ? saved.map(item => item.id === previous.id ? template : item) : [...saved, template])); window.dispatchEvent(new Event(changeEvent)); return template;
+}
+
+export function deleteAgendaTemplate(id: string) {
+  if (starterAgendaTemplates.some(item => item.id === id)) throw Error("System templates cannot be deleted.");
+  const saved = parse(raw());
+  window.localStorage.setItem(key, JSON.stringify(saved.filter(item => item.id !== id)));
+  window.dispatchEvent(new Event(changeEvent));
+}

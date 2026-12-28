@@ -12,24 +12,26 @@ import { OverviewMetricCard } from "./overview-metric-card";
 import { formatBudgetMoney } from "@/lib/planner-budget";
 import { completeDemoCreditPurchase, creditAmount, creditPacks, useCreditBalance, useCreditWallet, useLastExpiredCreditTime, type CreditPackId, type CreditPurchase } from "@/lib/planner-credits";
 import { useBusinessViewer } from "@/lib/planner-business-workspace";
+import { ServiceDialog } from "./guest-services/service-ui";
+import { PayAsYouPlan } from "./business/planner-account-settings";
 import { cn } from "@/lib/utils/cn";
 
-type PageView = "overview" | "buy" | "history";
+type PageView = "overview" | "buy" | "history" | "limits";
 type Checkout = { reference: string; packId: CreditPackId; purchase?: CreditPurchase };
 const views = [
-  { value: "overview", label: "Overview" },
-  { value: "buy", label: "Buy credits" },
-  { value: "history", label: "History" },
+  { value: "overview", label: "Recent activity" },
+  { value: "usage", label: "Usage" },
+  { value: "limits", label: "Nimi limits" },
+  { value: "purchases", label: "Purchase history" },
 ];
 const walletOrigin = "/planner/settings?tab=wallet";
-const planOrigin = "/planner/settings?tab=plan";
 const naira = (amount: number) => formatBudgetMoney(amount, "NGN");
 
 export function CreditsPage({ returnTo, embedded = false }: { returnTo?: string; embedded?: boolean }) {
   const search = useSearchParams();
   const key = embedded ? "view" : "tab";
   const selection = search.get(key);
-  const view: PageView = selection === "buy" || selection === "history" ? selection : "overview";
+  const view: PageView = selection === "buy" || selection === "history" || selection === "limits" ? selection : "overview";
   const historyView: CreditHistoryView = search.get("activity") === "purchases" ? "purchases" : "events";
   const balance = useCreditBalance();
   const wallet = useCreditWallet();
@@ -38,6 +40,7 @@ export function CreditsPage({ returnTo, embedded = false }: { returnTo?: string;
   const [selectedPackId, selectPack] = useState<CreditPackId>("growth");
   const [checkout, setCheckout] = useState<Checkout | null>(null);
   const [error, setError] = useState("");
+  const [explaining, setExplaining] = useState(false);
   const confirming = useRef(false);
 
   const returnQuery = new URLSearchParams(returnTo?.split("?")[1]);
@@ -73,7 +76,7 @@ export function CreditsPage({ returnTo, embedded = false }: { returnTo?: string;
     }
   }
 
-  const heading = embedded ? <h2 className="text-xl font-semibold tracking-tight">Credit wallet</h2>
+  const heading = embedded ? <h2 className="text-xl font-semibold tracking-tight">NXTEVNT wallet</h2>
     : <BusinessHeader title="Your credits" description="Buy credits and see when they were added or used." action={<Link href={returnTo ?? walletOrigin} className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary hover:underline"><ArrowLeft className="size-4" aria-hidden="true" />{returnLabel}</Link>} />;
 
   if (viewer !== "owner") return <div className="mx-auto max-w-5xl space-y-5">
@@ -91,17 +94,17 @@ export function CreditsPage({ returnTo, embedded = false }: { returnTo?: string;
   const checkoutPack = checkout && creditPacks.find(pack => pack.id === checkout.packId);
 
   return <section className="mx-auto w-full max-w-[1240px] space-y-5 pb-6" aria-label="Credit wallet">
-    {heading}
-    {embedded && <p className="text-sm text-text-secondary">Buy credits and see when they were added or used.</p>}
-    <BusinessTabs level={embedded?2:1} value={view} items={views} label="Credit sections" onChange={value => changeView(value as PageView)} />
-
-    {view === "overview" && <div role="tabpanel" aria-label="Credit overview" className="space-y-5">
+    <header className="flex flex-wrap items-start justify-between gap-3"><div>{heading}{embedded && <p className="mt-1 text-sm text-text-secondary">Your credits, what used them and what you bought.</p>}</div><div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => setExplaining(true)}>What a credit gets you</Button><Button size="sm" onClick={() => changeView("buy")}>Buy credits</Button></div></header>
+    {view !== "buy" && <>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <OverviewMetricCard icon={Wallet} label="Credits left" value={creditAmount(balance)} detail="Buy more credits" tone="sage" onClick={()=>changeView("buy")} />
-        <OverviewMetricCard icon={Clock3} label="Next to expire" value={nextExpiry ? creditDate(nextExpiry.expiresAt) : "None"} detail="View credit expiry" tone="amber" onClick={()=>changeView("history", "purchases")} />
+        <OverviewMetricCard icon={Clock3} label="Next to expire" value={nextExpiry ? creditDate(nextExpiry.expiresAt) : "None"} detail={nextExpiry ? `${nextExpiry.remaining.toLocaleString("en-NG", { maximumFractionDigits: 2 })} credits · ${nextExpiry.packId === "planner-annual" ? "Pro pack" : nextExpiry.packName}` : "View credit expiry"} tone="amber" onClick={()=>changeView("history", "purchases")} />
         <OverviewMetricCard icon={CreditCard} label="Credits bought" value={wallet.purchases.reduce((total, purchase) => total + purchase.count, 0)} detail="View purchases" tone="blue" onClick={()=>changeView("history", "purchases")} />
         <OverviewMetricCard icon={Ticket} label="Used this month" value={Number(wallet.usages.filter(usage=>usage.usedAt.slice(0,7)===new Date().toISOString().slice(0,7)).reduce((total, usage) => total + (usage.count ?? 1), 0).toFixed(2))} detail="See what used them" tone="lilac" onClick={()=>changeView("history", "events")} />
       </div>
+      <BusinessTabs level={embedded ? 2 : 1} value={view === "history" ? historyView === "purchases" ? "purchases" : "usage" : view} items={views} label="Credit sections" onChange={value => value === "usage" || value === "purchases" ? changeView("history", value === "purchases" ? "purchases" : "events") : changeView(value as PageView)} />
+    </>}
+    {view === "overview" && <div role="tabpanel" aria-label="Credit overview" className="space-y-5">
       <section className={cn(businessPanel, "p-5 sm:p-6")}>
         <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-base font-semibold">Recent activity</h3><button type="button" onClick={() => changeView("history")} className="inline-flex items-center gap-2 text-sm font-semibold text-brand-primary hover:underline">View history <ArrowRight className="size-4" aria-hidden="true" /></button></div>
         {recentActivity.length ? <ul className="mt-3 divide-y divide-border-subtle">{recentActivity.map(item => <li key={item.id} className="flex flex-wrap items-center gap-3 py-3">
@@ -109,12 +112,14 @@ export function CreditsPage({ returnTo, embedded = false }: { returnTo?: string;
           <div className="min-w-0 flex-[1_1_9rem]"><p className="break-words text-sm font-semibold">{item.title}</p><p className="mt-1 text-sm text-text-secondary">{item.label} · {creditDate(item.date)}</p></div><span className="text-sm font-semibold tabular-nums">{item.amount}</span>
         </li>)}</ul> : <p className="mt-4 rounded-xl bg-background-subtle p-4 text-sm text-text-secondary">Your purchases and usage will appear here.</p>}
       </section>
-      <Link href={planOrigin} className="inline-flex items-center gap-2 text-sm font-semibold text-brand-primary hover:underline">See what credits cover <ArrowRight className="size-4" aria-hidden="true" /></Link>
+
     </div>}
 
-    {view === "history" && <CreditHistory wallet={wallet} balance={balance} lastExpiry={lastExpiry} active={historyView} onChange={value => changeView("history", value)} onBuy={() => changeView("buy")} />}
+    {view === "history" && <CreditHistory hideTabs wallet={wallet} balance={balance} lastExpiry={lastExpiry} active={historyView} onChange={value => changeView("history", value)} onBuy={() => changeView("buy")} />}
 
-    {view === "buy" && <div role="tabpanel" aria-label="Buy credits">
+    {view === "limits" && <section role="tabpanel" aria-label="Nimi limits" className={cn(businessPanel, "p-5 sm:p-6")}><h3 className="text-lg font-semibold">Nimi limits</h3><p className="mt-2 text-sm leading-6 text-text-secondary">No account-specific Nimi allowance has been configured yet. Credit costs are shown before a paid action is confirmed.</p><Link href="/planner/settings?tab=nimi" className="mt-4 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary">Nimi preferences <ArrowRight className="size-4" /></Link></section>}
+    {explaining && <ServiceDialog wide title="What a credit gets you" onClose={() => setExplaining(false)}><PayAsYouPlan /></ServiceDialog>}
+    {view === "buy" && <div role="tabpanel" aria-label="Buy credits" className="space-y-4"><Button size="sm" variant="outline" leadingIcon={<ArrowLeft className="size-4" />} onClick={() => changeView("overview")}>Back to wallet</Button>
       {!checkout || !checkoutPack ? <CreditPackPicker balance={balance} selectedPackId={selectedPackId} onSelect={selectPack} onContinue={() => {
         confirming.current = false;
         setCheckout({ packId: selectedPackId, reference: crypto.randomUUID() });

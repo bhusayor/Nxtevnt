@@ -47,3 +47,22 @@ export function saveFittedBudgetTemplate(name: string, source: BudgetTemplate, g
   window.dispatchEvent(new Event(changedEvent));
   return template;
 }
+
+export function createBudgetTemplate(input: Omit<BudgetTemplate, "id"> & { items: BudgetTemplateLine[] }, previous?: BudgetTemplate) {
+  const saved = readSavedTemplates(readRaw());
+  if (previous && (budgetTemplates.some(item => item.id === previous.id) || !saved.some(item => item.id === previous.id))) throw Error("System templates cannot be edited. Edit a copy instead.");
+  if (previous && JSON.stringify(saved.find(item => item.id === previous.id)) !== JSON.stringify(previous)) throw Error("This template changed. Close and reopen it before editing.");
+  const name = input.name.trim().replace(/\s+/g, " ");
+  if (name.length < 3 || name.length > 80) throw Error("Use a template name of 3–80 characters.");
+  if (!Number.isSafeInteger(input.baselineGuests) || input.baselineGuests < 1 || !validBudgetLines(input.items)) throw Error("Add a guest count and complete each item’s group, name and pricing.");
+  if ([...budgetTemplates, ...saved].some(item => item.id !== previous?.id && item.name.toLowerCase() === name.toLowerCase())) throw Error("A budget template already has that name.");
+  const template: BudgetTemplate = { ...input, id: previous?.id ?? crypto.randomUUID(), name, description: input.description.trim(), items: input.items.map(item => ({ ...item, group: item.group.trim(), name: item.name.trim() })) };
+  window.localStorage.setItem(storageKey, JSON.stringify(previous ? saved.map(item => item.id === previous.id ? template : item) : [...saved, template])); window.dispatchEvent(new Event(changedEvent)); return template;
+}
+
+export function deleteBudgetTemplate(id: string) {
+  if (budgetTemplates.some(item => item.id === id)) throw Error("System templates cannot be deleted.");
+  const saved = readSavedTemplates(readRaw());
+  window.localStorage.setItem(storageKey, JSON.stringify(saved.filter(item => item.id !== id)));
+  window.dispatchEvent(new Event(changedEvent));
+}

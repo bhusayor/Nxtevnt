@@ -130,7 +130,18 @@ export function saveQuestionnaireTemplate(input: Omit<QuestionnaireTemplate, "id
   return created;
 }
 
+export function updateQuestionnaireTemplate(previous: QuestionnaireTemplate, input: Omit<QuestionnaireTemplate, "id" | "custom">) {
+  const saved = readCustom();
+  const current = saved.find(item => item.id === previous.id);
+  if (!current || starterTemplates.some(item => item.id === previous.id)) throw Error("System templates cannot be edited. Edit a copy instead.");
+  if (JSON.stringify(current) !== JSON.stringify(previous)) throw Error("This template changed. Close and reopen it before editing.");
+  const updated: QuestionnaireTemplate = { ...input, id: previous.id, custom: true };
+  writeCustom(saved.map(item => item.id === previous.id ? updated : item));
+  return updated;
+}
+
 export function deleteQuestionnaireTemplate(id: string) {
+  if (starterTemplates.some(item => item.id === id)) throw Error("System templates cannot be deleted.");
   writeCustom(readCustom().filter((item) => item.id !== id));
 }
 

@@ -1,11 +1,15 @@
 "use client";
 import { useMemo, useSyncExternalStore } from "react";
+import { validatePayrollSettings, type StaffPayrollSettings } from "./staff-payroll";
+import { normaliseStaffEventIds } from "./staff-event-assignments";
+import { readTeamRoles } from "./planner-roles";
 export type SavedVendor = { id: string; name: string; categories: string[]; city: string; phone: string; email: string; instagram: string; currency: string; price?: number; preferred: boolean; directory?: boolean; directoryProfileId?: string };
 export type VendorReview = { id: string; vendorId: string; rating: number; note: string; createdAt: string; eventId?: string; eventName?: string };
-export type StaffDetail = { role: "Lead planner" | "Coordinator" | "Assistant"; email: string; phone?: string; salary: number; currency: string; permissions: string[] };
-export type StaffCheckIn = { id: string; memberId: string; month: string; rating: "Outstanding" | "Strong" | "Steady" | "Needs support"; note: string; sharedWith?: string; updatedAt: string };
+export type StaffDetail = { roleId?: string; role: "Lead planner" | "Coordinator" | "Assistant"; email: string; phone?: string; salary: number; currency: string; permissions: string[]; payroll?: StaffPayrollSettings; eventScope?: "assigned" | "all"; assignedEventIds?: string[]; notes?: string; invitation?: {preparedAt: string; delivery: "not-sent"} };
+export type StaffCheckIn = { id: string; memberId: string; month: string; rating: "Outstanding" | "Strong" | "Steady" | "Slipping" | "Struggling" | "Needs support"; note: string; helpingOn?: number; sharedWith?: string; updatedAt: string };
+export type StaffCheckInDraft = { memberId:string;month:string;note:string;helpingOn?:number };
 export type ReviewRequest = { id: string; token: string; clientId: string; clientName: string; eventId: string; createdAt: string; submittedAt?: string; rating?: number; body?: string };
-export type BusinessWorkspace = { vendors: SavedVendor[]; vendorReviews: VendorReview[]; staff: Record<string, StaffDetail>; checkIns: StaffCheckIn[]; reviewRequests: ReviewRequest[]; lessons: string[] };
+export type BusinessWorkspace = { vendors: SavedVendor[]; vendorReviews: VendorReview[]; staff: Record<string, StaffDetail>; checkIns: StaffCheckIn[]; checkInDrafts?: StaffCheckInDraft[]; reviewRequests: ReviewRequest[]; lessons: string[] };
 const key = "nxtevnt.planner.business-workspace.v1", changed = "nxtevnt:business-workspace-changed";
 const empty: BusinessWorkspace = { vendors: [], vendorReviews: [], staff: {}, checkIns: [], reviewRequests: [], lessons: [] };
 let last: string | null | undefined, cached = empty;
@@ -13,7 +17,7 @@ export function readBusinessWorkspace(): BusinessWorkspace {
   if (typeof window === "undefined") return empty;
   let raw: string | null; try { raw = window.localStorage.getItem(key); } catch { return empty; }
   if (raw === last) return cached; last = raw;
-  try { const parsed = JSON.parse(raw || "null"); cached = parsed && typeof parsed === "object" ? { vendors: Array.isArray(parsed.vendors) ? parsed.vendors : [], vendorReviews: Array.isArray(parsed.vendorReviews) ? parsed.vendorReviews : [], staff: parsed.staff && typeof parsed.staff === "object" ? parsed.staff : {}, checkIns: Array.isArray(parsed.checkIns) ? parsed.checkIns : [], reviewRequests: Array.isArray(parsed.reviewRequests) ? parsed.reviewRequests : [], lessons: Array.isArray(parsed.lessons) ? parsed.lessons.filter((item: unknown) => typeof item === "string") : [] } : empty; } catch { cached = empty; }
+  try { const parsed = JSON.parse(raw || "null"); cached = parsed && typeof parsed === "object" ? { vendors: Array.isArray(parsed.vendors) ? parsed.vendors : [], vendorReviews: Array.isArray(parsed.vendorReviews) ? parsed.vendorReviews : [], staff: parsed.staff && typeof parsed.staff === "object" ? parsed.staff : {}, checkIns: Array.isArray(parsed.checkIns) ? parsed.checkIns : [], checkInDrafts: Array.isArray(parsed.checkInDrafts) ? parsed.checkInDrafts : [], reviewRequests: Array.isArray(parsed.reviewRequests) ? parsed.reviewRequests : [], lessons: Array.isArray(parsed.lessons) ? parsed.lessons.filter((item: unknown) => typeof item === "string") : [] } : empty; } catch { cached = empty; }
   return cached;
 }
 function subscribe(callback: () => void) { window.addEventListener(changed, callback); window.addEventListener("storage", callback); return () => { window.removeEventListener(changed, callback); window.removeEventListener("storage", callback); }; }
@@ -32,12 +36,30 @@ export function businessViewer() { if (typeof window === "undefined") return "ow
 export function useBusinessViewer() { return useSyncExternalStore(subscribe, businessViewer, () => "owner"); }
 export function visibleCheckIns(rows: StaffCheckIn[], viewer: string) { return rows.filter(row => viewer === "owner" || row.sharedWith === viewer); }
 export function saveStaffCheckIn(checkIn: StaffCheckIn) {
+  saveStaffCheckIns([checkIn]);
+}
+/** Validate the whole batch before writing; partial check-ins never overwrite unrated people. */
+export function saveStaffCheckIns(checkIns: StaffCheckIn[], pendingDrafts:StaffCheckInDraft[] = []) {
   const viewer = businessViewer();
   if (viewer !== "owner") throw Error("Only the business owner can record a monthly check-in.");
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(checkIn.month) || !["Outstanding", "Strong", "Steady", "Needs support"].includes(checkIn.rating) || !checkIn.note.trim() || checkIn.note.length > 3000) throw Error("Choose a month and rating, and add a note of up to 3,000 characters.");
-  updateBusinessWorkspace(store => { if (checkIn.sharedWith && store.staff[checkIn.sharedWith]?.role !== "Lead planner") throw Error("Share only with a lead planner you choose."); return { ...store, checkIns: [...store.checkIns.filter(row => !(row.memberId === checkIn.memberId && row.month === checkIn.month)), { ...checkIn, note: checkIn.note.trim() }] }; });
+  const keys = new Set<string>();
+  for (const checkIn of checkIns) {
+    const key = `${checkIn.memberId}:${checkIn.month}`;
+    if (!checkIn.memberId || !/^\d{4}-(0[1-9]|1[0-2])$/.test(checkIn.month) || !["Outstanding", "Strong", "Steady", "Slipping", "Struggling", "Needs support"].includes(checkIn.rating) || typeof checkIn.note !== "string" || checkIn.note.length > 3000 || keys.has(key)) throw Error("Choose a month and rating. Notes can be up to 3,000 characters.");
+    if (checkIn.helpingOn !== undefined && (!Number.isSafeInteger(checkIn.helpingOn) || checkIn.helpingOn < 0)) throw Error("Enter a whole number of events, zero or more.");
+    keys.add(key);
+  }
+  for (const draft of pendingDrafts) {
+    if (!draft.memberId || !/^\d{4}-(0[1-9]|1[0-2])$/.test(draft.month) || typeof draft.note!=="string" || draft.note.length>3000 || keys.has(`${draft.memberId}:${draft.month}`)) throw Error("Check the month and note on your draft.");
+    if (draft.helpingOn!==undefined && (!Number.isSafeInteger(draft.helpingOn)||draft.helpingOn<0)) throw Error("Enter a whole number of events, zero or more.");
+    keys.add(`${draft.memberId}:${draft.month}`);
+  }
+  updateBusinessWorkspace(store => {
+    for (const checkIn of checkIns) if (checkIn.sharedWith && store.staff[checkIn.sharedWith]?.role !== "Lead planner") throw Error("Share only with a lead planner you choose.");
+    return { ...store, checkIns: [...store.checkIns.filter(row => !keys.has(`${row.memberId}:${row.month}`)), ...checkIns.map(checkIn => ({ ...checkIn, note: checkIn.note.trim() }))], checkInDrafts:[...(store.checkInDrafts||[]).filter(row=>!keys.has(`${row.memberId}:${row.month}`)),...pendingDrafts.map(row=>({...row,note:row.note.trim()}))] };
+  });
 }
-export function saveStaffDetail(id: string, detail: StaffDetail) { if (businessViewer() !== "owner") throw Error("Only the owner can change staff roles and pay."); if (!Number.isFinite(detail.salary) || detail.salary < 0 || !rolePermissions[detail.role] || detail.permissions.some(value => !staffPermissions.includes(value))) throw Error("Check this staff member’s role and monthly pay."); const phone = detail.phone?.trim(); if (phone && !/^\+?[\d ()-]{5,}$/.test(phone)) throw Error("Check the staff phone number."); updateBusinessWorkspace(store => ({ ...store, staff: { ...store.staff, [id]: { ...detail, phone } }, checkIns: detail.role === "Lead planner" ? store.checkIns : store.checkIns.map(row => row.sharedWith === id ? { ...row, sharedWith: undefined } : row) })); }
+export function saveStaffDetail(id: string, detail: StaffDetail) { if (businessViewer() !== "owner") throw Error("Only the owner can change staff roles and pay."); if (id === "owner") throw Error("The account owner’s full access cannot be changed."); if (detail.roleId === "super-admin") detail = { ...detail, role: "Lead planner", permissions: [...staffPermissions], eventScope: "all" }; if (detail.roleId && !readTeamRoles().some(role => role.id === detail.roleId)) throw Error("Choose an existing role."); if (!Number.isFinite(detail.salary) || detail.salary < 0 || !rolePermissions[detail.role] || detail.permissions.some(value => !staffPermissions.includes(value))) throw Error("Check this staff member’s role and monthly pay."); if (detail.eventScope && !["assigned","all"].includes(detail.eventScope)) throw Error("Choose the events this person can see."); if (detail.notes && detail.notes.length > 3000) throw Error("Keep notes within 3,000 characters."); const assignedEventIds = normaliseStaffEventIds(detail.assignedEventIds); validatePayrollSettings(detail.payroll); const phone = detail.phone?.trim(); if (phone && !/^\+?[\d ()-]{5,}$/.test(phone)) throw Error("Check the staff phone number."); updateBusinessWorkspace(store => ({ ...store, staff: { ...store.staff, [id]: { ...detail, phone, assignedEventIds, eventScope: detail.roleId === "super-admin" ? "all" : detail.eventScope } }, checkIns: detail.role === "Lead planner" ? store.checkIns : store.checkIns.map(row => row.sharedWith === id ? { ...row, sharedWith: undefined } : row) })); }
 export function useVisibleCheckIns() { const store = useBusinessWorkspace(), viewer = useBusinessViewer(); return useMemo(() => visibleCheckIns(store.checkIns, viewer), [store.checkIns, viewer]); }
 
 export function offboardBusinessStaff(id: string) { if (businessViewer() !== "owner") throw Error("Only the owner can remove staff access."); updateBusinessWorkspace(store => { const staff = { ...store.staff }; delete staff[id]; return { ...store, staff, checkIns: store.checkIns.map(row => row.sharedWith === id ? { ...row, sharedWith: undefined } : row) }; }); }

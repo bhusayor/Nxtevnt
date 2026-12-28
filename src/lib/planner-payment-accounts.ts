@@ -5,7 +5,7 @@ export function maskedAccountNumber(number: string) {
 }
 
 export function defaultPaymentAccount(accounts: PlannerBankAccount[], currency: string) {
-  const matching = accounts.filter(account => account.currency === currency);
+  const matching = accounts.filter(account => account.currency === currency && account.verification === "verified");
   return matching.find(account => account.isDefault) ?? matching[0];
 }
 
@@ -29,8 +29,7 @@ function validatePaymentAccount(accounts: PlannerBankAccount[], account: Planner
 export function addPaymentAccount(profile: PlannerProfile, account: PlannerBankAccount) {
   const valid = validatePaymentAccount(profile.accounts, account);
   if (profile.accounts.some(item => item.id === valid.id)) throw new Error("This account is already saved.");
-  const first = !profile.accounts.some(item => item.currency === valid.currency);
-  const saved = { ...valid, verification: "pending" as const, isDefault: first || Boolean(valid.isDefault) };
+  const saved = { ...valid, verification: "pending" as const, isDefault: false };
   const accounts = [...profile.accounts, saved].map(item => item.currency === valid.currency && saved.isDefault ? { ...item, isDefault: item.id === saved.id } : item);
   return { ...profile, accounts };
 }
@@ -40,13 +39,14 @@ export function editPaymentAccount(profile: PlannerProfile, id: string, { bank, 
   if (!before) throw new Error("This account is no longer available.");
   const valid = validatePaymentAccount(profile.accounts, { ...before, bank, name, number });
   if (valid.bank === before.bank && valid.name === before.name && valid.number === before.number) return profile;
-  const updated = { ...valid, verification: "pending" as const };
+  const updated = { ...valid, verification: "pending" as const, isDefault: false };
   return { ...profile, accounts: profile.accounts.map(account => account.id === id ? updated : account) };
 }
 
 export function setDefaultPaymentAccount(profile: PlannerProfile, id: string) {
   const selected = profile.accounts.find(account => account.id === id);
   if (!selected) throw new Error("This account is no longer available.");
+  if (selected.verification !== "verified") throw new Error("Verify this account before making it the default.");
   return { ...profile, accounts: profile.accounts.map(account => account.currency === selected.currency ? { ...account, isDefault: account.id === id } : account) };
 }
 
@@ -56,7 +56,7 @@ export function removePaymentAccount(profile: PlannerProfile, id: string) {
   if (removed && defaultPaymentAccount(profile.accounts, removed.currency)?.id === id
       && !accounts.some(account => account.currency === removed.currency && account.isDefault)) {
     const replacement = accounts.find(account => account.currency === removed.currency && account.verification === "verified")
-      ?? defaultPaymentAccount(accounts, removed.currency);
+;
     if (replacement) replacement.isDefault = true;
   }
   return { ...profile, accounts, consultation: profile.consultation.bankAccountId === id ? { ...profile.consultation, bankAccountId: "" } : profile.consultation };

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { CalendarDays, FileText, ImageIcon, MessageSquareText, ReceiptText, Plus, Store } from "@/components/ui/icons";
+import { CalendarDays, FileText, ImageIcon, Instagram, Mail, MapPin, MessageSquareText, ReceiptText, Plus, Store, Pencil, Globe2, WhatsApp, type PhosphorIcon } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { getBudgetAttachment } from "@/lib/budget-attachments";
 import { formatBudgetMoney } from "@/lib/planner-budget";
@@ -10,14 +10,26 @@ import { cn } from "@/lib/utils/cn";
 import { ProfileSection, type ProfileUpdate } from "./profile-fields";
 import { ProfileLocation } from "./profile-location";
 
-export type ProfileEditTarget = "about" | "specialties" | "contact" | "package" | "rate-create" | "rate-upload" | "consultation" | "booking" | "identity" | "fees";
+export type ProfileEditTarget = "location" | "about" | "specialties" | "contact" | "package" | "rate-create" | "rate-upload" | "consultation" | "booking" | "identity" | "fees";
 
-function Detail({ label, value }: { label: string; value: string }) {
-  return <div className="min-w-0"><dt className="text-sm font-medium text-text-tertiary">{label}</dt><dd className="mt-2 whitespace-pre-wrap break-words text-base leading-7 text-text-primary">{value || <span className="text-text-tertiary">Not added</span>}</dd></div>;
+const detailIconTones = {
+  green: "bg-[#e8f5ed] text-[#247247]",
+  blue: "bg-[#edf3fc] text-[#3565a6]",
+  pink: "bg-[#fbeef4] text-[#ad3973]",
+  violet: "bg-[#f2eefb] text-[#7250aa]",
+  amber: "bg-[#fcf3e3] text-[#93651c]",
+} as const;
+
+function DetailIcon({ icon: Icon, tone = "green" }: { icon: PhosphorIcon; tone?: keyof typeof detailIconTones }) {
+  return <span className={cn("inline-flex size-8 shrink-0 items-center justify-center rounded-lg", detailIconTones[tone])}><Icon className="size-5" aria-hidden="true" /></span>;
 }
 
-export function ProfileDetailsView({ profile, tab, onEdit, update, editingTarget, editor }: { profile: PlannerProfile; tab: "Business info" | "Services" | "Booking"; onEdit: (target: ProfileEditTarget, addPackage?: boolean) => void; update: ProfileUpdate; editingTarget?: ProfileEditTarget; editor?: ReactNode }) {
-  const editAction = (target: ProfileEditTarget) => <Button type="button" size="sm" variant="outline" onClick={() => onEdit(target)}>Edit {target === "contact" ? "contact details" : target === "about" ? "introduction" : target === "package" ? "packages" : target === "rate-create" ? "rate card" : target === "booking" ? "booking options" : target}</Button>;
+function Detail({ label, value, icon: Icon, tone }: { label: string; value: string; icon?: PhosphorIcon; tone?: keyof typeof detailIconTones }) {
+  return <div className="min-w-0"><dt className="flex items-center gap-3 text-sm font-medium text-text-tertiary">{Icon && <DetailIcon icon={Icon} tone={tone} />}{label}</dt><dd className={cn("mt-2 whitespace-pre-wrap break-words text-base leading-7 text-text-primary", Icon && "pl-11")}>{value || <span className="text-text-tertiary">Not added</span>}</dd></div>;
+}
+
+export function ProfileDetailsView({ profile, tab, onEdit, editingTarget, editor, draftUpdate, cardActions }: { profile: PlannerProfile; tab: "Business info" | "Services" | "Booking"; onEdit: (target: ProfileEditTarget, addPackage?: boolean) => void; update: ProfileUpdate; editingTarget?: ProfileEditTarget; editor?: ReactNode; draftUpdate?: ProfileUpdate; cardActions?: ReactNode }) {
+  const editAction = (target: ProfileEditTarget) => <Button type="button" size="sm" variant="outline" aria-label={`Edit ${target}`} className="size-10 px-0" onClick={() => onEdit(target)}><Pencil className="size-4" aria-hidden="true" /></Button>;
   const [error, setError] = useState("");
   async function downloadRate() {
     if (!profile.rateCard.document) return;
@@ -26,13 +38,15 @@ export function ProfileDetailsView({ profile, tab, onEdit, update, editingTarget
   }
   if (tab === "Business info") return <div className="space-y-5">
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-      <div className="lg:order-2"><ProfileLocation profile={profile} update={update} /></div>
       <div className="space-y-5">
-        {(editingTarget === "about") ? editor : <ProfileSection title="About your business" action={editAction("about")} icon={Store}><p className="whitespace-pre-wrap text-sm leading-7 text-text-secondary">{profile.about || "Your business introduction will appear here."}</p></ProfileSection>}
+        {(editingTarget === "about") ? editor : <ProfileSection title="About your business" action={editAction("about")} icon={Store}><p className="whitespace-pre-wrap text-sm leading-7 text-text-secondary">{profile.about || "Your business introduction will appear here."}</p>{profile.tagline && <p className="mt-4 text-sm font-medium">{profile.tagline}</p>}{profile.yearStarted && <p className="mt-2 text-sm text-text-secondary">{new Date().getFullYear() - Number(profile.yearStarted)} years in business · Since {profile.yearStarted}</p>}</ProfileSection>}
         {(editingTarget === "specialties") ? editor : <ProfileSection title="Specialties" action={editAction("specialties")} icon={ImageIcon}><div className="flex flex-wrap gap-2">{profile.specialties.length ? profile.specialties.map((value) => <span key={value} className={cn("rounded-full border px-3 py-1.5 text-sm font-medium", specialtyTone(value))}>{value}</span>) : <p className="text-sm text-text-tertiary">No specialties added yet.</p>}</div></ProfileSection>}
       </div>
+      <div id={editingTarget === "location" ? undefined : "profile-location"} className="scroll-mt-5 space-y-5">{editingTarget === "location" && draftUpdate ? <ProfileLocation key="location-editor" profile={profile} update={draftUpdate} editing actions={cardActions} /> : <ProfileSection title="Location" icon={Globe2} action={editAction("location")}><dl className="space-y-4"><Detail label="Primary city" value={profile.location} icon={MapPin} /><Detail label="Willing to travel" value={profile.travel ? "Yes · Available outside your primary city" : "No"} icon={Globe2} tone="blue" /><div><dt className="mb-2 flex items-center gap-3 text-sm font-medium text-text-tertiary"><DetailIcon icon={MapPin} tone="amber" />Additional cities you serve</dt><dd className="flex flex-wrap gap-2 pl-11">{(profile.serviceCities || []).map(city => <span key={city} className="rounded-full bg-background-subtle px-3 py-1 text-sm">{city}</span>)}{!profile.serviceCities?.length && <span className="text-sm text-text-secondary">{profile.coverage || "None added"}</span>}</dd></div></dl></ProfileSection>}
+        {editingTarget === "contact" ? editor : <ProfileSection title="Socials & contact" action={editAction("contact")} icon={MessageSquareText}><dl className="space-y-4"><Detail label="Instagram" value={profile.instagram ? `@${profile.instagram}` : ""} icon={Instagram} tone="pink" /><Detail label="Business email" value={profile.email} icon={Mail} tone="blue" /><Detail label="WhatsApp / phone" value={profile.phone} icon={WhatsApp} /><Detail label="Website" value={profile.website} icon={Globe2} tone="violet" /></dl></ProfileSection>}</div>
+
     </div>
-    {(editingTarget === "contact") ? editor : <ProfileSection title="Social & contact" action={editAction("contact")} icon={MessageSquareText}><dl className="grid gap-6 sm:grid-cols-2"><Detail label="Instagram" value={profile.instagram ? `@${profile.instagram}` : ""} /><Detail label="Business email" value={profile.email} /><Detail label="Contact number" value={profile.phone} /><Detail label="Website" value={profile.website} /></dl></ProfileSection>}
+
   </div>;
   if (tab === "Services") {
     const consultation = profile.consultation;

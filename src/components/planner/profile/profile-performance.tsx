@@ -1,13 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { Select } from "@/components/ui/select";
+import { cn } from "@/lib/utils/cn";
 import { useVerificationProgress } from "@/lib/planner-verification";
 import { Eye, MessageSquareText, ShieldCheck } from "@/components/ui/icons";
 import { OverviewMetricCard } from "@/components/planner/overview-metric-card";
-import { usePlannerInquiries, useProfileMetrics, usePlannerVerified } from "@/lib/planner-business";
+import { usePlannerInquiries, useProfileMetrics, usePlannerVerified, usePlannerProfile } from "@/lib/planner-business";
 
-export function ProfilePerformance() {
+export function ProfilePerformance({ onFinishProfile }: { onFinishProfile?: () => void }) {
+  const profile = usePlannerProfile();
+  const verified = usePlannerVerified();
+  const fields = [profile.about, profile.location, profile.email || profile.phone, profile.specialties.length, profile.banner, profile.logo];
+  const filled = fields.filter(Boolean).length;
   const [period, setPeriod] = useState("30");
   const verification = useVerificationProgress(usePlannerVerified());
   const records = useProfileMetrics();
@@ -30,12 +34,12 @@ export function ProfilePerformance() {
   const start = period === "30" ? days.getTime() : monthsAgo(Number(period));
   const periodLabel = period === "30" ? "Last 30 days" : `Last ${period} months`;
   return <section aria-labelledby="profile-performance-title" className="space-y-4">
-    <div><h2 id="profile-performance-title" className="text-lg font-semibold">Profile performance</h2><p className="mt-1 text-sm text-text-secondary">See how many people find your page and get in touch.</p></div>
-    <div className="max-w-48"><Select ariaLabel="Profile performance period" value={period} onValueChange={setPeriod} options={[{value:"30",label:"Last 30 days"},{value:"3",label:"Last 3 months"},{value:"12",label:"Last 12 months"}]} /></div>
+    <h2 id="profile-performance-title" className="sr-only">Profile performance</h2>
+    <div role="group" aria-label="Profile performance period" className="inline-flex rounded-xl bg-background-subtle p-1">{[{value:"30",label:"30 days"},{value:"3",label:"3 months"},{value:"12",label:"12 months"}].map(option => <button type="button" key={option.value} aria-pressed={period === option.value} onClick={() => setPeriod(option.value)} className={cn("min-h-10 rounded-lg px-4 text-sm font-medium",period === option.value ? "bg-brand-primary text-white" : "text-text-secondary hover:bg-white")}>{option.label}</button>)}</div>
     <div className="grid gap-3 sm:grid-cols-3">
       <OverviewMetricCard label="Page views" detail={periodLabel} value={views.filter(metric => isWithin(metric.at, start)).length} icon={Eye} tone="blue" />
       <OverviewMetricCard label="Enquiries from your page" detail="View client enquiries" value={inquiries.filter(inquiry => inquiry.receivedVia === "NXTEVNT profile" && isWithin(inquiry.createdAt, start)).length} icon={MessageSquareText} tone="sage" href="/planner/inquiries" />
-      <OverviewMetricCard label="Get verified" detail="Finish verification" value={`${verification.filter(step=>step.done).length} of ${verification.length}`} progress={{value:verification.filter(step=>step.done).length / verification.length * 100,label:"Verification completed"}} icon={ShieldCheck} tone="amber" href="/planner/settings?tab=verification" />
+      {verified ? <OverviewMetricCard label="Get found" detail="Finish your profile" value={`${filled} of ${fields.length}`} progress={{value:filled / fields.length * 100,label:"Profile completed"}} icon={Eye} tone="amber" onClick={onFinishProfile} /> : <OverviewMetricCard label="Get verified" detail="Finish verification" value={`${verification.filter(step=>step.done).length} of ${verification.length}`} progress={{value:verification.filter(step=>step.done).length / verification.length * 100,label:"Verification completed"}} icon={ShieldCheck} tone="amber" href="/planner/settings?tab=verification" />}
     </div>
   </section>;
 }

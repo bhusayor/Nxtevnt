@@ -137,8 +137,9 @@ export function assembleEventQuotes(
   }).sort((a, b) => b.lastActivity.localeCompare(a.lastActivity) || a.vendor.localeCompare(b.vendor));
 }
 
-export function draftQuoteFollowUp(vendor: string, eventName: string, service: string, request?: string) {
+export function draftQuoteFollowUp(vendor: string, eventName: string, service: string, request?: string, tone: "warm" | "brief" = "warm") {
   const text = request?.trim();
+  if (tone === "brief" && !text) return `Hi ${vendor}, could you send an update on the ${service} quote for ${eventName}? Thank you.`;
   return `Hi ${vendor}, ${text ? `I’m getting in touch about ${service} for ${eventName}.\n\n${text}` : `I’m following up on the quote for ${service} for ${eventName}. Could you let me know when you’ll have an update?`}\n\nThank you.`;
 }
 

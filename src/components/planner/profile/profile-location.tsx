@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Globe2, X } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { ProfileSection, ProfileTextField, type ProfileUpdate } from "./profile-
 
 type LocationFields = Pick<PlannerProfile, "location" | "travel" | "serviceCities">;
 
-export function ProfileLocation({ profile, update, editing = false }: { profile: PlannerProfile; update: ProfileUpdate; editing?: boolean }) {
+export function ProfileLocation({ profile, update, editing = false, actions }: { profile: PlannerProfile; update: ProfileUpdate; editing?: boolean; actions?: ReactNode }) {
   const [newCity, setNewCity] = useState("");
   const [changes, setChanges] = useState<Partial<LocationFields>>({});
   const [message, setMessage] = useState<{ text: string; error?: boolean }>();
@@ -51,6 +51,7 @@ export function ProfileLocation({ profile, update, editing = false }: { profile:
         {alreadyAdded && <p className="mt-1 text-sm text-text-secondary">This city is already on your list.</p>}
       </div>
       <p className="text-sm text-text-secondary">Edit your country, time zone and default currency in <Link href="/planner/settings?tab=location" className="font-semibold text-brand-primary underline">Settings</Link>.</p>
+      {actions}
       {!editing && <div className="flex flex-wrap items-center gap-3"><Button type="submit" size="sm" disabled={!Object.keys(changes).length}>Save location</Button>{message && <p role={message.error ? "alert" : "status"} className={message.error ? "text-sm text-error" : "text-sm text-text-secondary"}>{message.text}</p>}</div>}
     </form>
   </ProfileSection></div>;

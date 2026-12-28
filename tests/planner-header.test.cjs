@@ -61,7 +61,7 @@ assert(css.includes('background-size: 100% 100%'), 'Gradient covers the full doc
 assert(!/background-size:[^;]*(?:vh|rem|px)/.test(css), 'No fixed-height cutoff on long pages');
 assert(!css.includes('background-attachment: fixed'), 'No fixed-background scroll penalty on mobile');
 const profileEditor = fs.readFileSync(path.join(root, 'src/components/planner/profile/profile-editor.tsx'), 'utf8');
-assert(profileEditor.includes('Public profile link')); assert(profileEditor.includes('Copy profile link')); assert(!profileEditor.includes('Copy preview link'));
+assert(profileEditor.includes('Public profile link')); assert(profileEditor.includes('navigator.share')); assert(profileEditor.includes('Share')); assert(profileEditor.includes('navigator.clipboard.writeText')); assert(!profileEditor.includes('Copy preview link'));
 assert(profileEditor.includes('window.location.origin}/planners/${encodeURIComponent(storedProfile.slug)}'), 'Copy destination remains unchanged');
 function checkBranding(directory) {
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {

@@ -143,3 +143,6 @@ export { FlagIcon as Flag } from "@phosphor-icons/react/dist/ssr/Flag";
 export { ScanIcon as Scan } from "@phosphor-icons/react/dist/ssr/Scan";
 
 export { PaperclipIcon as Paperclip } from "@phosphor-icons/react/dist/ssr/Paperclip";
+
+export { PauseIcon as Pause } from "@phosphor-icons/react/dist/ssr/Pause";
+export { PlayIcon as Play } from "@phosphor-icons/react/dist/ssr/Play";

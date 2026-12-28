@@ -60,10 +60,10 @@ export function ProfileDesignPanel({ profile, previewProfile, verified, update, 
     }
   }
 
-  return <section aria-label="Profile appearance" className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(285px,350px)]">
+  return <section aria-label="Profile page design" className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(285px,350px)]">
     <div className="contents min-w-0 lg:block lg:space-y-5">
       <div className="order-0">{toolbar}<div className="mt-2 flex justify-end"><Button type="button" variant="ghost" size="sm" onClick={() => setSections({ design: !expanded, cover: !expanded, gallery: !expanded })}>{expanded ? "Collapse all" : "Expand all"}</Button></div></div>
-      <ProfileSection title="Page design" className="order-1 @container" description={choice.title} disclosure={disclosure("design")} icon={LayoutGrid}>
+      <ProfileSection title="Layout" className="order-1 @container" description={choice.title} disclosure={disclosure("design")} icon={LayoutGrid}>
         <div className="grid gap-2 @xl:grid-cols-3" aria-label="Available page designs">{designs.map(design => {
           const Icon = design.icon;
           return <button key={design.id} type="button" aria-pressed={chosen === design.id} onClick={() => { setSelection(design.id); setProblem(""); }} className={cn("relative flex w-full items-start gap-3 rounded-xl border p-3.5 text-left transition-colors @xl:flex-col", chosen === design.id ? "border-[#8ca991] bg-[#edf5ed]" : "border-border-subtle bg-white hover:bg-background-subtle")}>

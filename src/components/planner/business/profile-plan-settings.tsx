@@ -1,73 +1,32 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import Link from "next/link";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { ArrowRight, Globe2, MapPin } from "@/components/ui/icons";
-import { Input } from "@/components/ui/input";
+import { useState } from "react";
 import { Select } from "@/components/ui/select";
 import { updatePlannerProfile, usePlannerProfile } from "@/lib/planner-business";
-import { currencies } from "@/lib/planner-budget";
-import { profileCoverage, type ProfileCurrency } from "@/lib/planner-profile-types";
+import { accountCurrencies, countryOptions } from "@/lib/planner-preferences";
+import type { PlannerProfile, ProfileCurrency } from "@/lib/planner-profile-types";
 import { cn } from "@/lib/utils/cn";
 import { EventTimeZonePicker } from "../event-date-time-fields";
 import { businessPanel } from "./business-ui";
+import { SettingsSaveStatus } from "./settings-autosave-field";
 
-export function PlannerRegionalSettings() {
+type RegionalField = "country" | "timeZone" | "defaultCurrency";
+export function PlannerRegionalSettings({ embedded = false }: { embedded?: boolean }) {
   const profile = usePlannerProfile();
-  const [status, setStatus] = useState("");
-  const [error, setError] = useState("");
-  const [currency, setCurrency] = useState<ProfileCurrency>();
-  const [timeZone, setTimeZone] = useState<string>();
-  const selectedZone = timeZone ?? profile.timeZone ?? "Africa/Lagos";
-  const selectedCurrency = currency ?? profile.defaultCurrency ?? "NGN";
-
-  function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setStatus("");
-    setError("");
-    const country = String(new FormData(event.currentTarget).get("country") ?? "").trim();
-    if (!country) {
-      setError("Enter your country.");
-      return;
-    }
+  const [statuses, setStatuses] = useState<Partial<Record<RegionalField, { saved?: boolean; error?: string }>>>({});
+  function save(field: RegionalField, value: string) {
     try {
-      updatePlannerProfile(current => ({ ...current, country, timeZone: selectedZone, defaultCurrency: selectedCurrency }));
-      setTimeZone(undefined);
-      setCurrency(undefined);
-      setStatus("Regional settings saved.");
-    } catch {
-      setError("Settings couldn’t be saved. Try again.");
-    }
+      updatePlannerProfile(current => ({ ...current, [field]: value } as PlannerProfile));
+      setStatuses(previous => ({ ...previous, [field]: { saved: true } }));
+    } catch { setStatuses(previous => ({ ...previous, [field]: { error: "Couldn’t save. Please choose again." } })); }
   }
-
-  return <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
-    <section className={cn(businessPanel, "p-5 sm:p-6")} aria-labelledby="settings-region">
-      <Globe2 className="size-6 text-brand-primary" aria-hidden="true" />
-      <h2 id="settings-region" className="mt-3 text-lg font-semibold">Regional defaults</h2>
-      <p className="mt-1 text-sm leading-6 text-text-secondary">Set your country and the defaults used for new events and invoices.</p>
-      <form className="mt-5 space-y-4" onSubmit={save} onChange={() => { setStatus(""); setError(""); }}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Input label="Country" name="country" required maxLength={100} key={profile.country} defaultValue={profile.country ?? "Nigeria"} autoComplete="country-name" />
-          <Select label="Default currency" value={selectedCurrency} onValueChange={value => { setCurrency(value as ProfileCurrency); setStatus(""); }} options={currencies.map(entry => ({ label: entry.label, value: entry.code }))} />
-          <EventTimeZonePicker id="settings-time-zone" value={selectedZone} onChange={value => { setTimeZone(value); setStatus(""); }} />
-        </div>
-        <p className="text-sm leading-5 text-text-secondary">Changes apply to new work. Existing events and invoices keep their settings.</p>
-        <div className="flex flex-wrap items-center gap-3"><Button type="submit" size="sm">Save settings</Button>{status && <p role="status" className="text-sm text-brand-primary">{status}</p>}</div>
-        {error && <p role="alert" className="text-sm text-error">{error}</p>}
-      </form>
-    </section>
-    <section className={cn(businessPanel, "min-w-0 p-5 sm:p-6")} aria-labelledby="settings-coverage">
-      <MapPin className="size-6 text-brand-primary" aria-hidden="true" />
-      <h2 id="settings-coverage" className="mt-3 text-lg font-semibold">Location & availability</h2>
-      <dl className="mt-4 space-y-4 text-sm">
-        <div><dt className="text-sm text-text-secondary">Primary city</dt><dd className="mt-1 break-words font-semibold">{profile.location || "Add a primary city"}</dd></div>
-        <div><dt className="text-sm text-text-secondary">Travel and service areas</dt><dd className="mt-1 break-words">{profileCoverage(profile) || "Add the cities you serve"}</dd></div>
-      </dl>
-      <div className="mt-5 flex flex-col items-start gap-3 text-sm font-semibold text-brand-primary">
-        <Link href="/planner/profile?tab=business-info#profile-location" className="inline-flex items-center gap-2 hover:underline">Edit location & coverage <ArrowRight className="size-4 shrink-0" aria-hidden="true" /></Link>
-        <Link href="/planner/profile?tab=booking" className={buttonVariants({ variant: "outline", size: "sm" })}>Manage booking availability</Link>
-      </div>
-    </section>
+  return <div className={cn(!embedded && [businessPanel, "p-5 sm:p-6"])}>
+    {!embedded && <h2 className="mb-5 text-lg font-semibold">Regional defaults</h2>}
+    <div className="grid gap-x-5 gap-y-1 sm:grid-cols-2">
+      <div><Select label="Country" value={profile.country ?? "Nigeria"} options={countryOptions(profile.country)} onValueChange={value => save("country", value)} /><SettingsSaveStatus {...statuses.country} /></div>
+      <div><EventTimeZonePicker id="settings-time-zone" triggerClassName="min-h-10" value={profile.timeZone ?? "Africa/Lagos"} onChange={value => save("timeZone", value)} /><SettingsSaveStatus {...statuses.timeZone} /></div>
+      <div><Select label="Default currency" value={profile.defaultCurrency ?? "NGN"} options={[...accountCurrencies]} onValueChange={value => save("defaultCurrency", value as ProfileCurrency)} /><SettingsSaveStatus {...statuses.defaultCurrency} /></div>
+    </div>
+    <p className="text-sm leading-5 text-text-tertiary">Country, time zone and currency are used for new work. Existing events and invoices keep their settings.</p>
   </div>;
 }

@@ -79,3 +79,23 @@ export function savePlannerTaskTemplate(event: PlannerEvent, name: string) {
   return template;
 }
 
+
+export function createMilestoneTemplate(input: Omit<MilestoneTemplate, "id">, previous?: MilestoneTemplate) {
+  const name = input.name.trim().replace(/\s+/g, " ");
+  if (name.length < 3 || name.length > 80) throw Error("Use a template name of 3–80 characters.");
+  const validDays = (days?: number) => days === undefined || Number.isSafeInteger(days) && Math.abs(days) <= 3650;
+  if (!input.milestones.length || input.milestones.some(group => !group.title.trim() || !validDays(group.daysBefore) || !group.tasks.length || group.tasks.some(task => !task.title.trim() || !validDays(task.daysBefore)))) throw Error("Name each milestone and add at least one named task. Use whole days within 10 years of the event.");
+  const saved = parseTemplates(getRaw());
+  if (previous && (milestoneTemplates.some(item => item.id === previous.id) || !saved.some(item => item.id === previous.id))) throw Error("System templates cannot be edited. Edit a copy instead.");
+  if (previous && JSON.stringify(saved.find(item => item.id === previous.id)) !== JSON.stringify(previous)) throw Error("This template changed. Close and reopen it before editing.");
+  if ([...milestoneTemplates, ...saved].some(item => item.id !== previous?.id && item.name.toLowerCase() === name.toLowerCase())) throw Error("A milestone template already has that name.");
+  const template: MilestoneTemplate = { ...input, id: previous?.id ?? crypto.randomUUID(), name, description: input.description.trim(), milestones: input.milestones.map(group => ({ ...group, title: group.title.trim(), tasks: group.tasks.map(task => ({ ...task, title: task.title.trim() })) })) };
+  window.localStorage.setItem(storageKey, JSON.stringify(previous ? saved.map(item => item.id === previous.id ? template : item) : [...saved, template])); window.dispatchEvent(new Event(changedEvent)); return template;
+}
+
+export function deleteMilestoneTemplate(id: string) {
+  if (milestoneTemplates.some(item => item.id === id)) throw Error("System templates cannot be deleted.");
+  const saved = parseTemplates(getRaw());
+  window.localStorage.setItem(storageKey, JSON.stringify(saved.filter(item => item.id !== id)));
+  window.dispatchEvent(new Event(changedEvent));
+}

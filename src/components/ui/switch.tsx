@@ -51,9 +51,10 @@ export function Switch({
         disabled={disabled}
         required={required}
         aria-describedby={descriptionId}
-        className="relative inline-flex h-9 w-14 shrink-0 items-center rounded-full bg-border-strong transition-colors duration-[var(--duration-normal)] data-[state=checked]:bg-brand-primary disabled:cursor-not-allowed disabled:opacity-45"
+        style={{ minHeight: "var(--switch-height,36px)" }}
+        className="outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-4 relative inline-flex h-[var(--switch-height,36px)] w-[var(--switch-width,56px)] shrink-0 before:absolute before:-inset-y-2 before:inset-x-0 items-center rounded-full bg-border-strong transition-colors duration-[var(--duration-normal)] data-[state=checked]:bg-brand-primary disabled:cursor-not-allowed disabled:opacity-45"
       >
-        <SwitchPrimitive.Thumb className="block size-7 translate-x-1 rounded-full bg-surface shadow-[var(--shadow-sm)] transition-transform duration-[var(--duration-normal)] data-[state=checked]:translate-x-6" />
+        <SwitchPrimitive.Thumb className="block size-[var(--switch-thumb,28px)] translate-x-[var(--switch-off,4px)] rounded-full bg-surface shadow-[var(--shadow-sm)] transition-transform duration-[var(--duration-normal)] data-[state=checked]:translate-x-[var(--switch-on,24px)]" />
       </SwitchPrimitive.Root>
     </div>
   );

@@ -41,7 +41,7 @@ function timeZoneName(zone: string) {
   return parts.at(-1)?.replaceAll("_", " ") || zone;
 }
 
-export function EventTimeZonePicker({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
+export function EventTimeZonePicker({ id, value, onChange, triggerClassName }: { id: string; value: string; onChange: (value: string) => void; triggerClassName?: string }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   let available = suggestedTimeZones;
@@ -49,7 +49,7 @@ export function EventTimeZonePicker({ id, value, onChange }: { id: string; value
   catch { /* Keep the suggested zones when the runtime cannot enumerate IANA zones. */ }
   const search = query.trim().toLocaleLowerCase();
   const matches = available.filter((zone) => `${zone} ${timeZoneName(zone)}`.replaceAll("_", " ").toLocaleLowerCase().includes(search));
-  return <FormField id={id} label="Time zone"><Dialog.Root open={open} onOpenChange={(next) => { if (next) setQuery(""); setOpen(next); }}><Trigger id={id} value={value ? timeZoneName(value) : ""} placeholder="Choose a time zone" /><PickerFrame title="Choose a time zone" description="Search by city or IANA time zone. Start and end times use this zone.">
+  return <FormField id={id} label="Time zone"><Dialog.Root open={open} onOpenChange={(next) => { if (next) setQuery(""); setOpen(next); }}><Trigger id={id} value={value ? timeZoneName(value) : ""} placeholder="Choose a time zone" className={triggerClassName} /><PickerFrame title="Choose a time zone" description="Search by city or IANA time zone. Start and end times use this zone.">
     <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-tertiary" aria-hidden="true" /><input autoFocus type="search" aria-label="Search time zones" placeholder="Search city or time zone" value={query} onChange={(event) => setQuery(event.target.value)} className={cn(fieldControlStyles, "h-11 pl-9 pr-3 text-sm")} /></div>
     <div className="mt-3 max-h-[min(48dvh,320px)] overflow-y-auto rounded-xl border border-border-subtle" aria-label="Time zones">{matches.slice(0, 100).map((zone) => <button key={zone} type="button" aria-pressed={value === zone} onClick={() => { onChange(zone); setOpen(false); }} className={cn("flex min-h-11 w-full items-center justify-between gap-3 border-b border-border-subtle px-3.5 py-2 text-left text-sm last:border-b-0 hover:bg-[#f2f7f3] focus-visible:outline-2 focus-visible:outline-brand-primary", value === zone && "bg-[#eaf3ed] font-semibold text-brand-primary")}><span className="min-w-0 truncate">{timeZoneName(zone)}</span><span className="max-w-[55%] truncate text-right text-sm text-text-tertiary">{zone}</span></button>)}{matches.length === 0 && <p className="px-4 py-8 text-center text-sm text-text-secondary">No matching time zones.</p>}</div>
     {matches.length > 100 && <p className="mt-2 text-sm text-text-tertiary">Keep typing to narrow the results.</p>}

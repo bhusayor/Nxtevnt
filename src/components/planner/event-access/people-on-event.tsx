@@ -14,15 +14,11 @@ import { getPlannerEventById, updatePlannerEvent, type PlannerEvent } from "@/li
 import { usePlannerTeam } from "@/lib/planner-team";
 import { cn } from "@/lib/utils/cn";
 import { ServiceDialog } from "../guest-services/service-ui";
-import { AccessGrants } from "./access-grants";
+import { AccessGrants, AccessLevelChip } from "./access-grants";
 import { PartnerInviteDialog } from "./partner-invite-dialog";
 
 const partnerPath = (person: EventPartner) => `/partner/${person.token}`;
 const statusText = { waiting: "Waiting", active: "Joined", cancelled: "Invite cancelled", ended: "Access ended" };
-
-function PermissionPill({ value }: { value: AccessLevel }) {
-  return <span className={cn("inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-sm font-medium", value === "full" ? "bg-[#e7f2ea] text-brand-primary" : value === "view" ? "bg-[#edf2fa] text-[#385575]" : "text-text-tertiary")}>{accessLevelNames[value]}</span>;
-}
 
 export function PeopleOnEvent({ event, actor, initialArea, onClose }: {
   event: PlannerEvent; actor: "planner" | "client"; initialArea?: EventArea; onClose: () => void;
@@ -172,7 +168,7 @@ export function PeopleOnEvent({ event, actor, initialArea, onClose }: {
             <th scope="row" className="sticky left-0 z-[1] whitespace-nowrap bg-white px-4 py-3 text-sm font-semibold">{label}</th>
             {roster.map(person => <td key={person.id} className="px-3 py-2.5">{person.id === "planner" && actor === "client" && eventAreaAvailable(event, area)
               ? <Select ariaLabel={`Planner access to ${label}`} value={person.level(area)} onValueChange={level => apply(current => setPlannerAreaAccess(current, area, level as AccessLevel))} options={accessValues.map(value => ({ value, label: accessLevelNames[value] }))} />
-              : <PermissionPill value={person.level(area)} />}</td>)}
+              : <AccessLevelChip value={person.level(area)} />}</td>)}
           </tr>)}
         </tbody>)}
       </table>

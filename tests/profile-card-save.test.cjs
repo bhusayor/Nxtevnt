@@ -1,0 +1,24 @@
+// Synthetic fixtures only: card validation must not block unrelated profile edits.
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), Module = require('node:module'), ts = require('typescript');
+const root = path.resolve(__dirname, '..'), load = Module._load;
+Module._extensions['.ts'] = (mod, file) => mod._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: 1, target: 9 } }).outputText, file);
+Module._load = function(id, parent, main) { return load.call(this, id.startsWith('@/') ? path.join(root, 'src', id.slice(2)) : id, parent, main); };
+const { samplePlannerProfile: base } = require('../src/lib/planner-profile-types.ts');
+const { prepareProfileCardPatch: save, prepareProfileForSave: validate } = require('../src/lib/planner-profile-editing.ts');
+const invalidServices = { ...base, rateCard: { ...base.rateCard, mode: 'create', lines: [{ id: 'unfinished', title: '', description: '', price: 'bad', unit: '' }] }, packages: [{ ...base.packages[0], title: '' }] };
+const before = JSON.stringify(invalidServices);
+let result = save({ ...invalidServices, travel: true, location: ' Abuja, Nigeria ' }, invalidServices, 'location');
+assert.deepEqual(result.patch, { location: 'Abuja, Nigeria', travel: true });
+assert.equal(JSON.stringify(invalidServices), before);
+assert(validate(invalidServices, 'rate-create').error.includes('rate card service'));
+assert(validate(invalidServices, 'package').error.includes('package a name'));
+assert(save({ ...invalidServices, about: ' New intro ' }, invalidServices, 'about').patch.about === 'New intro');
+assert.deepEqual(save({ ...invalidServices, brand: ' Changed brand ', email: 'invalid' }, invalidServices, 'identity').patch, { brand: 'Changed brand' }, 'A card never persists another card’s fields');
+assert(save({ ...invalidServices, email: 'invalid' }, invalidServices, 'contact').error.includes('email'));
+assert(save({ ...invalidServices, yearStarted: '9999' }, invalidServices, 'about').error.includes('year'));
+const badContact = { ...base, email: 'invalid', yearStarted: 'bad', brand: '', slug: '' };
+assert.deepEqual(save({ ...badContact, travel: true }, badContact, 'location').patch, { travel: true });
+assert(save({ ...base, rateCard: { ...invalidServices.rateCard, lines: [{ ...invalidServices.rateCard.lines[0], title: 'Photography' }] } }, base, 'rate-create').error.includes('valid prices'));
+assert(save({ ...base, rateCard: { ...invalidServices.rateCard, mode: 'upload' } }, base, 'rate-upload').patch, 'Upload mode ignores unused manual lines');
+assert(validate(invalidServices).error, 'Full profile validation remains available');
+console.log('PASS: Location saves with unfinished services; each card validates its own fields, invalid card data still fails, patches exclude other cards and existing data is preserved.');

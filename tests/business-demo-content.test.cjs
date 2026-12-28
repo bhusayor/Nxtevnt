@@ -28,7 +28,7 @@ assert.equal(content.members.length, 5); assert.equal(content.business.checkIns.
 assert(content.business.checkIns.every(row => !row.sharedWith), 'All sample performance notes begin private');
 assert.equal(content.profileReviews.reduce((sum, row) => sum + row.rating, 0), 14); assert.equal(content.profileReviews.length, 3);
 assert(content.inquiries.every(row => row.email.endsWith('.example'))); assert(content.business.vendors.every(vendor => !vendor.phone && vendor.email.endsWith('.example')));
-assert(content.accounts.every(account => account.verification === 'pending'), 'Samples never pretend a bank ownership check passed');
+assert.equal(content.accounts.filter(account => account.verification === 'verified').length, 1, 'One explicitly synthetic account previews verified; the others remain pending');
 for (const day of ['2026-01-01', '2026-02-28', '2028-02-29', '2026-12-31']) {
  const sample = buildBusinessDemoContent(day); assert.equal(plannerRevenue(sample.events, day.slice(0, 4)).totals.NGN.paid, 4350000);
  assert(sample.events.flatMap(event => event.prospect.feePayments).every(payment => payment.date <= day), 'No sample received payment is dated in the future');
@@ -54,7 +54,7 @@ assert.deepEqual(read(keys.events).find(event => event.id === 'real-event'), JSO
 assert.deepEqual(read(keys.team).find(member => member.id === 'real-staff'), realMember); assert.deepEqual(read(keys.business).vendors.find(vendor => vendor.id === 'real-vendor'), realVendor);
 assert.equal(read(keys.profile).brand, realProfile.brand); assert.deepEqual(read(keys.profile).reviews[0], realProfile.reviews[0]); assert.deepEqual(read(keys.profile).accounts[0], realProfile.accounts[0]);
 assert(read(keys.profile).accounts.filter(account => account.id.startsWith(businessDemoPrefix) && account.currency === 'NGN').every(account => !account.isDefault));
-assert(read(keys.profile).accounts.find(account => account.currency === 'USD').isDefault); assert.equal(read(keys.profile).accounts[1].name, 'EXISTING BRAND · DEMO');
+assert.equal(read(keys.profile).accounts.find(account => account.currency === 'USD').isDefault,false); assert.equal(read(keys.profile).accounts[1].name, 'EXISTING BRAND · DEMO');
 assert.deepEqual(read(keys.budget).deletedLegacyIds, ['keep-deleted']); assert.deepEqual(read(keys.budget).currencyHistory, [{ id: 'keep-history' }]);
 assert.equal(memory.get('nxtevnt.planner.credits.v2'), '17'); assert.equal(memory.get(businessDemoMarker), 'done');
 assert.equal(read(keys.clients).find(client => client.id === `${businessDemoPrefix}client-adaeze`).name, 'Adaeze Okonkwo · Sample');

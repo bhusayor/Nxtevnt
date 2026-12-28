@@ -77,6 +77,8 @@ export const reviewStatuses = ["Pending", "Verified by planner", "Disputed"] as 
 export type ProfileReview = { id: string; author: string; rating: number; body: string; createdAt: string; eventId?: string; eventName?: string; eventType?: ProfileEventType; eventDate?: string; services?: string[]; ratings?: ReviewRatings; status?: typeof reviewStatuses[number]; reply?: string; disputeReason?: string };
 export type ProfileMetric = { id: string; type: "view" | "contact" | "portfolio"; at: string };
 export type PlannerProfile = {
+  accountPreferences?: { loginEmail?: string; passwordChangedAt?: string; twoFactor?: boolean; emailNotifications?: boolean; phoneNotifications?: boolean; mainNotificationChannel?: "phone" | "email" };
+  tagline?: string; yearStarted?: string;
   brand: string; location: string; coverage: string; instagram: string; specialties: string[]; about: string;
   slug: string; email: string; phone: string; website: string; banner: string; logo: string;
   portfolio: ProfilePhoto[]; portfolioFolders: PortfolioFolder[]; galleryOrder?: string[]; packages: ProfilePackage[];
@@ -84,6 +86,7 @@ export type PlannerProfile = {
   consultation: ConsultationSettings; accounts: PlannerBankAccount[]; booking: BookingSettings; reviews: ProfileReview[];
   travel?: boolean; serviceCities?: string[]; typicalFees?: TypicalFee[];
   country?: string; timeZone?: string; defaultCurrency?: ProfileCurrency;
+  recordingRegion?: string; nimiTone?: "warm" | "brief";
   pro?: boolean; design?: ProfileDesign; backgroundVideo?: ProfileDocument | null;
   brandingWaitlist?: { email: string; joinedAt: string };
 };

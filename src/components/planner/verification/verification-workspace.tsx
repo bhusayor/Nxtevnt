@@ -25,14 +25,14 @@ const stepCopy = [
   { title: "Tell us how you plan", description: "Choose the route that fits you. We’ll only ask for the information that route needs." },
   { title: "Review your application", description: "Check your information and finish any pending checks before submitting." },
 ];
-export function VerificationWorkspace({ fromSettings = false }: { fromSettings?: boolean }) {
+export function VerificationWorkspace({ fromSettings = false, embedded = false }: { fromSettings?: boolean; embedded?: boolean }) {
   const ready = useBrowserReady(), profile = usePlannerProfile(), hasProfile = useHasSavedPlannerProfile(), checkpoint = useVerificationCheckpoint();
   const viewer = useBusinessViewer();
   if (!ready) return <div className="mx-auto max-w-5xl rounded-2xl border border-border-subtle bg-white p-8 text-sm text-text-secondary" role="status">Loading your verification roadmap…</div>;
   if (viewer !== "owner") return <section className="mx-auto max-w-5xl rounded-2xl border border-border-subtle bg-white p-6"><h1 className="text-xl font-semibold">Planner verification</h1><p className="mt-2 text-sm text-text-secondary">Your business owner manages planner verification.</p></section>;
-  return <VerificationFlow fromSettings={fromSettings} profile={hasProfile ? profile : undefined} checkpoint={checkpoint} service={process.env.NODE_ENV === "development" ? verificationWalkthrough : verificationService} />;
+  return <VerificationFlow embedded={embedded} fromSettings={fromSettings} profile={hasProfile ? profile : undefined} checkpoint={checkpoint} service={process.env.NODE_ENV === "development" ? verificationWalkthrough : verificationService} />;
 }
-export function VerificationFlow({ profile, checkpoint, service = verificationService, fromSettings = false }: { profile?: PlannerProfile; checkpoint: VerificationCheckpoint; service?: VerificationService; fromSettings?: boolean }) {
+export function VerificationFlow({ profile, checkpoint, service = verificationService, fromSettings = false, embedded = false }: { profile?: PlannerProfile; checkpoint: VerificationCheckpoint; service?: VerificationService; fromSettings?: boolean; embedded?: boolean }) {
   const router = useRouter(), heading = useRef<HTMLHeadingElement>(null), form = useRef<HTMLFormElement>(null), busyRef = useRef(false);
   const returnHref = fromSettings ? "/planner/settings?tab=verification" : "/planner";
   const [draft, setDraft] = useState<VerificationDraft>(() => readVerificationMemoryDraft() || createVerificationDraft(profile, checkpoint));
@@ -93,7 +93,7 @@ export function VerificationFlow({ profile, checkpoint, service = verificationSe
   }
   return <div className="mx-auto max-w-5xl space-y-5 pb-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <Link href={returnHref} className="inline-flex min-h-8 items-center gap-1.5 text-sm font-semibold text-brand-primary hover:underline"><ArrowLeft className="size-3.5" aria-hidden="true" />{fromSettings ? "Back to Settings" : "Back to overview"}</Link>
+      {!embedded && <Link href={returnHref} className="inline-flex min-h-8 items-center gap-1.5 text-sm font-semibold text-brand-primary hover:underline"><ArrowLeft className="size-3.5" aria-hidden="true" />{fromSettings ? "Back to Settings" : "Back to overview"}</Link>}
       {service.mode === "walkthrough" && <span className="rounded-full border border-[#e6decd] bg-[#fcf8ed] px-2.5 py-1.5 text-sm text-[#8b754e]">Test mode · Nothing is sent</span>}
     </div>
     {!detailsOpen ? <>

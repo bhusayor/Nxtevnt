@@ -26,7 +26,8 @@ export function creditUsageLabel(kind: CreditUsage["kind"]) {
   return usageTypes.find(type => type.value === (kind ?? "create"))?.label ?? "Credit used";
 }
 
-export function CreditHistory({ wallet, balance, lastExpiry, active, onChange, onBuy }: {
+export function CreditHistory({ wallet, balance, lastExpiry, active, onChange, onBuy, hideTabs = false }: {
+  hideTabs?: boolean;
   wallet: CreditWallet;
   balance: number;
   lastExpiry: number;
@@ -47,7 +48,7 @@ export function CreditHistory({ wallet, balance, lastExpiry, active, onChange, o
       <div><h3 className="text-lg font-semibold">Credit history</h3><p className="mt-1 text-sm text-text-secondary"><strong className="font-semibold text-text-primary">{creditAmount(balance)}</strong> available</p></div>
       <Button variant="outline" size="sm" onClick={onBuy}>Buy credits</Button>
     </div>
-    <div className="mt-4"><BusinessTabs value={active} items={tabs} label="Credit activity" onChange={value => { onChange(value as CreditHistoryView); setPage(0); }} /></div>
+    {!hideTabs && <div className="mt-4"><BusinessTabs value={active} items={tabs} label="Credit activity" onChange={value => { onChange(value as CreditHistoryView); setPage(0); }} /></div>}
     {active === "events" && wallet.usages.length > 0 && <div className="mt-4 w-fit"><Select ariaLabel="Filter credit usage" value={kind} onValueChange={value => { setKind(value); setPage(0); }} options={usageTypes} /></div>}
 
     {!entries.length ? <div className="mt-4"><BusinessEmpty title={active === "purchases" ? "No credit purchases yet" : kind === "all" ? "No credits used yet" : "No usage matches this filter"} detail={active === "purchases" ? "Your packs, payment references and expiry dates will appear here." : "Creating or converting an event, upgrading to Premium or sending paid messages will add a line here."} /></div>
