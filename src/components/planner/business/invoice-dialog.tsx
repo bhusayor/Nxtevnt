@@ -199,7 +199,7 @@ export function PlannerInvoiceDialog({ event: initialEvent, initial, billTo, sou
           {fee && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-subtle p-3">
             <p className="text-sm text-text-secondary">Agreed planning fee <strong className="text-text-primary">{format(fee.total)}</strong></p><Button type="button" size="sm" variant="outline" disabled={!fee.total} onClick={usePlanningFee}>Use your planning fee</Button>
           </div>}
-          {event && invoiceExceedsFee(event, display) && <p className="flex items-start gap-2 rounded-lg border border-[#ead6a7] bg-[#fff8e7] p-3 text-sm text-[#715321]"><AlertTriangle className="size-4 shrink-0" aria-hidden="true" />The total invoiced for this plan is above the agreed planning fee. You can still save or send.</p>}
+          {event && invoiceExceedsFee(event, display) && <p className="flex items-start gap-2 rounded-lg border border-[#ead6a7] bg-[#fff8e7] p-3 text-sm text-[#715321]"><AlertTriangle className="size-4 shrink-0" aria-hidden="true" />Your invoices total more than the agreed planning fee. You can still save or send.</p>}
         </fieldset>
         <div className="grid grid-cols-2 gap-3">
           <Input label="Discount (%)" type="number" min="0" max="100" step=".01" value={current.discountRate ?? ""} placeholder="0" onChange={e => patch({ discountRate: Number(e.target.value) })} />

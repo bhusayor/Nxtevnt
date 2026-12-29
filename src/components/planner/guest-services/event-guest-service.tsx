@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Copy, Eye, Plus, UsersRound } from "@/components/ui/icons";
+import { BedDouble, CalendarDays, ClipboardList, Clock3, Copy, Eye, Plus, UsersRound, Wallet } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
@@ -98,10 +98,10 @@ export function ClientGuestServiceManager({ event, kind, actor, onInvite }: {
     {kind === "visa-travel" && <p className="rounded-xl border border-[#e2dced] bg-[#f8f5fd] px-4 py-3 text-sm text-[#6e5b84]">NXTEVNT never stores passports or identity documents.</p>}
     {(notice || error) && <p role={error ? "alert" : "status"} className={cn("rounded-lg px-4 py-3 text-sm", error ? "bg-error-soft text-error" : "bg-success-soft text-success")}>{error || notice}</p>}
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-      <ServiceMetric kind={kind} label={requestLabel} value={summary.total} detail="Show all requests" pressed={false} onClick={()=>{setTab("requests");setServiceFilter("all");setStatus("all");}} />
-      <ServiceMetric kind={kind} label={kind === "visa-travel" ? "Awaiting action" : "Awaiting confirmation"} value={summary.awaiting} detail="Show waiting requests" pressed={serviceFilter==="waiting"} onClick={()=>{setTab("requests");setStatus("all");setServiceFilter(serviceFilter==="waiting"?"all":"waiting");}} />
-      <ServiceMetric kind={kind} label={kind === "accommodation" ? "Rooms held" : "Collected"} value={kind === "accommodation" ? summary.held : <ServiceMoney amounts={summary.collected} />} detail={kind==="accommodation"?"View room options":"Show collected payments"} pressed={serviceFilter==="collected"} onClick={()=>{if(kind==="accommodation"){setTab("options");setServiceFilter("all");}else{setTab("requests");setStatus("all");setServiceFilter(serviceFilter==="collected"?"all":"collected");}}} />
-      <ServiceMetric kind={kind} label="Nearest cutoff" value={summary.cutoff ? formatShortEventDate(summary.cutoff) : "—"} detail="View cutoff dates" onClick={()=>setTab("options")} />
+      <ServiceMetric kind={kind} icon={ClipboardList} label={requestLabel} value={summary.total} detail="Show all requests" pressed={false} onClick={()=>{setTab("requests");setServiceFilter("all");setStatus("all");}} />
+      <ServiceMetric kind={kind} icon={Clock3} label={kind === "visa-travel" ? "Awaiting action" : "Awaiting confirmation"} value={summary.awaiting} detail="Show waiting requests" pressed={serviceFilter==="waiting"} onClick={()=>{setTab("requests");setStatus("all");setServiceFilter(serviceFilter==="waiting"?"all":"waiting");}} />
+      <ServiceMetric kind={kind} icon={kind === "accommodation" ? BedDouble : Wallet} label={kind === "accommodation" ? "Rooms held" : "Collected"} value={kind === "accommodation" ? summary.held : <ServiceMoney amounts={summary.collected} />} detail={kind==="accommodation"?"View room options":"Show collected payments"} pressed={serviceFilter==="collected"} onClick={()=>{if(kind==="accommodation"){setTab("options");setServiceFilter("all");}else{setTab("requests");setStatus("all");setServiceFilter(serviceFilter==="collected"?"all":"collected");}}} />
+      <ServiceMetric kind={kind} icon={CalendarDays} label="Nearest cutoff" value={summary.cutoff ? formatShortEventDate(summary.cutoff) : "—"} detail="View cutoff dates" onClick={()=>setTab("options")} />
     </div>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div role="tablist" aria-label={`${serviceNames[kind]} views`} className="inline-flex rounded-xl border border-border-subtle bg-white p-1">
@@ -112,7 +112,7 @@ export function ClientGuestServiceManager({ event, kind, actor, onInvite }: {
       {tab === "requests" && <div className="flex flex-wrap items-center gap-2">
         <div className="w-44"><Input aria-label="Search requests" placeholder="Find a guest or option" value={search} onChange={e => setSearch(e.target.value)} className="min-w-0" /></div>
         <div className="w-36"><Select ariaLabel="Filter requests by status" value={serviceFilter === "all" ? status : serviceFilter} onValueChange={value=>{setServiceFilter(["waiting","collected"].includes(value)?value:"all");setStatus(["waiting","collected"].includes(value)?"all":value);}} options={[{ value: "all", label: "All statuses" }, {value:"waiting",label:"Waiting requests"},{value:"collected",label:"Collected payments"}, ...serviceStatuses[kind].map(value => ({ value, label: serviceStatusLabel(value) }))]} /></div>
-        {canEdit && <Button size="sm" disabled={!options.length} leadingIcon={<Plus className="size-4" />} onClick={() => setRequesting(options[0]?.id)}>{kind === "aso-ebi" ? "Add order" : "Add request"}</Button>}
+        {canEdit && <Button size="sm" disabled={!options.length} leadingIcon={<Plus className="size-4" />} onClick={() => setRequesting(options[0]?.id)}>{kind === "aso-ebi" ? "Add order" : kind === "accommodation" ? "Add room request" : "Add travel request"}</Button>}
       </div>}
     </div>
     {tab === "options" ? options.length > 0 ? <div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -129,7 +129,7 @@ export function ClientGuestServiceManager({ event, kind, actor, onInvite }: {
         <tbody className="divide-y divide-border-subtle">{visibleRequests.map(item => <tr key={item.id} className="hover:bg-[#fbfcfb]">
           <th scope="row" className="px-4 py-3"><button type="button" onClick={() => setDetail(item.id)} className="text-left font-semibold hover:underline"><TableIdentity name={item.name} /></button>
             <span className="mt-0.5 block text-sm font-normal text-text-tertiary">{item.source || "Guest website"}</span></th>
-          <td className="px-4 py-3">{item.optionTitle}<span className="block text-sm text-text-secondary">{item.quantity} {item.roomTypeName || (kind === "accommodation" ? "rooms" : "requested")}</span></td>
+          <td className="px-4 py-3">{item.optionTitle}<span className="block text-sm text-text-secondary">{item.quantity} {kind === "accommodation" ? `${item.quantity === 1 ? "room" : "rooms"} requested${item.roomTypeName ? ` · ${item.roomTypeName}` : ""}` : "requested"}</span></td>
           <td className="px-4 py-3 text-sm">{kind === "accommodation" ? [item.arrival, item.departure].filter(Boolean).map(date => formatShortEventDate(date)).join(" to ") || "—" : `${formatBudgetMoney(servicePaid(item), item.currency)} / ${formatBudgetMoney(item.quantity * item.unitPrice, item.currency)}`}</td>
           <td className="px-4 py-3"><ServiceStatus status={item.status} /></td>
           <td className="px-4 py-3 text-sm">{item.proof ? "Attached" : "—"}</td>

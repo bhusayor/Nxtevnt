@@ -212,5 +212,17 @@ assert.throws(()=>changeServiceRequest(shared,'offline','Cancelled',partnerActor
 assert.throws(()=>submitServiceRequest(shared,'accommodation',offline,'new'),/no longer accepting/);
 shared=saveServiceOption(shared,{...shared.guestServices.options.find(item=>item.kind==='accommodation'),active:true},'planner');
 assert.equal(shared.guestServices.options.find(item=>item.kind==='accommodation').active,true,'The planner can reopen an option after removal');
+// An encouraged hotel photo is optional on creation, including the managed-room form.
+currentEvent={...fixture};states.delete(ServiceOptionDialog);
+const hotelUI=()=>render(ServiceOptionDialog,{event:currentEvent,kind:'accommodation',actor:'client',save,onClose(){}});
+assert(text(hotelUI()).includes('Add a photo so guests recognise the hotel.'));
+input(hotelUI(),'Option name').props.onChange({target:{value:'Guest hotel'}});
+input(hotelUI(),'Hotel name').props.onChange({target:{value:'Garden Hotel'}});
+input(hotelUI(),'Area or address').props.onChange({target:{value:'Lagos'}});
+input(hotelUI(),'Rate starts').props.onChange({target:{value:'2030-08-18'}});
+input(hotelUI(),'Last check-out').props.onChange({target:{value:'2030-08-25'}});
+submit(hotelUI());
+assert.equal(currentEvent.guestServices.options[0].title,'Guest hotel');
+assert.equal(currentEvent.guestServices.options[0].image,undefined,'A hotel can be saved without uploading a photo');
 Object.assign(React,oldHooks);Module._load=originalLoad;
 console.log('PASS: Premium service ownership/shared requests, stock/room allocation, payments/currencies, client navigation, private document schema, crew setup/reporting, phone preview isolation, failed saves and link revocation.');

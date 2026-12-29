@@ -1,4 +1,5 @@
 "use client";
+import { StaffAssignmentDialog } from "./staff-assignment-dialog";
 import { StaffEventPicker } from "./staff-event-picker";
 import { TeamRoles } from "./team-roles";
 import { TeamPerformance } from "./team-performance";
@@ -27,16 +28,19 @@ export function BusinessTeam() {
   const members = usePlannerTeam(), events = usePlannerEvents(), store = useBusinessWorkspace(), viewer = useBusinessViewer();
   const [tab, setTab] = useState("staff"), [adding, setAdding] = useState(false), [error, setError] = useState(""), [removing, setRemoving] = useState<string | null>(null);
   const [editing, setEditing] = useState<PlannerTeamMember | null>(null);
+  const [assigning, setAssigning] = useState<PlannerTeamMember>(), [notice, setNotice] = useState("");
   const [staffFilter,setStaffFilter]=useState("all"),[personId,setPersonId]=useState<string>(),[selectedTask,setSelectedTask]=useState<{eventId:string;taskId:string}>();
   const owner = viewer === "owner", staff = members.filter(member => !member.isOwner);
   const displayRole = (detail: StaffDetail) => roleForStaff(roles,detail)?.name || detail.role;
   const person=members.find(member=>member.id===personId),taskEvent=events.find(event=>event.id===selectedTask?.eventId),task=taskEvent?.sections.tasks.find(task=>task.id===selectedTask?.taskId);
   return <div className="mx-auto min-w-0 max-w-7xl space-y-5"><BusinessHeader title="Your team" description="The people who run events with you." action={owner && tab !== "roles" ? <Button size="sm" leadingIcon={<Plus className="size-4" />} onClick={() => { setAdding(true); setError(""); }}>Add staff</Button> : undefined} /><BusinessTabs label="Team sections" value={tab} onChange={setTab} items={[{ value: "staff", label: "Staff & payroll" }, { value: "roles", label: "Roles & permissions" }, { value: "performance", label: "Performance" }]} />
     {owner&&tab==="staff"&&<TeamSummary onEdit={setEditing} staff={staff} details={store.staff} readyFilter={staffFilter==="ready"} onStaff={()=>setStaffFilter(value=>value==="ready"?"all":"ready")} />}
+    {notice && <p role="status" className="rounded-xl bg-[#eaf3ed] px-4 py-3 text-sm text-brand-primary">{notice}</p>}
     {error && <p role="alert" className="text-sm text-error">{error}</p>}
-    {tab === "staff" ? <StaffPayrollTable staff={staff} details={store.staff} events={events} owner={owner} viewer={viewer} filter={staffFilter} onFilter={setStaffFilter} roleName={displayRole} onOpen={setPersonId} onEdit={setEditing} onRemove={setRemoving} /> : tab === "roles" ? <TeamRoles /> : <TeamPerformance onOpenStaff={setPersonId} />}
+    {tab === "staff" ? <StaffPayrollTable staff={staff} details={store.staff} events={events} owner={owner} viewer={viewer} filter={staffFilter} onFilter={setStaffFilter} roleName={displayRole} onOpen={setPersonId} onEdit={setEditing} onAssign={setAssigning} onRemove={setRemoving} /> : tab === "roles" ? <TeamRoles onAssign={setAssigning} onEditStaff={setEditing} onOpenStaff={()=>{setTab("staff");setStaffFilter("all");}} /> : <TeamPerformance onOpenStaff={setPersonId} />}
     {adding && <AddStaffDialog onClose={()=>setAdding(false)} onAdded={()=>setStaffFilter("invited")} />}
-    {person&&(owner||viewer===person.id)&&<StaffDetailView member={person} detail={store.staff[person.id]||defaultDetail} events={events} owner={owner} covered={Boolean(editing||selectedTask)} onClose={()=>setPersonId(undefined)} onChangeRole={()=>{setEditing(person);}} onOpenTask={(eventId,taskId)=>{setSelectedTask({eventId,taskId});}} />}
+    {person&&(owner||viewer===person.id)&&<StaffDetailView member={person} detail={store.staff[person.id]||defaultDetail} events={events} owner={owner} covered={Boolean(editing||selectedTask||assigning)} onClose={()=>setPersonId(undefined)} onAssignEvents={()=>setAssigning(person)} onChangeRole={()=>{setEditing(person);}} onOpenTask={(eventId,taskId)=>{setSelectedTask({eventId,taskId});}} />}
+    {assigning && owner && <StaffAssignmentDialog key={assigning.id} member={assigning} onClose={()=>setAssigning(undefined)} onSaved={name=>setNotice(`Event assignments saved for ${name}.`)} />}
     {taskEvent&&task&&<AttentionTaskDialog task={task} event={taskEvent} onClose={()=>setSelectedTask(undefined)} onCompleted={()=>{}} />}
     {editing && owner && <StaffEditor member={editing} initial={store.staff[editing.id] || defaultDetail} onClose={() => setEditing(null)} />}
     <DeleteConfirmation open={Boolean(removing)} onOpenChange={open => { if (!open) setRemoving(null); }} title="Remove staff member?" description="Existing event work and private check-in records remain. This removes their name from the active team." error={error} onConfirm={() => { try { if (!owner) throw Error("Only the owner can remove staff."); offboardBusinessStaff(removing!); removePlannerTeamMember(removing!); setRemoving(null); setError(""); return true; } catch (problem) { setError(problem instanceof Error ? problem.message : "Could not remove staff."); return false; } }} />

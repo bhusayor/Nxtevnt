@@ -204,11 +204,12 @@ export function QuoteComparison({ quotes, item, currency, onBook, onOpen }: { qu
         </div>
         <QuoteBudgetBar quote={quote} item={item} currency={currency} />
         <dl className="grid gap-2 border-t border-border-subtle pt-3 text-sm leading-5">
-          <div><dt className="font-semibold">Includes</dt><dd className="break-words text-text-secondary">{terms.includes || "What’s included?"}</dd></div>
-          <div><dt className="font-semibold">Deposit</dt><dd className="break-words text-text-secondary">{terms.deposit ? formatQuoteDeposit(terms.deposit) : "Deposit?"}</dd></div>
-          <div><dt className="font-semibold">Valid until</dt><dd className="text-text-secondary">{price.validUntil ? quoteDate(price.validUntil) : "Valid until?"}</dd></div>
-          <div><dt className="font-semibold">Last heard</dt><dd className="text-text-secondary">{terms.lastHeard ? quoteDate(quoteDay(terms.lastHeard)) : "Last reply?"}</dd></div>
+          <div><dt className="font-semibold">Includes</dt><dd className="break-words text-text-secondary">{terms.includes || "Not added"}</dd></div>
+          <div><dt className="font-semibold">Deposit</dt><dd className="break-words text-text-secondary">{terms.deposit ? formatQuoteDeposit(terms.deposit) : "Not added"}</dd></div>
+          <div><dt className="font-semibold">Valid until</dt><dd className="text-text-secondary">{price.validUntil ? quoteDate(price.validUntil) : "Not added"}</dd></div>
+          <div><dt className="font-semibold">Last heard</dt><dd className="text-text-secondary">{terms.lastHeard ? quoteDate(quoteDay(terms.lastHeard)) : "No reply yet"}</dd></div>
         </dl>
+        {onOpen && (!terms.includes || !terms.deposit || !price.validUntil) && <Button type="button" variant="outline" size="sm" onClick={() => onOpen(quote)}>Add details</Button>}
         {onBook && quote.status !== "booked" && <Button type="button" variant="outline" size="sm" className="w-full whitespace-normal" onClick={() => onBook(quote)}>Book {quote.vendor}</Button>}
       </article>;
     })}</div>

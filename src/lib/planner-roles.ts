@@ -129,3 +129,42 @@ export function saveTeamRole(role: TeamRole) {
   raw = undefined; window.dispatchEvent(new Event(change));
   return saved;
 }
+
+/** Replace staff references before removing a custom role; publish only a complete change. */
+export function deleteTeamRole(id: string, replacementId?: string) {
+  requireOwner();
+  const roles = readTeamRoles(), role = roles.find(role => role.id === id);
+  if (!role) throw Error("This role no longer exists.");
+  if (starterRoles.some(role => role.id === id)) throw Error("Starter roles cannot be deleted. You can copy them to create your own.");
+  const businessKey = "nxtevnt.planner.business-workspace.v1";
+  const snapshot = window.localStorage.getItem(businessKey);
+  let store: import("./planner-business-workspace").BusinessWorkspace | undefined;
+  if (snapshot) {
+    try {
+      store = JSON.parse(snapshot);
+      if (!store || typeof store !== "object" || !store.staff || typeof store.staff !== "object" || Array.isArray(store.staff) || Object.values(store.staff).some(detail => !detail || typeof detail !== "object")) throw Error();
+    } catch { throw Error("Your staff details could not be read. The role has not been deleted."); }
+  }
+  const assigned = Object.entries(store?.staff || {}).filter(([, detail]) => detail.roleId === id);
+  const replacement = roles.find(role => role.id === replacementId && role.id !== id);
+  if (assigned.length && !replacement) throw Error("Choose a replacement role for the staff using this role.");
+  if (assigned.some(([staffId]) => staffId === "owner")) throw Error("The account owner’s full access cannot be changed.");
+  if (store && assigned.length && replacement) {
+    const staff = { ...store.staff };
+    for (const [staffId, detail] of assigned) staff[staffId] = {
+      ...detail, roleId: replacement.id, role: legacyRole(replacement), permissions: legacyPermissions(replacement),
+      eventScope: replacement.id === "super-admin" ? "all" : detail.eventScope || replacement.scope,
+    };
+    const reassigned = new Set(assigned.map(([staffId]) => staffId));
+    const next = { ...store, staff, checkIns: (store.checkIns || []).map(record => record.sharedWith && reassigned.has(record.sharedWith) && staff[record.sharedWith]?.role !== "Lead planner" ? { ...record, sharedWith: undefined } : record) };
+    window.localStorage.setItem(businessKey, JSON.stringify(next));
+  }
+  try { window.localStorage.setItem(key, JSON.stringify(roles.filter(role => role.id !== id))); }
+  catch (problem) {
+    if (assigned.length && snapshot !== null) window.localStorage.setItem(businessKey, snapshot);
+    throw problem;
+  }
+  raw = undefined;
+  if (assigned.length) window.dispatchEvent(new Event("nxtevnt:business-workspace-changed"));
+  window.dispatchEvent(new Event(change));
+}

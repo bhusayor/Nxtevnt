@@ -196,7 +196,8 @@ for (const label of ["The story so far", "Include an album", "Adjusted coverage 
 
 const { QuoteComparison } = require("../src/components/planner/budget/event-quote-display.tsx");
 const comparison = renderToStaticMarkup(React.createElement(QuoteComparison, { quotes: quotes(), item, currency: "NGN", onBook() {} }));
-for (const label of ["Lowest", "Coverage and album", "50%", "Valid until?"]) assert(comparison.includes(label), `Missing ${label} in comparison`);
+for (const label of ["Lowest", "Coverage and album", "50%", "Not added"]) assert(comparison.includes(label), `Missing ${label} in comparison`);
+assert(!comparison.includes("Deposit?") && !comparison.includes("Valid until?"));
 reviseManual();
 
 const beforeStatus = quotes().find(quote => quote.id === "manual");

@@ -99,7 +99,7 @@ export function ServiceRequestDialog({ event, option: initial, options = [initia
       {option.kind === "visa-travel" && <p className="rounded-xl border border-[#e0dced] bg-[#f7f5fc] p-3 text-sm leading-5 text-[#76678b]">Share only the travel help needed and contact details. Leave out passports and identity documents.</p>}
       {hotel && <p className="rounded-xl bg-[#f5f8f5] p-4 text-sm leading-5 text-text-secondary">{room ? `${formatBudgetMoney(room.rate, option.currency)} per room, per night. ` : ""}Guests pay the hotel directly.</p>}
       {error && <p role="alert" className="rounded-lg bg-error-soft px-3 py-2 text-sm text-error">{error}</p>}
-      <div className="flex justify-end gap-2 border-t border-border-subtle pt-4"><Button type="button" variant="outline" disabled={busy} onClick={onClose}>Cancel</Button><Button type="submit" loading={busy}>{guest ? "Send request" : "Save request"}</Button></div>
+      <div className="flex justify-end gap-2 border-t border-border-subtle pt-4"><Button type="button" variant="outline" disabled={busy} onClick={onClose}>Cancel</Button><Button type="submit" loading={busy}>{guest ? "Send request" : requestLabel}</Button></div>
     </form>
   </ServiceDialog>;
 }
