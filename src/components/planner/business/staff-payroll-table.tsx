@@ -1,6 +1,6 @@
 "use client";
 import { useId, useState } from "react";
-import { ArrowRight, ChevronRight, Copy, Mail, Search } from "@/components/ui/icons";
+import { ArrowRight, Copy, Mail, Search } from "@/components/ui/icons";
 import { ActionMenu, actionMenuItemClassName } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
@@ -54,7 +54,7 @@ export function StaffPayrollTable({ staff, details, events, owner, viewer, filte
           if (!canView || event.defaultPrevented || (event.target instanceof Element && event.target.closest('button, a, input, select, textarea, [role="button"], [role="menu"], [role="dialog"]')) || window.getSelection()?.toString()) return;
           onOpen(member.id);
         }}>
-          <td className="px-4 py-4"><div className="flex items-center gap-3"><span aria-hidden="true" style={{ backgroundColor: color }} className="grid size-10 shrink-0 place-items-center rounded-full text-sm font-medium text-white">{member.name.split(/\s+/).slice(0,2).map(word => word[0]).join("")}</span><button type="button" disabled={!canView} aria-haspopup={canView ? "dialog" : undefined} onClick={() => onOpen(member.id)} className="flex min-h-9 min-w-0 items-center gap-2 rounded-md text-left text-sm font-semibold text-text-primary hover:text-brand-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary disabled:cursor-default disabled:hover:text-text-primary">{member.name}{canView && <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-text-tertiary group-hover:text-brand-primary" />}</button></div></td>
+          <td className="px-4 py-4"><div className="flex items-center gap-3"><span aria-hidden="true" style={{ backgroundColor: color }} className="grid size-10 shrink-0 place-items-center rounded-full text-sm font-medium text-white">{member.name.split(/\s+/).slice(0,2).map(word => word[0]).join("")}</span><button type="button" disabled={!canView} aria-haspopup={canView ? "dialog" : undefined} onClick={() => onOpen(member.id)} className="flex min-h-9 min-w-0 items-center gap-2 rounded-md text-left text-sm font-semibold text-text-primary hover:text-brand-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary disabled:cursor-default disabled:hover:text-text-primary">{member.name}</button></div></td>
           <td className="px-4 py-4"><span className="inline-flex max-w-full rounded-full border border-[#e1e3ea] bg-[#f5f5f7] px-2.5 py-1 text-sm text-text-primary">{detail ? roleName(detail) : "Assistant"}</span></td>
           <td className="whitespace-nowrap px-4 py-4 tabular-nums text-text-secondary">{canView ? detail?.payroll?.nimiWeeklyLimit ? `${detail.payroll.nimiWeeklyLimit.toFixed(2)} / wk` : "Off" : "Private"}</td>
           <td className="px-4 py-4 tabular-nums text-text-secondary">{owner ? <button type="button" aria-label={`Assign events to ${member.name}`} onClick={() => onAssign(member)} className="min-h-9 min-w-9 rounded-lg px-2 font-medium text-brand-primary underline decoration-border-strong underline-offset-4 hover:bg-[#eaf3ed]">{count}</button> : count}</td>
